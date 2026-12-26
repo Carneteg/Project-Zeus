@@ -38,8 +38,9 @@
 > i överlappande delar i stället för att kapas efter 12 000 tecken. För stora
 > ägarunderlag blir ett uttryckligt läshinder. [Prov och införande](docs/reviews/BASLINJE-AGARUNDERLAG-2026-11-09.md).
 
-> **Aktuella roller (från 2026-11-17):** Claude Code samordnar, bygger, mergar och driftsätter; Codex bygger och
-> granskar. Gällande ordning står i [`AGENTS.md`](AGENTS.md), avsnittet "Gällande ordning från 2026-11-17", och i
+> **Aktuella roller (kanon 2026-12-01):** ChatGPT samordnar strategiskt. Codex leder teknisk planering och fördelning.
+> Claude ansvarar för arkitektur, databas, felsökning och driftsättning. Båda bygger. Zeus och projektledarna driver
+> affärsprojekten. Gällande ordning står i [`AGENTS.md`](AGENTS.md) och
 > [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md). Resten av det här stycket är historik:
 > Codex samordnar och bygger permanent enligt Tobias beslut 2026-11-07 16:38.
 > Andra modeller får avgränsade uppdrag med verifierad mottagning och en skrivägare per fil.
@@ -81,7 +82,7 @@ ingen rättighet, nyckel, migration eller produktionsinställning ändras här.
 > försöksgräns. Vanliga 429-fel behåller ordinarie väntande återförsök. Merge och publicering av Växeln är genomförda;
 > nytt betalt liveprov är inte utfört. Inga krediter fylls på och inga nycklar ändras.
 
-> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell har inget penningtak (Tobias 2026-11-05, migration 235). Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
+> **Överordnad styrregel: [AUTONOMI.md](docs/zeus/AUTONOMI.md), gäller från 2026-11-05.** Zeus beslutar själv om interna saker inom taken (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B). Nycklar, konton, destruktiv SQL, pengar ut från Tobias konto, nödstopp och höjning av projektens totaltak kräver alltid en människa (BK-C). Zeus egen cell ligger under totaltaket tills Tobias beslutar annat. Inga småtak för något projekt (Tobias 2026-11-06, migration 252, i drift sedan 2026-11-07): totaltaket, 5 000 kr i månaden (ägarbeslut 2026-11-08), är det enda penningtaket.
 >
 > **Styrande uppdrag: [Zeus v2.0](https://github.com/Carneteg/Zeus-private/blob/main/docs/ZEUS-UPPDRAG.md), gäller från 2026-10-16.** Vid motstridiga äldre beskrivningar gäller uppdragets senaste version, och AUTONOMI.md före båda.
 
@@ -160,7 +161,7 @@ layout och rörelse behålls, och inga uppdrag eller leverantörer startas av vi
 
 **Budget:** totaltaket för all förbrukning är **5 000 kr i månaden** (`budget.manadstak_totalt_sek`; Tobias 2026-11-08: ”Ändra budget permanent till 5000”). Värdet är sparat i produktion 2026-11-08 05:11:38 UTC och återläst som 5000. Ändringslogg b81712af-0762-407b-b286-8a02f3dfb0c2 visar 10 000 → 5 000. Det ersätter både äldre chattinstruktioners 500 kr och 255:s tidigare 10 000 kr; inga övriga skyddsregler ändras. Sedan migration 252 kom i drift 2026-11-07 är totaltaket det enda penningtaket i databasen, även för molnkörningar och Zeus egen cell: taken per order, plan, cell och körning, uppdragets och arbetsytans budget i växeln, modellernas månadstak och budgetfrågorna stoppar inte längre, och `vaxel.manadstak_sek` och `moln.tak_sek_per_manad` är bara information. Kvar är skyddet mot loopar, takt-larmet 500 kr i timmen (`zeus.takt_larm_sek_per_timme`, bara ett meddelande) och nödstoppet. Tobias ramar 2026-11-07: Codex-ordrarna #603 och #610 har tillsammans en egen ram på högst **2 500 kr**, och den första piloten, i projektet Polymorphic, högst cirka **300 kr**; båda ryms under totaltaket. Zeus höjer en budget själv bara inom cellens och planens ram; totaltaket höjer bara Tobias (AUTONOMI.md).
 
-**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat efter hans första ja per projekt. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
+**Mandat:** efter godkännandet arbetar Zeus utan upprepade frågor inom omfattning, budget och mandat. Nya konton och domäner skapar Tobias, och första avtalet per projekt kräver hans ja. Ändringar i Zeus egen kod mergas enligt BK-A i AUTONOMI.md; ändringar i Zeus regler kräver hans klick. Produktkod får publiceras inom projektets mandat; den första publiceringen följer AUTONOMI.md, ändringen 2026-11-25. Nödstopp, databasspärrar, projektisolering, Vault och SQL-villkoret i uppdraget gäller fortsatt. Mergade migrationer som inte tar bort eller skriver över data får installeras utan nytt ja efter torrkörning och kontroller (uppdraget, "Driftsättning av mergade migrationer").
 
 **Repot är publikt sedan 2026-12-09 och förblir publikt (ägarbeslut 2026-12-10 i
 [AGARBESLUT.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md)).** Dela aldrig nycklar och skriv inga nya
@@ -271,6 +272,43 @@ modellista. Den är inte i drift. Leverantörernas faktiska bortfall, daterad f�
 Supabase-gren-/gransknings-/ägargrindar står i
 [rotorsaksunderlaget](docs/reviews/LEVERANTORSBORTFALL-2026-11-08.md).
 
+## Kommandobryggans meny (v3)
+
+Toppmenyn har tre val: Idag, Projekt och Zeus. Till höger ligger Under huven och Stoppa Zeus, som är
+samma nödstopp som under Drift. Under huven samlar allt tekniskt i nio områden med ett sökfält. Mörkt är standard; ljust eller Följ systemet väljs under Inställningar. Fråga Zeus och
+Logga ut ligger i sidfoten.
+
+Idag visar besluten som kort. Ägarfrågor, produktförslag, agentens godkännanden och eskaleringar besvaras med
+Ja eller Nej på kortet, med samma spärrar som tidigare i Beslutskön, och bygggodkännanden i ett formulär på kortet. Svaret skickas efter tio sekunder och kan ångras
+till dess; lämnas sidan skickas det direkt. Inte nu fäller ihop kortet till nästa dag i den webbläsaren, och
+beslutet räknas fortfarande. En ändring i databasen besvaras också med Ja eller Nej på kortet,
+när den har en förklaring i `docs/zeus/driftfragor/` (se [DRIFT.md](docs/zeus/DRIFT.md#ja-och-nej-i-kommandobryggan)). Utan förklaring har kortet inga
+svarsknappar och hänvisar till chatten med Claude. Numret står alltid i rubriken. Till höger står fel som
+lagas, månadens AI-kostnad och projekten. Frågor som Zeus sköter själv, till exempel skyddade merger, ligger hopfällda
+under besluten och går att besvara. Larm besvaras ett i taget; Ja till alla larm finns inte på Idag. Ägaren beslutade detta 2026-12-24 (Zeus-private #26).
+
+Projekt visar varje aktivt projekt med steg, nästa steg och vem det väntar på, och pausade projekt med
+Återuppta. Projektsidan visar besluten först, sedan vad som händer nu, vad som kommer, vad som är byggt och de
+senaste händelserna. Bredvid står målet, vad Zeus aldrig får göra och månadens AI-kostnad. Där kan ägaren pausa
+projektet, skicka en ändring och skriva om målet. Den tidigare projektsidan ligger under Projektets teknik som
+Underlag. Projekt importeras under Projektens teknik.
+
+Zeus (`#zeus-nu`) har ett cirkeldiagram med tre lägen: AI-modeller (när de senast användes, klara anrop och
+kostnad de senaste sju dagarna), Projekt (vilket steg de är i) och Roller (de som varit aktiva de senaste sju
+dagarna). Puls visas bara när något arbetar. Under diagrammet står det som kommer härnäst och ett fält för att
+beställa eller fråga. Skicka sänder inget förrän ägaren har valt vilket det är. Den tidigare sidan (`#cockpit`)
+heter Arbetsläget och ligger under Bygge och granskning.
+
+Under Bygge och granskning ligger Bygguppdrag (`#bygguppdrag`): beställningarnas förlopp, funktionsbeställningar,
+öppna ändringar, vem som gör vad, det som byggs i projekten och Säg till Codex. Hela planen (`#planer`) ligger under
+Planer och Ärenden (`#arenden`), det Zeus och assistenterna hanterar utan ägaren, under Prov och vakter. Kostnader
+visar också nettovinsten mot nästa mål och projektens budget. Notiserna slås på under Inställningar.
+
+Gömda sidor: Hem, Zeus just nu, Agenter, Så funkar Zeus, Alla projekt, Portföljen, Byggkarta, Roadmap och byggare,
+Beslutskön och Väntar på dig. De gamla adresserna öppnar den nya platsen (`GOMDA` i `10-rutter.js`). En gömd sida går
+att öppna med `#gammal/` före adressen, till exempel `#gammal/hem`, tills koden raderas tidigast två veckor efter att
+ändringen är publicerad. Projektets Agent-flik byggdes aldrig och är borttagen.
+
 ## Omritning under nätväntan
 
 Kommandobryggans omritning bevarar även kort som öppnas eller stängs och observerad scroll under
@@ -282,6 +320,6 @@ Versionsbindning, provomfattning och driftsättningsgräns står i
 
 ## Kvalitetsmodell från 9 november 2026
 
-Ägarbeslut #681 avskaffar generellt obligatoriskt AI-ACK. [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
+*Historik:* ägarbeslut #681 avskaffade då generellt obligatoriskt AI-ACK. I dag krävs fristående granskning på exakt head enligt [AGENTS.md](AGENTS.md). [Riskbaserad kvalitet](docs/zeus/KVALITET.md) skiljer verifiering från mandat; befintliga säkerhets- och ägargrindar består. PR:en förbereder första producent-/DB-steget; den innebär inte att hela M3 eller produktionen är verifierad.
 
 275 förbereder [intern verifiering med bevarad kravbindning](docs/reviews/INTERN-VERIFIERING-275-2026-11-09.md): explicit workeradapter, verkliga kriteriebevis och typade kvitton utan AI-leverantör. DB275 är installerad enligt driftkvittot; ingen automatisk workeromkoppling är aktiverad.

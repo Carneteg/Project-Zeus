@@ -21,7 +21,7 @@ const TRAD_V3={
 };
 const TRAD_EJ_DRIFT='Okänt – migration 196 är inte i drift';
 const TRAD_LAGEN={bestall:['Beställ','Zeus bygger det du beställer: ett tillägg i projektets krav som blir ett bygguppdrag.'],
- planera:['Planera','Zeus tar fram ett förslag till byggplan med ditt önskemål. Planen kommer som en fråga i beslutskön.'],
+ planera:['Planera','Zeus tar fram ett förslag till byggplan med ditt önskemål. Planen kommer som en fråga på Idag.'],
  felsok:['Felsök','Zeus letar efter orsaken med cellens läge och trådens historik. Inget arbete startas.'],
  fraga:['Fråga','Zeus svarar med cellens kontext och trådens historik. Inget arbete startas.']};
 const TRAD_STATUS={skickat:['Skickat','projekt'],vantar_svar:['Väntar på svar','hog'],besvarad:['Besvarad',''],svar:['Svar','zeus']};
@@ -189,13 +189,13 @@ async function tradFormular(form){
   if(lage==='bestall'&&([...text].length<10||[...text].length>1000)){tradMeddelande='En beställning ska vara 10–1 000 tecken.';tradRita();return false;}
   const args={p_trad_id:t.trad_id,p_lage:lage,p_text:text,p_request_id:crypto.randomUUID(),p_milstolpe_id:ms||null,p_byggorder_id:null};
   const fraga=lage==='bestall'?'Beställ i '+t.titel+'?\n\n"'+text+'"\n\nDet blir ett tillägg i projektets krav, och Zeus bygger det som ett uppdrag inom projektets budget och kvot. Det kostar pengar.'
-   :lage==='planera'?'Be Zeus planera i '+t.titel+'?\n\n"'+text+'"\n\nEtt planeringsuppdrag startas (kostar pengar). Planförslaget kommer som en fråga i beslutskön; inget byggs förrän du säger ja.':null;
+   :lage==='planera'?'Be Zeus planera i '+t.titel+'?\n\n"'+text+'"\n\nEtt planeringsuppdrag startas (kostar pengar). Planförslaget kommer som en fråga på Idag; inget byggs förrän du säger ja.':null;
   const svar=await tradSkriv({rpc:'zeus_trad_skicka',args,argsSchema:TRAD_V3.skickaArgs,svarSchema:TRAD_V3.skickaSvar,fraga,
    kontroll:s=>s.trad_id===t.trad_id&&s.project_id===tradProjektId&&s.lage===lage&&s.ny===true
     &&(lage==='bestall'?s.tillagg_id!==null&&s.status==='skickat':lage==='planera'?s.tillagg_id===null&&s.status==='skickat':s.status==='vantar_svar'),
    klart:lage==='bestall'?'Beställningen är mottagen. Uppdraget och kostnaden syns här när Zeus börjar.':lage==='planera'?s=>s.task_id===null
     ?'Meddelandet är sparat. Planeringsuppdraget lades inte. Kontrollera produktförslaget och projektets spärrar.'
-    :'Planeringen har startat. Förslaget kommer i beslutskön.':'Frågan är sparad.'});
+    :'Planeringen har startat. Förslaget kommer på Idag.':'Frågan är sparad.'});
   if(!svar)return false;
   if(lage==='fraga'||lage==='felsok')await tradDialog(t,text,svar.meddelande_id,'trad.'+svar.meddelande_id);
   else await ritaArbTradar(tradProjektId);

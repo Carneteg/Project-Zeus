@@ -109,15 +109,15 @@ const { api } = ctx;
 
 (async () => {
   // Rutten och menyn: eget primärval med eget antal, och vyn är byggd.
-  assert.equal(api.parse('#vantar').rutt.id, 'vantar');
+  assert.equal(api.parse('#gammal/vantar').rutt.id, 'vantar');
   assert.equal(typeof api.byggda.vantar, 'function', 'Väntar på dig ritas av sin egen funktion');
   api.meny(api.rutt.vantar);
   const meny = element('meny').innerHTML;
-  // Fas 2+3 (Tobias 2026-12-07): Väntar på dig hör till Idag, som bär antalet; fliken nås i Idags undermeny.
-  assert(/<a class="niva-global meny-val orange aktiv-grupp" href="#idag">/.test(meny), 'Idag är markerad när Väntar på dig är öppen');
+  // Väntar på dig hör till Idag, som bär antalet; sidan nås från Idag och har en väg tillbaka dit.
+  assert(/<a class="meny-val" href="#idag" aria-current="true">/.test(meny), 'Idag är markerad när Väntar på dig är öppen');
   assert(meny.includes('id="vantarAntal" hidden'), 'antalet är dolt tills det har lästs, aldrig 0');
-  assert(!/meny-val violett aktiv-grupp/.test(meny), 'Teknik är inte markerad när Väntar på dig är öppen');
-  assert(/href="#vantar" aria-current="page">Väntar på dig</.test(element('sekunderMeny').innerHTML), 'Väntar på dig står i Idags undermeny');
+  assert.equal((meny.match(/aria-current/g) || []).length, 1, 'bara Idag är markerad');
+  assert.equal(vm.runInContext('tillbakaHtml(RUTT.vantar)', ctx), '<span>Den här sidan är gömd och tas bort. Innehållet finns nu under</span><a href="#idag">Idag</a>');
 
   // 1. Alla källor lästa.
   const b = api.bild(await api.las(), nu);
@@ -144,12 +144,12 @@ const { api } = ctx;
   assert.equal(ids[1], 'lage-' + P2 + '-nasta', 'ägarspärren har hög prioritet');
   assert.equal(ids[2], 'arende-' + U(80), 'sedan äldst först');
   const rad = (id) => b.rader.find((r) => r.id === id);
-  assert.deepEqual(rad('ko-' + U(40)).lankar.map((l) => l.url), ['#beslut', 'https://github.com/Carneteg/Project-Zeus/pull/1050'], 'ägarfråga: svara i Beslutskön, länk till PR:en');
+  assert.deepEqual(rad('ko-' + U(40)).lankar.map((l) => l.url), ['#idag', 'https://github.com/Carneteg/Project-Zeus/pull/1050'], 'ägarfråga: svara i Beslutskön, länk till PR:en');
   assert.equal(rad('ko-' + U(42)).lankar[0].url, '#ideer/' + U(42), 'idé: godkänns under Idéer, och länken pekar på idén');
   assert.equal(rad('lage-' + P3 + '-nasta').rubrik, 'Sätt ett mätbart mål');
   assert.equal(rad('lage-' + P3 + '-nasta').lankar[0].url, '#projekt/' + P3 + '/arbetsrum', 'nästa steg: Arbetsrum');
   assert.equal(rad('lage-' + P2 + '-nasta').kalla, 'Spärr');
-  assert.equal(rad('lage-' + P1 + '-' + U(45)).lankar[0].url, '#beslut');
+  assert.equal(rad('lage-' + P1 + '-' + U(45)).lankar[0].url, '#idag');
   assert.equal(b.kommer[0].lankar[0].url, '#projekt/' + P1 + '/styrning', 'byggplan: Styrning');
   assert.equal(b.kommer[0].projekt, 'Mallbutik');
   assert(rad('drift-357').gor.includes('"ja 357 <de första 8 tecknen i SQL-filens sha256>"'), 'drift-ja: exakt text att svara');

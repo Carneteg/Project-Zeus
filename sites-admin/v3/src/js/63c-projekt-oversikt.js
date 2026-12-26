@@ -172,7 +172,7 @@ function prOvBeslutHtml(mina,antal,forslag,pid,vilande){
  if(vilande)h+='<p class="dampad">Ett produktförslag står kvar men väntar inte på dig, eftersom projektet inte är igång. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
  if(forslag?.fel)h+='<p role="status">Produktförslaget kunde inte läsas, så det kan finnas ett beslut som inte syns här. <a href="#projekt/'+esc(pid)+'/forslag">Öppna Produktförslag →</a></p>';
  if(mina.length)h+='<div class="beslut-lista">'+mina.map(beslutKort).join('')+'</div>';
- if(antal===null)return h+'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt.</p><p><a href="#beslut">Öppna Beslut →</a></p></section>';
+ if(antal===null)return h+'<p class="dampad">Ägarbesluten kunde inte klassas fullständigt.</p><p><a href="#idag">Öppna Beslut →</a></p></section>';
  return h+(f||mina.length||forslag?.fel?'':'<p class="dampad">Inga beslut väntar.</p>')+'</section>';
 }
 // Samma händelse flera gånger i rad blir en rad med antal. "Du" och vakten turas om om samma sak, så aktören jämförs inte.

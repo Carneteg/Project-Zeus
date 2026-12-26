@@ -6,7 +6,7 @@
   "granskare": "claude",
   "reserv": "claude",
   "status": "oppen",
-  "skrivomrade": "supabase/migrations/504_marknadsutkast.sql, supabase/rollback/504_marknadsutkast.sql, supabase/migrations/vantar/504.json, tests/db/marknadsutkast_504.sql, tests/db/incidentprov_907.sh, cloud/test_uppdragshuvud_h7.py, egen reservation och överlämning, tests/db/selftest.sh, tests/db/x7_lage.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "skrivomrade": "supabase/migrations/504_marknadsutkast.sql, supabase/rollback/504_marknadsutkast.sql, supabase/migrations/vantar/504.json, tests/db/marknadsutkast_504.sql, tests/db/incidentprov_907.sh, cloud/test_uppdragshuvud_h7.py, egen reservation och överlämning, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
   "klart": "Ett textuppdrag vid giltigt mandat, verifierad budget och klart kvitto. Svaret kräver granskning.",
   "beroenden": "415, 466; i driftordning efter 506. Komplett leveranskvitto för Elpriskollen och samma produktadress.",
   "kraver_tobias": "Ingen egen merge eller driftsättning utan uttryckligt godkännande.",

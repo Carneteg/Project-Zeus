@@ -1,6 +1,7 @@
 """K1. Läs byggda filer eller en publik webbplats. Skicka aldrig ett formulär."""
 import argparse
 from datetime import datetime, timezone
+from decimal import Decimal
 from functools import lru_cache
 import hashlib
 import json
@@ -103,6 +104,20 @@ def datafel(text, punkter, kallor, nu):
     return fel
 
 
+# En ren prisrad: beloppet, "inkl. moms" och eventuellt "per månad", inget annat.
+MANAD = r'(?:\s*/\s*(?:mån|månad)|\s+per\s+månad)'
+MOMS = r',?\s+(?:inkl\.?|inklusive)\s+moms'
+PRISRAD = re.compile(r'(?:pris:?\s+)?(\d{1,3}(?:[ \u00a0]\d{3})+|\d{1,7})(?:[.,](\d{2}))?\s*(?:kr|kronor|sek)'
+                     rf'(?:{MANAD}{MOMS}|{MOMS}{MANAD}?)\.?', re.I)
+
+
+def eget_pris(rad, priser):
+    """Raden är bara priset inklusive moms och beloppet är exakt ett av projektets sparade erbjudanden. Tabellen sparar
+    inte om priset gäller per månad, så det prövas inte här."""
+    m = PRISRAD.fullmatch(rad.strip())
+    return bool(m) and Decimal(re.sub(r'\s', '', m[1]) + '.' + (m[2] or '00')) in {Decimal(p) for p in priser}
+
+
 def innehall(sida, krav, bas, las, kallor=()):
     fel = set()
     registrerade = {k.get('kalla') for k in kallor if isinstance(k.get('kalla'), str)}
@@ -140,7 +155,7 @@ def innehall(sida, krav, bas, las, kallor=()):
         if u.netloc in ('buy.stripe.com', 'checkout.stripe.com') or re.search(
                 r'avregistrera|unsubscribe|checkout|betal', u.path, re.I):
             # Ett GET får inte avregistrera, inleda köp eller skapa en session. Undantag: exakt den betallänk som Zeus
-            # eget verktyg har skapat och sparat för projektet (egna_betallankar, läst ur G0 av byggkedjan och projektslutet).
+            # eget verktyg har skapat och sparat för projektet (egna_erbjudanden, läst ur G0 av byggkedjan och projektslutet).
             # Den skapas under bygget och kan därför inte stå i ägarens lista i förväg.
             egen = u.netloc == 'buy.stripe.com' and lank in krav.get('egna_betallankar', [])
             if not egen and krav.get('lankar', {}).get(lank) != krav.get('avsandare'):
@@ -158,15 +173,19 @@ def innehall(sida, krav, bas, las, kallor=()):
             fel.add('extern länk')
         elif krav['lankar'][lank] != krav.get('avsandare') or las(lank)[0] != 200:
             fel.add('länkens ägare eller svar')
+    def godkand(amne, rad):
+        # Prisraden för ett erbjudande som Zeus eget verktyg har sparat behöver inte stå i ägarens löfteslista.
+        return rad in krav.get('loften', {}).get(amne, []) or (
+            amne == 'pengar' and eget_pris(rad, krav.get('egna_priser', [])))
     for amne, monster in (('pengar',r'\b(?:gratis|kostnadsfri|sparar|tjänar|\d+\s*(?:kr|sek|kronor))\b'),
                            ('geografi',r'\b(?:hela Sverige|rikstäckande|i hela landet|världen över)\b'),
                            ('data',r'\b(?:realtid|dagens|uppdateras varje|senaste mätning)\b'),
                            ('agande',r'\b(?:ägs av|drivs av|officiell tjänst)\b')):
         for rad in text.splitlines():
-            if re.search(monster, rad, re.I) and rad.strip() not in krav.get('loften', {}).get(amne, []):
+            if re.search(monster, rad, re.I) and not godkand(amne, rad.strip()):
                 fel.add('strategi ' + amne)
     for amne, rad in sida['loften']:
-        if not rad or rad not in krav.get('loften', {}).get(amne, []):
+        if not rad or not godkand(amne, rad):
             fel.add('strategi ' + amne)
     return fel
 
@@ -372,11 +391,13 @@ def strategi(slug):
     return grund | {'kallankar': KALLANKAR.get(slug, {})}
 
 
-def egna_betallankar(klient, projekt):
-    """Betallänkarna som Zeus verktyg har sparat för just det projektet (083). Raderna skapas bara av
+def egna_erbjudanden(klient, projekt):
+    """Betallänkarna och priserna som Zeus verktyg har sparat för just det projektet (083). Raderna skapas bara av
     zeus_projekt_erbjudande_spara och ändras aldrig."""
-    rader = klient.table('zeus_projekt_erbjudanden').select('betallank').eq('project_id', projekt).execute().data
-    return [rad['betallank'] for rad in rader or []]
+    rader = klient.table('zeus_projekt_erbjudanden').select('betallank,pris_sek').eq(
+        'project_id', projekt).execute().data or []
+    return {'egna_betallankar': [rad['betallank'] for rad in rader],
+            'egna_priser': [str(rad['pris_sek']) for rad in rader if rad.get('pris_sek') is not None]}
 
 
 def kvittomapp():

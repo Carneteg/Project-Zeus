@@ -1,0 +1,16 @@
+{
+  "id": "claude-hela-gapet-20261225",
+  "vad": "512: hela gapet står alltid i planeringens och byggorderns underlag. Pants två planer 25/12 nekades eftersom stegen klipptes bort.",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "planregler.py, desktop_agent_v1_2.py (bara finish_task för planer), worker_v1_2.py (bara raden plan_ur_svar), tests/test_vaxel_klient.py, tests/test_migration_384.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja, och en ny plan för Pant har klarat Zeus kontroll.",
+  "beroenden": "332 i drift. Delar provkedjans filer med #1769 och #1746 (olika rader).",
+  "kraver_tobias": "Drift-ja bundet till sha256.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1790,
+  "lage": "Tobias 2026-12-25 10:35 svensk tid (kort): Ja, rätta och fortsätt; Pant räknas som ej klarat prov. 512 i drift 13:36 (#1794). Planeringen 84cacbd3 klarade gapstegen men planen låg i svarets text bredvid finish_task och försvann; rättas i kod (hel_plan)."
+}

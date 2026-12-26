@@ -120,7 +120,7 @@ function setup(data, { confirmSvar = true } = {}) {
   t = s.ctx.parse('#ideer');
   assert.equal(t.rutt.id, 'ideer'); assert.equal(t.ide, undefined, 'utan id öppnas ingen idé');
   assert.equal(s.ctx.parse('#ideer/skrap').rutt.id, 'ideer', 'en trasig idéadress hamnar på Idéer (med meddelande), inte tyst på Hem');
-  assert.equal(s.ctx.parse('#nonsens').rutt.id, 'hem', 'övriga okända adresser som förut');
+  assert.equal(s.ctx.parse('#nonsens').rutt.id, 'idag', 'övriga okända adresser hamnar på Idag');
 
   // ---- (b) klick på Idéer-sidan ----
   s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
@@ -270,11 +270,11 @@ function setup(data, { confirmSvar = true } = {}) {
   s = setup(bas());
   s.ctx.satt({ rutt: s.ctx.RUTT.ideer });
   await s.ctx.BYGGDA.ideer(); await s.tom();
-  s.ctx.location.hash = '#beslut';
+  s.ctx.location.hash = '#gammal/beslut';
   const fore2 = s.adresser.length;
   vm.runInContext('ideValj("' + U(6) + '")', s.ctx); await s.tom();
   assert.equal(s.adresser.length, fore2, 'utanför #ideer ändras inte adressen');
-  assert.equal(s.ctx.location.hash, '#beslut');
+  assert.equal(s.ctx.location.hash, '#gammal/beslut');
 
   // ---- (f) tom adress #ideer/ ----
   s = setup(bas());

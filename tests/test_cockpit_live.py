@@ -205,6 +205,8 @@ class CockpitLive(unittest.TestCase):
         c = self.browser.new_context(viewport=ctx.pop("viewport", {"width": 1440, "height": 1000}),
                                      color_scheme=tema, **ctx)
         self.addCleanup(c.close)
+        # Mörkt är standard (Tobias 2026-12-24); proven väljer Följ systemet så att color_scheme styr temat.
+        c.add_init_script("if(!localStorage.getItem('zeus.tema'))localStorage.setItem('zeus.tema','system')")
         p = c.new_page()
         fel = []
         p.on("pageerror", lambda e: fel.append(str(e)))
@@ -307,7 +309,7 @@ class CockpitLive(unittest.TestCase):
                 self.assertTrue(all("Idén som överstyrs" in fraga for fraga in fragor))
                 self.assertEqual(p.evaluate(ideanrop), [
                     ["zeus_ide_board_overstyr", {"p_ide": ide_id, "p_motivering": motivering}]])
-                p.evaluate("location.hash = '#beslut'")
+                p.evaluate("location.hash = '#gammal/beslut'")
                 detaljer = p.get_by_role("button", name="Detaljer →").first
                 # I Beslut är Detaljer neutral, så att bara Ja och Nej framhävs (Tobias 2026-12-22).
                 self.assertNotEqual(detaljer.evaluate(bakgrund), lila)
@@ -342,7 +344,7 @@ class CockpitLive(unittest.TestCase):
         self.assertIn('Station 4 av 5 · Bygg', huvud.inner_text())
         self.assertIn('Motsägelse i data: Fasen är Validering', huvud.locator('.lage-motsagelse').inner_text())
         self.assertNotIn('Inget körs eller väntar', huvud.inner_text())
-        self.assertTrue(huvud.locator('a[href="#beslut"]').is_visible())
+        self.assertTrue(huvud.locator('a[href="#idag"]').is_visible())
         self.assertEqual(huvud.locator('.arb-nu-pagar').count(), 0)
         self.assertIn('Osäker kostnad registrerad', p.locator('#arbHandelser').inner_text())
         self.assertNotIn('vaxel_reservation_slappt', p.locator('#arbHandelser').inner_text())
@@ -424,19 +426,16 @@ class CockpitLive(unittest.TestCase):
         layout = p.evaluate("""() => {
             const rect = s => { const r = document.querySelector(s).getBoundingClientRect();
                 return {left:r.left,right:r.right,width:r.width}; };
-            const innehall = rect('.innehall'), sidomeny = rect('.sidofalt');
-            return {bredd:innehall.width, vanster:innehall.left-sidomeny.right,
+            const innehall = rect('.innehall');
+            return {bredd:innehall.width, vanster:innehall.left,
                 hoger:document.documentElement.clientWidth-innehall.right,
                 delar:Object.fromEntries(['#ckSkal','#vyRubrik','.ck-overview','.ck-map-panel',
                     '.ck-hoger','.ck-work-grid'].map(s => [s,rect(s)]))}; }""")
         # Tobias 2026-11-24 flikar (överlämning §5): .innehall max-width 1800px; på 1920 px ≥1600 px.
-        # Sidomeny ~220 px → tillgänglig bredd < 1800, så innehållet fyller ytan (vanster≈0, ingen smal kolumn).
         self.assertGreaterEqual(layout['bredd'], 1600 - 1,
                                msg="innehållet använder minst 1600 px på bred skärm")
         self.assertLessEqual(layout['bredd'], 1800 + 1,
                                msg="innehållet tar högst 1800 px")
-        self.assertLessEqual(layout['vanster'], 1,
-                               msg="innehållet fyller ytan efter sidomenyn (ingen smal centrerad kolumn)")
         self.assertAlmostEqual(layout['vanster'], layout['hoger'], delta=1,
                                msg="inga ensidiga marginaler: fyller eller centrerar jämnt inom max-width")
         delar = layout['delar']
@@ -678,7 +677,7 @@ class CockpitLive(unittest.TestCase):
         nya_loggrader_synliga('Inaktuell källa med rörelse på')
         # Sparat cockpitval får inte åsidosätta reduced-motion i andra vyer.
         p.evaluate("() => { window.__ckHang = {}; }")
-        p.goto(HEM.replace('#cockpit', '#hem'))
+        p.goto(HEM.replace('#cockpit', '#gammal/hem'))
         p.wait_for_selector('.matrad')
         self.assertEqual(p.evaluate('() => document.getAnimations().length'), 0,
                          'Hem respekterar systemets reduced-motion efter cockpitens opt-in')
@@ -941,7 +940,7 @@ class CockpitLive(unittest.TestCase):
                     belopp_sek:null,skapad_at:new Date().toISOString(),svar:'zeus_agarbeslut_svara'});
                 }""")
                 refresh()
-                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), '#beslut')
+                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), '#idag')
                 p.evaluate("""() => {const D=window.__ckD,U=window.__ckU;
                   D.zeus_agarbeslut.find(q=>q.id===U(911)).status='ja';D.zeus_arende[0].underlag.giltigt_ja=true;
                   D.zeus_beslutsko=D.zeus_beslutsko.filter(q=>q.id!==U(911));}""")

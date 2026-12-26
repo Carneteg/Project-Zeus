@@ -334,7 +334,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 ## Board OS (binding, 2026-09-16)
 
 - The doctrine is now "lär fritt, agera gatat UTÅT": internal moves (start/pause/kill a project, dispatch work, log a decision) belong to the board; anything that leaves the machine, binds the owner, or spends money is his click. Full charter: `docs/BOARD_OS.md`. (2026-09-16)
-- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 500 kr per month for all Zeus (owner decision 2026-10-12; formerly 2 000), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
+- Caps live in DATABASE TRIGGERS, never in app logic: the worker holds the service_role key and bypasses RLS, so a Python-side cap is a suggestion. 10 active projects, 500 kr per purchase, 500 kr per month for all Zeus (owner decision 2026-10-12; formerly 2 000; *superseded 2026-11-08: the total cap is 5 000 kr per month, see AUTONOMI.md*), 12 board dispatches per day. `supabase/migrations/` is in AGENT_CORE_MARKERS so the agent cannot edit the files holding them. (2026-09-16)
 - An unanswered request is never an approval, and the board cannot answer for the owner: the trigger refuses `godkänd`/`avslagen` when the caller is service_role. (2026-09-16)
 - Revenue is VERIFIERAD only with a named real source (payment, payout, bank export) — a check constraint, not a prompt instruction. Assumed revenue is shown separately and never summed in. (2026-09-16)
 - The board never writes its own goals: it picks a type (research/värdering/utkast/bygge/test) and the worker composes the goal with the hard lines baked in. A self-dispatching loop on a poisoned premise is the main new risk; the daily cap bounds it. (2026-09-16)
@@ -364,8 +364,8 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 ## Samarbete och adminyta (binding, 2026-10-11)
 
-- Ägarens beslut 2026-10-11: Kommandobryggan i ChatGPT Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`) är adminytan och platsen för beslut. Den ersätter `project-zeus-admin.vercel.app` i den rollen. Vercel-adminen (`admin/`) låses när Kommandobryggan klarar allt den klarar; fram till dess testas båda sidorna.
-- ChatGPT och Claude bygger Zeus tillsammans: ChatGPT sköter adminytan och molnagenten, Claude sköter kod, tester och migrationer, Board OS föreslår och ägaren godkänner. Rollerna och passloggen finns i `docs/SAMARBETE.md`, som läses i början av varje pass och fylls i innan passet avslutas.
+- *Ersatt 2026-10-18: Kommandobryggan körs på Vercel, `project-zeus-sites-admin.vercel.app`, och Sites-kopian är avvecklad.* Ägarens beslut 2026-10-11: Kommandobryggan i ChatGPT Sites (`zeus-kommandobryggan.superisle32.chatgpt.site`, källa i `sites-admin/`) är adminytan och platsen för beslut. Den ersätter `project-zeus-admin.vercel.app` i den rollen. Vercel-adminen (`admin/`) låses när Kommandobryggan klarar allt den klarar; fram till dess testas båda sidorna.
+- *Ersatt av kanon 2026-12-01 i AGENTS.md: Claude och Codex bygger, ChatGPT samordnar strategiskt.* ChatGPT och Claude bygger Zeus tillsammans: ChatGPT sköter adminytan och molnagenten, Claude sköter kod, tester och migrationer, Board OS föreslår och ägaren godkänner. Rollerna och passloggen finns i `docs/SAMARBETE.md`, som läses i början av varje pass och fylls i innan passet avslutas.
 - Den enda sanningen är GitHub `main` och Supabase `zxxxmxrhvhxpvgqebqhb`. Det som bara finns i en chatt, en Site eller en lokal kopia gäller inte förrän det ligger där.
 - En exekverare: när molnagenten går live stängs den lokala workern av (nödstopp + `uninstall-autostart.bat`). Två exekverare mot samma kö är just felet c7d65f2 rättade på en maskin; samma worker-id på två ställen skulle dessutom få `recover_interrupted_tasks` att lägga tillbaka den andras pågående uppdrag.
 - Ingen service_role i en webbsida. Taken och grindarna ligger kvar som databastriggers, aldrig som sidlogik.
@@ -378,7 +378,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 - Ingen domän och ingen affiliate tills nytt beslut. Sajten går på Vercels gratisadress. Målet "första provisionskronan" i portföljen gäller inte förrän en ny intäktsmodell är beslutad (beslutsloggen 2026-10-11).
 - Molnbyggare går på UTC: datumet för "i dag" måste räknas i Europe/Stockholm (`run.stockholm_today`), annars visar nattbygget gårdagen.
 - Vercel-kopplingen i Claude-sessionen ser teamet men varken listar, läser eller skapar projekt (list = 0, get = 404, create = 403). Vercel-projekt skapas därför av ägaren i Vercels gränssnitt.
-- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå det samlade 500 kr-taket.
+- AI-texten är avstängd i den automatiska publiceringen tills nyckeln ligger i GitHub-hemligheterna och kostnaden räknas in i budgetliggaren. API-kostnad utanför liggaren skulle kringgå det samlade 500 kr-taket (*ersatt 2026-11-08: totaltaket är 5 000 kr i månaden*).
 
 ## Honesty rule (binding)
 
@@ -405,7 +405,7 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 (Append here, dated. Move into a section above when a pattern is clear.)
 
-- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
+- The project is named **Project Zeus** (user decision, 2026-08-22; formerly DesktopAgent). GitHub repo: `Carneteg/Project-Zeus` (private then; *public since 2026-12-09*). Frozen v1.0 files keep their internal DesktopAgent naming — never rename verified files in place.
 - Always verify a target repo is empty AND private before pushing — the name `Project-Zeus` briefly pointed at the old public Pulskoll repo during setup. (2026-08-22)
 - v1.1 transport verified end-to-end 2026-08-22: heartbeat, claim→done_test in seconds, kill switch blocks claiming while disabled and resumes cleanly.
 - v1.2 built 2026-08-22: `safety_v2.py` (semantic gate), `desktop_agent_v1_2.py` (goal-as-data, injected approval_handler + abort_check), `worker_v1_2.py` (live execution, kill switch checked between every step, async approvals via agent_approvals/waiting_approval). Semantic gate unit-tested (10/10 classifications; RED honors approve/deny). This is a NEW file set — the v1.0 frozen files are untouched.
@@ -462,11 +462,11 @@ kopia är inte ett fryst, läst analysunderlag. Höj inte tokentaket för att d�
 
 - 2026-10-12, Tobias/ChatGPT: docs/ZEUS-UPPDRAG.md v1.0 ersätter äldre, motstridiga uppdrag: Zeus levererar ägarens beställningar, väljer prisvärda modeller och kräver godkänd rådsutvärdering före bygge. Egen idéjakt, bevakning och självstart ska upphöra. Ändringslistan B1–B12 väntar på Tobias godkännande; ingen ändring i drift, scheman eller migrationer görs före det. En dokumentationscommit är inte tillstånd att genomföra listan.
 
-- 2026-10-12, Tobias/ChatGPT: ZEUS-UPPDRAG v1.1 godkänner särskilt avslut av Beslutsacceleratorn med historik kvar och 500 kr/mån för hela Zeus. Projektbudget standard 0, summa högst 500. B1–B12 väntar separat. Förslagsrutan ska utvärdera med skills och ronder, sedan The boards slutbedömning och Tobias bygggodkännande; extern The board är inte Board OS. En klientkontroll ersätter aldrig atomisk summaspärr i databasen.
+- 2026-10-12, Tobias/ChatGPT: ZEUS-UPPDRAG v1.1 godkänner särskilt avslut av Beslutsacceleratorn med historik kvar och 500 kr/mån för hela Zeus (*ersatt 2026-11-08: totaltaket är 5 000 kr i månaden*). Projektbudget standard 0, summa högst 500. B1–B12 väntar separat. Förslagsrutan ska utvärdera med skills och ronder, sedan The boards slutbedömning och Tobias bygggodkännande; extern The board är inte Board OS. En klientkontroll ersätter aldrig atomisk summaspärr i databasen.
 
 - 2026-10-12 kl. 16:54, Tobias/ChatGPT: ZEUS-UPPDRAG v1.2 supersedes earlier B1–B12 freezes: all twelve are approved, but not completed. For any production SQL that removes/overwrites data (DROP, DELETE, TRUNCATE, UPDATE without WHERE), first show the exact SQL, test on a Supabase branch, perform/report a dry run, THEN obtain explicit owner production approval. A WHERE clause is not a blanket exception for overwriting data. Do not confuse the B approval with that final SQL approval. Keep Claude backend/contract ownership and version-bound owner building approval. Weekly memo and board-cycle schedules are disabled and verified; dispatcher/mandate restrictions remain to implement.
 
-- 2026-10-12, Claude: Tobias förtydligade uppdraget (v1.3): Zeus får föreslå och själv utreda idéer inom 500 kr-taket, men aldrig själv starta projekt eller bygge. Läs alltid senaste ZEUS-UPPDRAG.md innan B-arbete; ChatGPT och Claude får ägarens svar i olika chattar, så stäm av versionen och skriv in svaret i uppdraget samma pass.
+- 2026-10-12, Claude: Tobias förtydligade uppdraget (v1.3): Zeus får föreslå och själv utreda idéer inom 500 kr-taket (*ersatt 2026-11-08: totaltaket är 5 000 kr i månaden*), men aldrig själv starta projekt eller bygge. Läs alltid senaste ZEUS-UPPDRAG.md innan B-arbete; ChatGPT och Claude får ägarens svar i olika chattar, så stäm av versionen och skriv in svaret i uppdraget samma pass.
 
 - 2026-10-12, ChatGPT: Skills ska visas från hela zeus_rad_katalog med metadata och tillgänglighet, inte ersättas av knappen Styrelsemöte. Visa Domaren efter expertskills och separat The board sist. Extern The board är inte Domaren/Board OS; markera ej ansluten överlämning ärligt och starta inget genom en läsvy. Bevara senaste ZEUS-UPPDRAG v1.3 vid samtidiga Claude-ändringar.
 
@@ -1520,3 +1520,148 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   omkörning ska säga det i texten ("tillfälligt"), och ett fel som inte är det får aldrig råka göra det.
 - Skilj på före och efter att pengar är spenderade. En omkörning före första modellanropet kostar några öre; samma
   fel vid publiceringen hade byggt allt en gång till.
+
+### 2026-12-24: grenprov av 456 (#1540), driftlik Supabase-gren på nio minuter
+- En ny Supabase-gren stannar fortfarande vid 217 (071 saknas i historiken). Så blev basen driftlik: vänta tills
+  grenen visar MIGRATIONS_FAILED, pausa cron, ge `public` driftens standardrättigheter och spela om historikens
+  grant/revoke, kör `tests/db/recovery683_baseline.sql` och därefter 218 och framåt i `x7_lage.py ordning-sen456`
+  plus de senare numren i `i_drift`. Filerna hämtas med `pg_net` från repots publika adress på en låst commit och
+  jämförs med md5 innan de körs. Jämför sedan funktionernas md5 och ACL med drift före provet.
+- Kör filen i en transaktion där cron-jobben slås på före och av efter: 322 och 426 kräver ett aktivt jobb.
+- 425:s självtest fall 7 blir rött om hela filen körs med `execute` inifrån en funktion: funktionen letar efter sitt
+  eget namn i `pg_context` och hittar det i filtexten. Kör slutkontrollen separat, det är inget fel i 425.
+- Supabase-verktygets kostnadsfråga vid `create_branch` når inte ägaren i en projekttråd. Be ägaren skapa grenen i
+  Supabase själv; prov och borttagning går därefter utan frågor.
+
+### 2026-12-24: 509, leveranskvittots krav per del (#1760)
+- Ett prov av en levererad del ska ha delens egna krav och sidor. Krav ur hela planen underkänner rätt byggda delar.
+- Ett kvitto bedöms på sparade fakta. En rättad regel ändrar inte äldre kvitton, och svepet
+  `zeus-leveranskvitto-400` gör inget nytt prov. Fyll aldrig i dem för hand.
+- Pröva en ny kvittoregel mot en levererad sida utan att skriva: kör `projektpr.webblasarprov` med kraven från
+  `zeus_order_provkrav_400` och bara markören `zeus-leveranskvitto` i adressen, och ge fakta till
+  `zeus_leveranskvitto_innehall_400` i en SELECT.
+- Två migrationer som väntar på drift-ja samtidigt läggs i en gemensam DRIFT_JA-PR. Två PR:er krockar på samma rader
+  och kräver två godkännanden av ägaren.
+
+### 2026-12-24: granskarens sakfel stoppar merge (506, 508)
+- Ett svep som går igenom flera rader ska isolera fel per rad. Ett enda svar som en annan funktion nekade ("Ogiltig
+  överlämning") stannade hela felutredningen (506).
+- När molnet stoppar en order måste databasen läsa samma stopp. 508 visade tre vägar där frågan inte nådde ägaren:
+  granskningshinder, miljöfel och 339:s återtag när en annan modellfamilj fanns kvar. Pröva varje väg till "ägaren får
+  frågan" i databasen, inte bara att ordern stoppas.
+- `incidentprov_907.sh` installerar 506 och 508 sist. En ny migration som byter 475-, 485-, 489- eller 497-källor ska in
+  på samma ställe, annars faller de äldre provens återställning.
+- "403 Forbidden" vid hämtning av `postgres:16` är Docker Hub, inte ändringen. Vänta tills körningen är klar och kör om de
+  fallna jobben en gång.
+- Kom överens om mergeordningen före databaskedjan. #1761 var grön i fyra delar av fem när #1760 mergades först, och hela
+  kedjan (två timmar) fick köras om.
+
+### 2026-12-24 — Sätt en larmgräns efter uppmätt takt, inte efter schemat
+
+- GitHub kör schemalagda arbetsflöden när det finns plats. Ett schema på två körningar i timmen gav fyra per dygn och
+  luckor på upp till tio timmar. En larmgräns på två timmar larmade därför varje dag, och ingen läste larmet längre.
+  Mät luckorna i drift innan gränsen sätts, och sätt den över den största normala luckan.
+
+### 2026-12-25: läs kravens ord innan ett produktförslag godkänns (502, 505)
+- Förslagets krav måste stå ordagrant i planens `klart_nar` (433), och `zeus_order_provkrav_400` läser samma ord. Ett krav
+  som bara säger att betalning inte är tillämplig ger ändå kravet på en betalknapp. Pröva kravtexterna mot sökorden med en
+  SELECT före godkännandet; efteråt är förslaget låst.
+- En migration som kräver en högre numrerad migration, eller en lägre som själv flyttats via `EFTER`, ska stå i `EFTER` i
+  `tests/db/x7_lage.py`. Annars installerar provbasen dem i nummerordning och kedjan faller. Kör
+  `tests/test_g0_migrationsordning.py` lokalt före kedjan.
+- 2026-12-25, Claude: Ett jobb med `environment` kan fastna i `waiting` vid ett driftstopp hos GitHub. `timeout-minutes` gäller
+  inte då, både cancel och force-cancel ger HTTP 409, och körningen håller sin concurrency-grupp tills GitHubs egen
+  gräns avslutar den (30 dagars väntan, 35 dagar per körning). Byt gruppnamn i
+  workflowen (ny grupp påverkas inte av den gamla låsningen) och uppdatera den låsta blobben i `cloud/test_workflow_secret_boundary.py`.
+
+### 2026-12-25: låsta prov som Zeus själv byter (Pant del 1)
+- Säger granskaren att låsta prov ändrats: kontrollera först om Zeus skrev filerna. Byggaren kan inte rätta det, så varje
+  nytt försök faller på samma sak.
+- Ett kravprov skrivs i den del där kravet prövas. Skrivs det tidigare låses det till fel filer.
+- En stoppad del läggs inte om av `zeus_byggorder_nasta` efter en ändrad status: (plan, del, försök) är unikt och den
+  lägger försök 0. Ett nytt försök behöver nästa nummer.
+- Med ett byggskript kräver Vercel mappen `public/`, och paketlistan måste släppas ut i `.vercelignore`.
+- Ett databasprov som jämför `string_agg` med en text behöver `order by`. Prov 365 föll på #1796 för att raderna kom i
+  annan ordning (K före V), inte för ändringen.
+
+### 2026-12-25: en styrflagga får inte bli ett tekniskt fel (rättning av 508)
+- Ändras hur ett svar från granskaren tolkas: pröva även svaret som inte är ett utlåtande. 508 gjorde styrflaggan till ett
+  fel, och Växeln spärrade då samma modell i samma uppdrag i en timme. Omförsöket efter en minut kunde aldrig lyckas.
+- "Försök med en annan modell" hjälper bara om det finns en annan godkänd familj. Kontrollera det i policyn, inte i koden.
+- Granskaren läser hela styrkontraktet. Regler som inte gäller före merge (produktionskontroll, antal försök) måste sägas i
+  granskningens instruktion, annars flaggar den på dem.
+
+### 2026-12-25: förenklad Kommandobrygga v3 (#1780–#1785, #1791, #1792)
+- `main` kräver att grenen är i fas (strict=true, läst 2026-12-25; raden om strict=false i CLAUDE.md är inaktuell). En merge
+  gör andras pågående databasprov ogiltiga, så fråga dem först. Ta in main, granska skillnaden på nytt och kör proven igen.
+- Staplade PR:er kan mergas in i sina basgrenar av misstag (#1792 hamnade i #1785, inte i main). Håll dem som utkast tills
+  basen är main. Markera klar för granskning före pushen, annars går det inte att merga när proven är gröna.
+- Efter en squash av föregående steg: `git merge -s ours origin/main` bara när main och steggrenen har samma träd.
+- Lös en granskares trådar när de är besvarade, före merge. Annars larmar vakten om blockerande fynd (#1783, #1785).
+- Fråga aldrig ägaren om en databasändring som inte går att installera. 486 låser en gammal md5 och hade gett ett ja utan
+  verkan. Pröva mot driften innan frågan ställs.
+- En etikett som ser ut som en knapp blir tryckt på. Visa riktiga knappar, eller en mening om varför det inte finns några.
+- Uppdatera sidan utan att störa: byt inte ut ett kort medan någon skriver, behåll fokus och rullning, och visa inte ett
+  sparat svar som väntande. Ett sparat formulärutkast behöver frågans version i sin nyckel.
+- Kontrollera om databasen redan har en väg innan en ny migration planeras. Steg 7 klarade sig med `zeus_agarbeslut`.
+- Provfiler i `tests/*.py` ska gå att läsa som cp1252. Skriv typografiska citattecken som `\u201d`.
+
+## 2026-12-26: omstart av en stoppad del (513, #1801)
+- Ett besvarat ägarkort är fryst (317): status går aldrig från `verkstalld` till `inaktuell`. En ny fråga om samma sak
+  behöver ett eget kort med egen bunt, en rad i `zeus_agarko_klass` och en bunt-funktion som `tests/test_migration_404.py` ser.
+- Läs om kortets status i G0 precis före drift. Ägaren svarade på Pants kort medan 513 byggdes, så en migration som bara
+  skrev om väntande kort hade inte gjort någonting.
+- Ändras en funktion: sök dess gamla md5 i alla funktioner (`prosrc like '%<md5>%'`). `zeus_selftest_stoppad_omplanering_367`
+  låser `zeus_stopp_svep_339` och blir annars rött, utan att X7-provet märker det.
+- "GitHub svarade inte" är inte "appen är inte installerad". Fånga `GitHubSvaradeInte` före `AppTokenError`, annars får
+  ägaren ett kort om att installera något som redan är installerat.
+
+## 2026-12-26: larm som mejlas och mergevaktens falsklarm (#1789, #1802)
+- GitHub skriver `cancelled` både när en körning ersätts och när ett jobb når sin tidsgräns. Läs orsaken i check-run-
+  annotationerna innan ett avbrott räknas som ofarligt.
+- En merge startar egna jobb på samma head. Bedöm CI utifrån det som gällde före mergen, annars ser varje merge ut att vänta.
+- Supabase nekar `ALTER ROLE ... SET` för egna inställningar. Sätt värdet i cron-jobbets kommando i stället, och i alla jobb
+  som behöver det: larmet om att timsvepet har stannat skickas av morgonjobbet, inte av timsvepet.
+- En hemlighet som inte går att läsa tillbaka är inte klar när någon har sparat den. Skicka ett provlarm och kontrollera att
+  notisens `skickat_476` i `zeus_agarnotis` har fått en tid. Svarskoden i `net._http_response` räcker inte: 204 kommer också
+  när inget larm väntade eller dygnets två platser är slut. 403 är fel ringnyckel, 503 att en hemlighet saknas eller att
+  mottagaradressen har fel form, och 502 att mejltjänsten eller databasen svarade med fel.
+
+## 2026-12-26: krav som en annan del av planen bygger
+- Byggaren och granskaren såg en order, inte planen. "Inga annonser utan inbjudan" (annonserna byggs i nästa del) blev därför ett
+  sakfel, och byggaren stoppade i rättningen eftersom filerna inte fick ändras. Ordern visar nu planens övriga delar.
+- Skriv en dels klart_nar så att allt går att visa i delens egna filer. Det som behöver en annan dels filer hör till den delen.
+
+## 2026-12-26: "GitHub svarade inte" var vår egen adressregel
+- Vissa GitHub-datorer (3 av 24 i mätningen) svarar 127.0.0.2 på api.github.com: GitHubs egen vidarekoppling på datorn, med
+  GitHubs riktiga certifikat. Vår adressregel nekade den lokala adressen, och byggordern stannade som om GitHub var nere.
+- Fel som kommer på 30 ms är inte ett uteblivet svar. Mät från en riktig körning innan du kallar felet tillfälligt.
+
+## 2026-12-26: varje sorts stopp behöver en egen väg vidare
+- 513 lät ägaren starta om en del efter granskarens sakfel, men inte efter publiceringskontrollen. Pants del 9 gav därför en ny
+  plan, och planeraren tappade två delar som ägaren redan hade godkänt. Gå igenom alla utfall som kan stoppa en del när en
+  sådan väg byggs, och skriv ut vilka som inte omfattas.
+
+## 2026-12-26: skriv ut alla krav som kan stoppa en del
+- Ordern fick publiceringskontrollens mått för sidans utseende, men inte kraven på avsändare, adress och rubriker. Nästa del föll
+  därför två gånger på krav som byggaren inte kunde känna till, och byggaren gissade dessutom projektets adress. När en
+  kontroll får stoppa en del ska hela dess kravlista stå i ordern, och ett prov ska jämföra listan med kontrollens egen kod. Skriv listan bara
+  där kontrollen körs: ett importerat repo och Zeus eget repo har andra adresser och ska inte få projektets.
+
+## 2026-12-26: den som skriver ett låst prov måste se det provet gäller
+- Pant del 11 stoppades av tre låsta prov som var fel. Skribenten såg bara filnamnen och gissade formuleringar, och byggaren fick
+  varken ändra provet eller koden. Regel: kan mottagaren inte rätta ett fel ska den som skapade det få se underlaget och rätta
+  själv innan bygget börjar. Prova en ändrad prompt flera gånger mot det riktiga repot: första versionen såg rätt ut men blev
+  helt rätt i bara en körning av fem. Prova också med samma väg som driften: första lösningen lutade sig mot en modellklass som
+  Växeln nekar under bygget, och en tyst except dolde det. En svag modell med uträknade ledtrådar räckte (7 av 8).
+
+## 2026-12-26: läs en regel ihop med reglerna under den
+- Innan ett beslutskort om en databasändring skrivs: läs ändringens regel tillsammans med reglerna den ligger ovanpå, och
+  räkna igenom det minsta riktiga fallet. 482 fyllde ut korta ordrar till fem krav, och 415 godkänner bara när inget krav
+  är mätbortfall. Var för sig såg reglerna rimliga ut. Tillsammans kunde en order med två krav aldrig bli godkänd, och
+  kortet nämnde det inte. Självtestet hade bara ett fall med fem krav och var därför grönt.
+- När en reserv tar över en migration ska arbetet fortsätta på den ordinarie partens gren, efter ägarens ja.
+  `tests/test_reservationer.py` stoppar en claude-gren som ändrar en migration som codex äger, och det provet ska inte kringgås.
+- Ett självtest som anropar en funktion som återställningen tar bort går sönder efter återställningen. Provet får då en
+  ersättare för funktionen, men ska också kontrollera att ingen återställd funktion fortfarande anropar den riktiga. Annars
+  döljer ersättaren en ofullständig återställning.

@@ -48,6 +48,7 @@ function farskTick(nu=Date.now()){
   el.classList?.toggle?.('inaktuell',farskInaktuell(k,nu));
  }
  if(typeof ckArbetsTick==='function')ckArbetsTick();
+ if(typeof znTick==='function')znTick(nu);
  // Cockpiten: när datan är inaktuell stannar alla arbetspulser (klassen stänger av animationerna i 04).
  const skal=typeof document.getElementById==='function'?document.getElementById('ckSkal'):null;
  skal?.classList?.toggle?.('ck-inaktuell',farskInaktuell('cockpit',nu)||!!(typeof ckFel!=='undefined'&&ckFel));

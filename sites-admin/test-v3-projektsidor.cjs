@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert'), vm
 const html = fs.readFileSync(path.join(__dirname, 'v3/index.html'), 'utf8');
 const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastIndexOf('</script>'))
   .replace(/^import \{ createClient \} from .*$/m, '');
-assert(html.includes('id="projektRail"'), 'layout har projektRail');
+assert(!html.includes('projektRail'), 'vänsterkolumnen är borttagen (Tobias 2026-12-24)');
 assert(html.includes(fs.readFileSync(path.join(__dirname, 'v3/src/js/63-projektsidor.js'), 'utf8').split('\n')[0]), '63-projektsidor.js finns i bygget');
 assert(html.includes(fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8').trim().slice(0, 40)), '09-projekt-rail.css finns i bygget');
 
@@ -126,16 +126,16 @@ const ctx = {
   createClient: () => sb,
 };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=prRailHtml;this.prRailRita=prRailRita;this.prRailOppna=prRailOppna;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.prLageKort=prLageKort;this.prLageKortKort=prLageKortKort;this.prPlanPreliminar=prPlanPreliminar;this.prPreliminarText=prPreliminarText;this.prSenasteHandelse=prSenasteHandelse;this.prHinderText=prHinderText;this.prAgerarIgenText=prAgerarIgenText;this.PR_LEDARBESLUT_PLATS=PR_LEDARBESLUT_PLATS;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});Object.defineProperty(this,"prRailOpp",{get(){return prRailOpp},set(v){prRailOpp=!!v}});', ctx);
+vm.runInContext(kod + ';this.prModellFranVantar=prModellFranVantar;this.prModellNu=()=>prModell;this.prFarg=prFarg;this.prKedjaLage=prKedjaLage;this.prHuvudHtml=prHuvudHtml;this.prLageKort=prLageKort;this.prLageKortKort=prLageKortKort;this.prPlanPreliminar=prPlanPreliminar;this.prPreliminarText=prPreliminarText;this.prSenasteHandelse=prSenasteHandelse;this.prHinderText=prHinderText;this.prAgerarIgenText=prAgerarIgenText;this.PR_LEDARBESLUT_PLATS=PR_LEDARBESLUT_PLATS;this.BYGGDA=BYGGDA;this.tolkaHash=tolkaHash;this.visaRutt=visaRutt;this.ritaMeny=ritaMeny;this.vantarLas=vantarLas;this.beslutKort=beslutKort;this.RUTT=RUTT;Object.defineProperty(this,"aktuellRutt",{get(){return aktuellRutt},set(v){aktuellRutt=v}});Object.defineProperty(this,"valtProjekt",{get(){return valtProjekt},set(v){valtProjekt=v}});Object.defineProperty(this,"prRailOpp",{get(){return prRailOpp},set(v){prRailOpp=!!v}});', ctx);
 
 (async () => {
   el('app').hidden = false;
-  el('meny'); el('vy'); el('vyRubrik'); el('vyBeskrivning'); el('vyNiva'); el('projektRail'); el('sekunderMeny'); el('brodsmulaVy'); el('pulsYta');
+  el('meny'); el('vy'); el('vyRubrik'); el('vyBeskrivning'); el('vyNiva'); el('sekunderMeny'); el('brodsmulaVy'); el('pulsYta');
   // ---- rutter ----
-  assert.equal(ctx.tolkaHash('#alla-projekt').rutt.id, 'alla-projekt');
+  assert.equal(ctx.tolkaHash('#gammal/alla-projekt').rutt.id, 'alla-projekt');
   assert.equal(ctx.tolkaHash('#projektsida/' + P1).rutt.id, 'projektsida');
   assert.equal(ctx.tolkaHash('#projektsida/' + P1).projekt, P1);
-  assert.equal(ctx.tolkaHash('#projektsida/inte-uuid').rutt.id, 'hem');
+  assert.equal(ctx.tolkaHash('#projektsida/inte-uuid').rutt.id, 'idag');
 
   // ---- färgpalett ----
   assert.equal(ctx.prFarg({ name: 'Mingle', slug: 'mingle' }), '#f0a24a');
@@ -150,28 +150,18 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
 
   // ---- räl ur vantar-läsning ----
   const d = await ctx.vantarLas();
-  const olastRalsiffror = ctx.prRailFranVantar(d);
+  const olastRalsiffror = ctx.prModellFranVantar(d);
   assert.equal(olastRalsiffror.zeusAntal, null, 'Zeus väntande utan läsbar klassning räknas inte');
   assert.equal(olastRalsiffror.projekt.find(p=>p.id===P1).antal, null, '308-raden ersätter inte saknad ägarklass');
   const klinje={...d,agar:{data:[
     { ...D.zeus_agarbeslut[0],beslutsklass:'affar' },
     { ...D.zeus_agarbeslut[1],project_id:null,beslutsklass:'agaratgard' },
   ]}};
-  const m = ctx.prRailFranVantar(klinje);
-  assert(m && m.projekt.length === 2, 'rälen visar aktiva projekt, inte avvecklade');
+  const m = ctx.prModellFranVantar(klinje);
+  assert(m && m.projekt.length === 2, 'modellen har aktiva projekt, inte avvecklade');
   assert.equal(m.zeusAntal, 1, 'Zeus-raden räknar läsbart klassade Zeus-beslut');
   assert(m.projekt.some(p=>p.id===P1&&p.antal===1), 'Mingle har en klassad fråga');
-  const railHtml = ctx.prRailHtml(m, P1);
-  assert(railHtml.includes('Zeus själv'), 'ZEUS-grupp');
-  assert(railHtml.includes('Mingle') && railHtml.includes('Polymorphic'), 'projektrader');
-  assert(railHtml.includes('Alla projekt'), 'knapp Alla projekt');
-  assert(railHtml.includes('aria-current="page"'), 'aktiv projekt rad');
-  assert(railHtml.includes('#projektsida/' + P1), 'länk till projektsida');
-  assert(!railHtml.includes('Avvecklat'), 'avvecklade döljs');
-
-  // ---- räl i DOM ----
-  ctx.prRailRita(m, null);
-  assert(el('projektRail').innerHTML.includes('Zeus själv'), 'rail ritas i DOM');
+  assert(m.projekt.some((p) => /Mingle/.test(p.name)) && !m.projekt.some((p) => /Avvecklat/.test(p.name)), 'aktiva projekt med namn');
 
   // ---- projektläge (#1141/#1144): etiketter matchar data; ingen överclaim ----
   assert(typeof ctx.prLageKort === 'function', 'prLageKort finns');
@@ -203,10 +193,10 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(/^Klar · sedan /.test(agerarKlar), 'klar visar lage+sedan, inte mål-påstående');
   assert(!/målet är nått|Inget mer just nu/.test(agerarKlar), 'klar överclaimar inte');
 
-  // ---- projektsida: 376 inte i drift (tabellen saknas) → Kunde inte läsas, sidan i övrigt hel ----
+  // ---- projektets underlag: 376 inte i drift (tabellen saknas) → Kunde inte läsas, sidan i övrigt hel ----
   fel.zeus_projekt_leveranskvitton = true;
-  ctx.aktuellRutt = ctx.RUTT.projektsida;
-  await ctx.BYGGDA.projektsida(P1);
+  ctx.aktuellRutt = ctx.RUTT['projekt/underlag'];
+  await ctx.BYGGDA['projekt/underlag'](P1);
   assert(el('vy').innerHTML.includes('pr-kedja') && el('vy').innerHTML.includes('Senaste verifierade resultat</dt><dd class="dampad">Kunde inte läsas.'), 'läsfel på kvittot fäller inte sidan');
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
   await ctx.BYGGDA['alla-projekt']();
@@ -233,11 +223,11 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
     { id:oklassat,project_id:P1,status:'vantar',beslutsklass:null },
   ];
   ctx.aktuellRutt = ctx.RUTT.projektsida;
-  const minglesBadge=()=>el('projektRail').innerHTML.split('href="#projektsida/'+P1+'"')[1]?.split('</a>')[0]||'';
-  await ctx.visaRutt('#vantar');
-  assert(minglesBadge().includes('Antal okänt')&&!minglesBadge().includes('3 beslut väntar'), 'Väntar på dig räknar inte råa 308-rader i rälen');
-  await ctx.visaRutt('#projektsida/'+P1);
-  assert(minglesBadge().includes('Antal okänt')&&!minglesBadge().includes('3 beslut väntar'), 'återkomst till projektet behåller okänt antal');
+  const minglesAntal = () => ctx.prModellNu().projekt.find((p) => p.id === P1).antal;
+  await ctx.visaRutt('#gammal/vantar');
+  assert.equal(minglesAntal(), null, 'Väntar på dig räknar inte råa 308-rader');
+  await ctx.visaRutt('#projekt/'+P1+'/underlag');
+  assert.equal(minglesAntal(), null, 'återkomst till projektet behåller okänt antal');
   const sida = el('vy').innerHTML;
   assert(sida.includes('Levererad PR #7') && !sida.includes('PR #8'), 'projektsidan visar klart kvitto, inte ofullständigt');
   assert(sida.includes('pr-sida') && sida.includes('pr-kedja'), 'projektsida med kedja');
@@ -264,9 +254,9 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(kortHtml && /class="[^"]*beslut/.test(kortHtml), 'beslutKort ger beslut-klass');
   assert(sida.includes(kortHtml), 'projektsidan bäddar in beslutKort-HTML oförändrad (M3)');
   assert(!sida.includes('Teknikrad i gammal kö')&&!sida.includes('Oklassad rad i gammal kö'), 'teknisk och oklassad rad visas inte som ägaråtgärd i kedjan');
-  assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#beslut">Öppna beslutskön'), 'oklassad rad ger okänd täckning och fungerande källväg');
+  assert(sida.includes('Ägarbesluten kunde inte klassas fullständigt.')&&sida.includes('href="#idag">Öppna Idag'), 'oklassad rad ger okänd täckning och fungerande källväg');
   fel.zeus_agarbeslut = true;
-  await ctx.BYGGDA.projektsida(P1);
+  await ctx.BYGGDA['projekt/underlag'](P1);
   const olast = el('vy').innerHTML;
   assert(olast.includes('Ägarbesluten kunde inte klassas fullständigt.')&&!olast.includes('Inga klassade öppna ägarbeslut'), 'läsfel räknas aldrig som tom beslutskö');
   assert(!olast.includes('Teknikrad i gammal kö')&&!olast.includes('Oklassad rad i gammal kö'));
@@ -276,19 +266,34 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   D.board_projects[0] = originalProjekt;
   D.lage[0] = originalLage;
 
+  // ---- Kommer härnäst: samma regler som databasen (433 och 505) för varje svar på produktförslaget ----
+  const dag = (n) => new Date(Date.UTC(2026, 11, n)).toISOString(), ok = (data) => ({ data });
+  const kommer = (forslag, { planer = [], byggt = [], mal = [], slug = 'exempel' } = {}) => Array.from(ctx.psKommer({ projekt: ok({ id: P1, slug }),
+    forslag: ok(forslag), planer: ok(planer), byggt: ok(byggt), mal: ok(mal) }), (r) => r[0]);
+  const fo = (version, status, besvarad) => ({ version, status, krav: [{ text: 'Kartan visas' }], skapad_at: dag(1), besvarad_at: besvarad ? dag(besvarad) : null });
+  const steg = [{ nr: 1, steg: 'Steg ett', typ: 'zeus', utfall: 'x' }], agarmal = (n, kalla = 'agare') => [{ kalla, skapad_at: dag(n), gap_sedan: dag(n), gap: steg }];
+  const klarOrder = [{ plan_id: 'a', del_nr: 1, klart_nar: ['Klart: kartan visas i mobil'], created_at: dag(6) }];
+  assert.deepEqual(kommer([]), ['Nytt produktförslag']);
+  assert.deepEqual(kommer([], { slug: 'project-zeus' }), ['Ny byggplan'], 'Zeus egen arbetsyta har inga produktförslag');
+  assert.deepEqual(kommer([fo(1, 'forslag')]), ['Du svarar på produktförslaget']);
+  assert.deepEqual(kommer([fo(1, 'andring', 5)]), ['Nytt förslag och byggplan']);
+  assert.deepEqual(kommer([fo(1, 'avslagen', 5)], { mal: agarmal(9) }), ['Inget nytt förslag'], 'efter ett nej lovas inget nytt');
+  assert.deepEqual(kommer([fo(2, 'avslagen', 5), fo(1, 'godkand', 3)]), ['Ny byggplan'], 'ett äldre godkänt förslag gäller');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { mal: agarmal(9) }), ['Ny byggplan', 'Steg ett'], 'nytt mål men kraven är inte byggda');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(9) }), ['Nytt produktförslag', 'Steg ett'], '505');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(4) }), ['Ny byggplan', 'Steg ett'], 'målet är äldre än svaret');
+  assert.deepEqual(kommer([fo(1, 'godkand', 5)], { byggt: klarOrder, mal: agarmal(9, 'agare_proceed') }), ['Ny byggplan'], 'målet är inte ägarens eget');
+  assert.deepEqual(kommer([fo(1, 'avslagen', 5)], { planer: [{ id: 'b', status: 'forslag', delar: [] }] }), ['Du svarar på byggplanen']);
+
   // ---- esc runt projektnamn (M3) ----
   const xss = ctx.prHuvudHtml({ name: 'A <b>X</b>' }, '#f00', null, null, null, 0);
   assert(xss.includes('A &lt;b&gt;X&lt;/b&gt;'), 'projektnamn escapas');
   assert(!xss.includes('<b>X</b>'), 'rå <b> i namn syns inte');
 
-  // ---- M5: fliken Projektsida dold utan valt projekt ----
-  ctx.valtProjekt = null;
-  ctx.ritaMeny(ctx.RUTT.portfolj);
-  assert(!/Projektsida/.test(el('sekunderMeny').innerHTML), 'Projektsida dold utan valt projekt');
+  // ---- Projekt har ingen egen rad; projektsidan nås från projektet ----
   ctx.valtProjekt = P1;
-  ctx.ritaMeny(ctx.RUTT.portfolj);
-  assert(/Projektsida/.test(el('sekunderMeny').innerHTML) && el('sekunderMeny').innerHTML.includes('#projektsida'),
-    'Projektsida syns med valt projekt');
+  ctx.ritaMeny(ctx.RUTT.projekt);
+  assert.equal(el('sekunderMeny').innerHTML, '');
 
   // ---- alla projekt ----
   ctx.aktuellRutt = ctx.RUTT['alla-projekt'];
@@ -343,49 +348,7 @@ vm.runInContext(kod + ';this.prRailFranVantar=prRailFranVantar;this.prRailHtml=p
   assert(/kunde inte läsas|otillgänglig|fel/i.test(el('vy').innerHTML) || el('vy').innerHTML.includes('Projekten'), 'läsfel visas');
   delete fel.board_projects;
 
-  // ---- Zeus-vy oförändrad: cockpit-byggaren finns kvar och rälen är separat DOM ----
   assert(typeof ctx.BYGGDA.cockpit === 'function', 'cockpit-vyn finns kvar');
-  assert(html.includes('id="projektRail"') && html.includes('id="vy"'), 'rail och vy är skilda element');
-
-  // ---- B1/ikonrad: räl synlig överallt; Zeus ~56 px i flödet; projektnivå utfälld ----
-  const railCss = fs.readFileSync(path.join(__dirname, 'v3/src/css/09-projekt-rail.css'), 'utf8');
-  const rutterSrc = fs.readFileSync(path.join(__dirname, 'v3/src/js/10-rutter.js'), 'utf8');
-  const railJs = fs.readFileSync(path.join(__dirname, 'v3/src/js/63-projektsidor.js'), 'utf8');
-  assert(rutterSrc.includes('prRailSatKlasser') || rutterSrc.includes("classList.add('pr-rail-visa')") || rutterSrc.includes("classList?.add?.('pr-rail-visa')"),
-    'visaRutt sätter pr-rail-visa på alla vyer (B1)');
-  assert(/--railikon\s*:\s*56px/.test(railCss), 'ihopfälld räl ~56 px (Tobias ikonrad)');
-  assert(/body\.pr-rail-visa:not\(\.pr-rail-skjut\):not\(\.pr-rail-opp\)\s+#innehall\s*\{[^}]*padding-left\s*:\s*var\(--railikon\)/.test(railCss),
-    'ihopfälld Zeus: padding-left = --railikon i #innehall (#vy ≥1600 på 1920)');
-  assert(/body\.pr-rail-skjut\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),
-    'räl-padding under pr-rail-skjut på projektnivå');
-  assert(!/body\.pr-rail-visa\s+\.app\s*\{\s*padding-left\s*:\s*calc/.test(railCss),
-    'ingen .app-padding under enbart pr-rail-visa');
-  assert(!/pointer-events\s*:\s*none/.test(railCss.replace(/\/\*[\s\S]*?\*\//g, '')),
-    'utfälld räl fångar klick (ingen pointer-events:none i CSS-regler)');
-  assert(!/\.topp\s*\{[^}]*padding-left/.test(railCss) && !/\.topp\s*\{[^}]*margin-left\s*:\s*calc/.test(railCss),
-    'rälen rör inte .topp (forenklad absolut)');
-  assert(/aria-expanded/.test(railJs) && /data-pr-rail-toggle/.test(railJs),
-    'utfällning har aria-expanded och toggle-knapp');
-  assert(/aria-label="'\+\s*esc\(p\.name\)/.test(railJs) || railHtml.includes('aria-label="Mingle"'),
-    'projektikoner har aria-label med namnet');
-  assert(/Escape/.test(railJs) && /prRailOppna\(false\)/.test(railJs),
-    'Escape och klick utanför fäller ihop');
-
-  // ---- ihopfälld Zeus: aria-expanded false; utfälld true ----
-  ctx.aktuellRutt = ctx.RUTT.cockpit;
-  ctx.prRailOpp = false;
-  const ihop = ctx.prRailHtml(m, 'zeus');
-  assert(ihop.includes('aria-expanded="false"') && ihop.includes('data-pr-rail-toggle'),
-    'ihopfälld Zeus har expand-knapp med aria-expanded=false');
-  assert(ihop.includes('aria-label="Zeus själv"') && ihop.includes('aria-label="Mingle"'),
-    'Zeus och projekt har aria-label');
-  ctx.prRailOpp = true;
-  const opp = ctx.prRailHtml(m, 'zeus');
-  assert(opp.includes('aria-expanded="true"'), 'utfälld Zeus har aria-expanded=true');
-  ctx.prRailOpp = false;
-  ctx.aktuellRutt = ctx.RUTT.projektsida;
-  const projRail = ctx.prRailHtml(m, P1);
-  assert(!projRail.includes('data-pr-rail-toggle'), 'projektnivå har ingen expand-knapp (alltid utfälld)');
 
   console.log('test-v3-projektsidor: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

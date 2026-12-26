@@ -138,7 +138,7 @@ function pcNotisKo(ko){
  const nya=ko.filter(r=>!pcSedda.has(r.id));
  for(const id of ids)pcSedda.add(id);
  if(!nya.length||!pcNotisPa())return 0;
- try{const n=new Notification(nya.length===1?'Nytt beslut i Kommandobryggan':nya.length+' nya beslut i Kommandobryggan',{body:String(nya[0].rubrik||'').slice(0,120),tag:'zeus-beslut'});n.onclick=()=>{try{window.focus?.();}catch{}location.hash='#beslut';};}catch{return 0;}
+ try{const n=new Notification(nya.length===1?'Nytt beslut i Kommandobryggan':nya.length+' nya beslut i Kommandobryggan',{body:String(nya[0].rubrik||'').slice(0,120),tag:'zeus-beslut'});n.onclick=()=>{try{window.focus?.();}catch{}location.hash='#idag';};}catch{return 0;}
  return nya.length;
 }
 document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-notis]');if(b)pcNotisSatt(b.dataset.pcNotis==='pa');if(e.target?.closest?.('[data-pc-fler]')){pcHl.visa+=PC_STEG;pcRitaHandelser();}});

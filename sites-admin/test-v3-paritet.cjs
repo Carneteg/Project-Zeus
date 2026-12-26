@@ -9,7 +9,7 @@ const NIVAER = ['global', 'projekt', 'zeus'];
 // Rutterna i v3 läses ur källan, så listan och menyn kan inte glida isär.
 const ctx = { esc: (s) => String(s), $: () => null, window: { addEventListener() {} }, setInterval() {}, document: { addEventListener() {} } };
 vm.createContext(ctx);
-vm.runInContext(read('v3/src/js/10-rutter.js') + ';this.RUTT=RUTT;', ctx);
+vm.runInContext(read('v3/src/js/10-rutter.js') + ';this.RUTT=RUTT;this.GOMDA=GOMDA;', ctx);
 const rutter = ctx.RUTT;
 
 assert(rader.length >= 100, 'listan täcker hela inventeringen');
@@ -22,6 +22,7 @@ for (const r of rader) {
   assert(Number.isInteger(r.skiva) && r.skiva >= 1 && r.skiva <= 9, `${r.id} har en skiva`);
   if (r.status === 'struken') assert(typeof r.motivering === 'string' && r.motivering.length > 10, `${r.id} är struken utan motivering`);
   const ny = r.ny.replace(/^#/, '');
+  assert(!Object.hasOwn(ctx.GOMDA, ny), `${r.id}: ${r.ny} är gömd och kan inte vara en ny plats`);
   assert(Object.hasOwn(rutter, ny), `${r.id}: ${r.ny} finns inte i v3`);
   // Separationen: en rad på en projektvy hör till projekt, en rad på en Zeus-vy hör till Zeus.
   assert.equal(rutter[ny].niva, r.niva, `${r.id}: nivån stämmer inte med ${r.ny}`);
@@ -34,7 +35,7 @@ for (const [, vy] of gamla.matchAll(/^ (\w+):\{/gm)) {
   assert(rader.some((r) => r.idag === hash), `dagens vy ${hash} saknas i PARITET.json`);
 }
 // Varje v3-vy har minst en rad, så ingen vy står tom utan plan.
-for (const id of Object.keys(rutter)) assert(rader.some((r) => r.ny === '#' + id), `#${id} har inga rader`);
+for (const id of Object.keys(rutter)) if (!Object.hasOwn(ctx.GOMDA, id)) assert(rader.some((r) => r.ny === '#' + id), `#${id} har inga rader`);
 
 const antal = Object.fromEntries(STATUS.map((s) => [s, rader.filter((r) => r.status === s).length]));
 console.log('test-v3-paritet: ok', JSON.stringify(antal));

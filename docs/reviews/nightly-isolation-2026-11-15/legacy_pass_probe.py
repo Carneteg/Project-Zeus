@@ -386,6 +386,9 @@ def main():
                 # rejected plan proposal may be retried, not the three legacy consumers measured here. It is tested on
                 # 409's production-shaped base (tests/db/kritisk_omforsok_439.sh).
                 continue
+            if number in (502, 509):
+                # Installed and tested with 445 in tests/db/flodesprov_437.sh.
+                continue
             if number in (437, 445):
                 # 445 requires 437 and runs in the same production-shaped test below.
                 # 437 (flow tests against the published address, behind the switch flodesprov.aktiv) checks the md5 of
@@ -411,6 +414,9 @@ def main():
             if number == 456:
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
+                continue
+            if number == 510:
+                # Requires 456; its dedicated PG16 tests run after 456 in rolltexter_452.sh.
                 continue
             if number == 486:
                 # 486 needs a supported role source; its dedicated PG16 probe covers 452, 466 and 485.
@@ -474,6 +480,18 @@ def main():
             if number == 500:
                 # 500 replaces 433's cost-frame function (433 is absent here); tests/db/produktforslag_433.sh covers it.
                 continue
+            if number == 507:
+                # 507 (the GitHub watchdog alarm limit) replaces one limit in 476's function, which is absent here. It
+                # is tested on an X7 production-shaped base (tests/db/githubvakt_507.sql).
+                continue
+            if number == 511:
+                # 511 (the standstill alarms become urgent) replaces the notice type in 476's function, which is absent
+                # here. It is tested on an X7 production-shaped base (tests/db/stillestand_511.sql).
+                continue
+            if number == 512:
+                # 512 (the whole gap in the planning context) edits 332's function, which is absent here. It is tested
+                # on an X7 production-shaped base (tests/db/hela_gapet_512.sql).
+                continue
             if number == 504:
                 # The legacy base omits the 415 role sweep. X7 installs 504 after 466 and
                 # exercises the sweep and rollback in tests/db/marknadsutkast_504.sql.
@@ -482,6 +500,19 @@ def main():
                 # 506 (one bad row no longer stops the investigation sweep; night fixtures) checks the md5 of functions
                 # from 383, 466, 476, 488, 489 and 497, which are absent here. It does not touch the three legacy
                 # consumers measured here. It is tested on an X7 production-shaped base (tests/db/natt_506.sql).
+                continue
+            if number == 513:
+                # 513 (the owner restarts a part stopped by a reviewer's factual error) requires 508 and edits 339's
+                # function, which are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_513.sql).
+                continue
+            if number == 515:
+                # 515 (the owner restarts a part stopped by the publishing check) edits functions from 508 and 513, which
+                # are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_k1_515.sql).
+                continue
+            if number == 508:
+                # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and
+                # 501, which are absent here. It adds one trigger and changes no existing function. It is tested on an X7
+                # production-shaped base (tests/db/granskningens_utfall_508.sql).
                 continue
             if number == 501:
                 # 501 (a stopped build order creates no owner card) checks the md5 of 185's and 249's functions and

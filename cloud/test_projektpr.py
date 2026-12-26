@@ -104,6 +104,30 @@ class FakeDb:
         self.uppdrag.append((ok, text))
 
 
+class FakeGranskare(FakeVaxel):
+    """Svarar som den familj anropet låser (projektvägen frågar en familj i taget), annars som den givna modellen.
+    fel: {familj: meddelande} ger Växelns fel för den familjen."""
+
+    def __init__(self, svar, modell, fel=None):
+        super().__init__(svar)
+        self.modell, self.fel, self.modeller = modell, fel or {}, set()
+
+    def create(self, **req):
+        familj = (req.get('las_familjer') or [None])[0]
+        if familj in self.fel:
+            self.anrop.append(req)
+            raise pb.ByggFel(self.fel[familj])
+        svar = super().create(**req)
+        self.modeller.add(f'{familj}/granskare' if familj and self.modell == 'anthropic/x' else self.modell)
+        return svar
+
+
+def utlatande(godkand=True, motivering='Ordern är uppfylld och CI är grön.', kriterier=(), fynd=()):
+    return [{'type': 'tool_use', 'id': 'g', 'name': 'utlatande', 'input': {
+        'godkand': godkand, 'motivering': motivering, 'kriterier': list(kriterier),
+        **({} if fynd is None else {'fynd': [{'typ': t, 'text': x} for t, x in fynd]})}}]
+
+
 class Flodet(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -135,22 +159,19 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, rad=False, bevis=None, prov=None, **kw):
+            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, **kw):
         db = db or FakeDb()
-        granskare = FakeVaxel(granskning or [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande',
-                                               'input': {'godkand': True, 'motivering': 'Ordern är uppfylld och CI är grön.',
-                                                         'kriterier': []}}]])
-        granskare.modeller = {granskarens_modell}
+        granskare = FakeGranskare(granskning or [utlatande()], granskarens_modell, granskarfel)
         byggare = FakeVaxel(svar)
         fabrik = {'koda-liten': byggare, 'granska': granskare}
         res = pp.run_order(order(**kw), db=db, tokens=self.token,
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
                            run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
                            run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer, prov=prov,
-                           **({'granskning_rad': True} if rad else {}), **({'bevis': bevis} if bevis else {}))
+                           **({'granskning_typad': True} if typad else {}), **({'bevis': bevis} if bevis else {}))
         return res, db, granskare
 
-    # Ägarbeslutet 2026-11-28: på projektvägen räcker grön CI; granskningen från en annan familj är ett råd.
+    # Ägarbeslutet 2026-12-24: på projektvägen stoppar sakfel mergen, övriga fynd följs upp, och utan granskning ingen merge.
     BYGG = [[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
             [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]]
 
@@ -170,68 +191,322 @@ class Flodet(unittest.TestCase):
     def kommentarer(self, gh):
         return [b['body'] for m, p, b in gh.anrop if m == 'POST' and p.endswith('/issues/7/comments')]
 
-    def test_projektvagen_mergar_vid_gron_ci_nar_granskningen_inte_kan_goras(self):
-        gh = FakeGitHub()
-        # Växelns läge i drift: byggaren och den enda andra familjen är samma (ingen granskare kan väljas).
-        res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
-        self.assertIs(res['ok'], True)
-        self.assertEqual(res['granskning'], 'rad_ej_genomford')
-        self.assertNotIn('verifieringsarbete', res)
-        self.assertEqual(reviewer.anrop, [])
-        self.assertEqual(self.merges(gh)[0]['sha'], res['head'])
-        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad'])
-        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
-        self.assertIs(args['p_godkand'], True)
-        self.assertIn('råd', args['p_motivering'])
-        self.assertLessEqual(len(args['p_motivering']), 2000)
-        self.assertIn('Ingen granskarfamilj', res['granskningsrad']['motivering'])
-        self.assertIn('kunde inte genomföras', res['text'])
-        self.assertEqual(len(self.kommentarer(gh)), 1)
+    FAMILJER = staticmethod(lambda: ['anthropic', 'openai', 'xiaomi_mimo'])  # byggaren är anthropic
 
-    def test_projektvagen_mergar_nar_vaxeln_inte_kan_granska(self):
+    def typat(self, gh, svar=None, **kw):
+        return self.kor(self.BYGG, gh, svar, granskare=None, typad=True, **{'familjer': self.FAMILJER, **kw})
+
+    def hindrad(self, gh, res, db):
+        """Ingen granskning, alltså ingen merge: hindret är anmält och delen är inte underkänd (ingen rättning)."""
+        self.assertEqual((res['ok'], res['verifieringsarbete']), (False, 'reservgranskare_saknas'))
+        self.assertEqual(self.merges(gh), [])
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskningshinder'])
+
+    def test_sakfel_stoppar_mergen_och_ger_en_rattning(self):
         gh = FakeGitHub()
-        db = FakeDb()
-        with mock.patch.object(pp, 'granska', side_effect=pb.ByggFel('växeln: ingen granskare')):
-            res, db, _ = self.kor(self.BYGG, gh, db=db, granskare=None, familjer=lambda: ['anthropic', 'openai'], rad=True)
-        self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
-        self.assertIn('reservgranskningen', res['granskningsrad']['motivering'])
-        self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
-        self.assertEqual(len(self.merges(gh)), 1)
+        res, db, _ = self.typat(gh, [utlatande(False, 'Räkningen är fel på omställningsdygnen.', fynd=[
+            ('sakfel', 'elpris.js slår ihop de två timmarna 02 i oktober, så snittet blir fel.'),
+            ('process', 'Journalen saknar rubriken för delen.')])])
+        self.assertEqual((res['ok'], res['granskning']), (False, 'sakfel'))
+        self.assertEqual(self.merges(gh), [])
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad'])
+        args = db.rpcs[-1][1]
+        self.assertIs(args['p_godkand'], False)
+        self.assertTrue(args['p_motivering'].startswith('Granskaren: Sakfel: elpris.js slår ihop'))
+        self.assertNotIn('Journalen', args['p_motivering'])  # rättningen gäller felet
+        self.assertIn('stoppar mergen', self.kommentarer(gh)[0])
+
+    def test_godkand_med_ett_sakfel_stoppar_anda(self):
+        gh = FakeGitHub()
+        res, _, _ = self.typat(gh, [utlatande(True, fynd=[('sakfel', 'Priset visas i öre men märks som kronor.')])])
+        self.assertEqual((res['ok'], res['granskning'], self.merges(gh)), (False, 'sakfel', []))
+
+    def test_bevis_saknas_och_process_mergas_och_foljs_upp(self):
+        gh = FakeGitHub()
+        res, db, _ = self.typat(gh, [utlatande(False, 'Koden stämmer men provet syns inte.', fynd=[
+            ('bevis_saknas', 'Provets kontroll av markören syns inte i diffen.'),
+            ('process', 'Journalen saknar rubriken för delen.')])])
+        self.assertEqual((res['ok'], res['granskning'], len(self.merges(gh))), (True, 'uppfoljning', 1))
+        self.assertEqual(db.namn(), ['zeus_byggorder_inlamnad', 'zeus_byggorder_granskad', 'zeus_granskning_uppfoljning_508'])
+        args = db.rpcs[-1][1]
+        self.assertEqual((args['p_order'], args['p_pr'], args['p_head']), (order()['order_id'], res['pr'], res['head']))
+        self.assertEqual([f['typ'] for f in args['p_fynd']], ['bevis_saknas', 'process'])
+        self.assertIn('stoppar inte', self.kommentarer(gh)[0])
+
+    PLAN = [{'nr': 10, 'titel': 'Publicering', 'mal': 'Adresser och\nsäkerhetsheaders.', 'sokvagar': ['vercel.json', 'index.html']}]
+
+    OK1 = [{'nr': 1, 'uppfyllt': True, 'motivering': 'Syns i diffen.'}]
+
+    def med_plan(self, svar, delar=None):
+        gh = FakeGitHub()
+        db = FakeDb(kontext={**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Målet är gjort.'}]})
+        db.andra_delar = mock.Mock(side_effect=[self.PLAN if delar is None else delar])
+        res, _, granskare = self.typat(gh, [svar], db=db)
+        return res, granskare.anrop[0]['system'], granskare.anrop[0]['messages'][0]['content'], gh
+
+    def test_krav_som_en_namngiven_annan_del_bygger_stoppar_inte(self):
+        # Pant del 2 och 9 (2026-12-26): kravet hörde till filer som bara en senare del får ändra.
+        res, system, text, gh = self.med_plan(utlatande(False, 'Delen är gjord, adressen saknas.', kriterier=[
+            {'nr': 1, 'uppfyllt': False, 'motivering': 'Adressen /om kräver vercel.json.'}],
+            fynd=[('bevis_saknas', 'Del 10: adressen /om kräver vercel.json.')]))
+        self.assertEqual((res['ok'], res['granskning'], len(self.merges(gh))), (True, 'uppfoljning', 1))
+        self.assertIn(pp.GRANSKA_PLANDEL, system)
+        self.assertIn('- Del 10: Publicering. Mål: Adresser och säkerhetsheaders. Filer: `vercel.json`, `index.html`', text)
+
+    def test_sakfel_i_den_egna_delen_stoppar_ocksa_med_planen(self):
+        res, system, _, gh = self.med_plan(utlatande(False, 'Länken saknas.', kriterier=self.OK1, fynd=[
+            ('sakfel', 'index.html saknar länken till om.html.'), ('bevis_saknas', 'Del 10: adressen /om kräver vercel.json.')]))
+        self.assertEqual((res['ok'], res['granskning'], self.merges(gh)), (False, 'sakfel', []))
+        self.assertIn('Går kravet att uppfylla i orderns egna filer är det ett sakfel', system)
+        self.assertIn('Hittar du ingen sådan del gäller inget undantag', system)
+
+    def test_utan_andra_delar_eller_vid_lasfel_galler_inget_undantag(self):
+        for delar in ([], [{'nr': 3, 'titel': 'Utan filer'}]):
+            self.assertEqual(pp.pb.plandelar_md(delar), '')
+        res, system, text, _ = self.med_plan(utlatande(kriterier=self.OK1), RuntimeError('x'))
+        self.assertTrue(res['ok'])
+        self.assertNotIn(pp.GRANSKA_PLANDEL, system)
+        self.assertNotIn('Planens andra delar', text)
+
+    def test_byggaren_ser_planens_andra_delar_i_ordern(self):
+        o = {**order(), 'plandelar_md': pp.pb.plandelar_md(self.PLAN)}
+        self.assertIn('Byggaren: stoppa inte för ett sådant krav', pp.pb.order_md(o))
+        self.assertNotIn('Planens andra delar', pp.pb.order_md(order()))
+
+    def test_andra_delar_ar_planens_utom_den_egna_och_de_godkanda(self):
+        class Tabell:
+            def __init__(self, namn):
+                self.namn, self.filter = namn, {}
+
+            def select(self, _):
+                return self
+
+            def eq(self, k, v):
+                self.filter[k] = v
+                return self
+
+            def execute(self):
+                if self.namn == 'zeus_byggplaner':
+                    data = [{'delar': [{'nr': n} for n in (1, 2, 3)]}]
+                else:
+                    data = [{'del_nr': 1}] if 'status' in self.filter else [{'plan_id': 'p', 'del_nr': 2}]
+                return mock.Mock(data=data)
+        klient = mock.Mock(table=Tabell)
+        self.assertEqual(pp.Databas(klient, 'w').andra_delar('o'), [{'nr': 3}])
+
+    def test_mergad_del_loggas_utan_de_kriterier_som_saknar_bevis(self):
+        kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Målet är gjort.'}, {'nr': 2, 'text': 'Det finns prov.'}]}
+        historik = {}
+        res, _, _ = self.typat(FakeGitHub(), [utlatande(False, 'Koden stämmer men provet syns inte.', kriterier=[
+            {'nr': 1, 'uppfyllt': True, 'motivering': 'Syns i diffen.'}, {'nr': 2, 'uppfyllt': False, 'motivering': 'Syns inte.'}],
+            fynd=[('bevis_saknas', 'Provets kontroll av markören syns inte i diffen.')])], db=FakeDb(kontext=kontext), _forsok=historik)
+        self.assertTrue(res['ok'])
+        self.assertEqual([k['nr'] for k in historik['kriterier']], [1])
+        self.assertIn('kriterium 2 är uppfyllt: Syns inte.', res['granskningsfynd'][-1]['text'])
+
+    def test_en_bild_med_svenskt_namn_blir_bevis_saknas(self):
+        gh = FakeGitHub()
+        bygg = [[tool('write_file', 1, sokvag='src/karta-över-ån.png', innehall='bild\0'),
+                 tool('write_file', 2, sokvag='index.html', innehall='<h1>Hej</h1>')], self.BYGG[1]]
+        res, _, _ = self.kor(bygg, gh, granskare=None, typad=True, familjer=self.FAMILJER)
+        self.assertEqual((res['ok'], [f['typ'] for f in res['granskningsfynd']]), (True, ['bevis_saknas']))
+        self.assertIn('karta-över-ån.png', res['granskningsfynd'][0]['text'])
+
+    def test_kod_som_git_visar_som_binar_mergas_aldrig(self):
+        # Ett NUL-tecken räcker för att git ska dölja filen, och då har granskaren inte sett koden.
+        gh = FakeGitHub()
+        bygg = [[tool('write_file', 1, sokvag='index.html', innehall='<script>x()</script>\0')], self.BYGG[1]]
+        res, db, reviewer = self.kor(bygg, gh, granskare=None, typad=True, familjer=self.FAMILJER)
+        self.hindrad(gh, res, db)
+        self.assertEqual(reviewer.anrop, [])
+
+    def test_ett_sakfel_sist_i_en_lang_lista_stoppar(self):
+        fynd = [('process', f'Journalen saknar rad {n}.') for n in range(25)] + [('sakfel', 'Priset visas i fel enhet.')]
+        gh = FakeGitHub()
+        res, db, _ = self.typat(gh, [utlatande(False, 'Priset är fel i sidan.', fynd=fynd)])
+        self.assertEqual((res['ok'], self.merges(gh), len(res['granskningsfynd'])), (False, [], 20))
+        self.assertIn('Sakfel: Priset visas i fel enhet.', db.rpcs[-1][1]['p_motivering'])
+
+    def test_fler_fynd_an_arendet_tar_kapas_synligt(self):
+        fynd = [('process', f'Journalen saknar rad {n}.') for n in range(25)]
+        gh = FakeGitHub()
+        res, db, _ = self.typat(gh, [utlatande(fynd=fynd)])
+        p_fynd = db.rpcs[-1][1]['p_fynd']
+        self.assertEqual((res['ok'], len(p_fynd), p_fynd[-1]['text']), (True, 20, 'Granskaren lämnade 6 fynd till som inte får plats här.'))
+
+    def test_utan_fynd_mergas_utan_kommentar_och_arende(self):
+        gh = FakeGitHub()
+        res, db, reviewer = self.typat(gh)
+        self.assertEqual((res['ok'], res['granskning'], len(self.merges(gh)), self.kommentarer(gh)), (True, 'godkand', 1, []))
+        self.assertNotIn('zeus_granskning_uppfoljning_508', db.namn())
+        self.assertEqual([a['las_familjer'] for a in reviewer.anrop], [['openai']])
+
+    def test_uppfoljningen_som_inte_gar_att_lagga_syns(self):
+        class Db(FakeDb):
+            def rpc(self, name, args):
+                svar = super().rpc(name, args)
+                if name == 'zeus_granskning_uppfoljning_508':
+                    raise RuntimeError('saknas')
+                return svar
+        gh = FakeGitHub()
+        res, db, _ = self.typat(gh, [utlatande(fynd=[('process', 'Journalen saknar rubriken för delen.')])], db=Db())
+        self.assertEqual((res['ok'], len(self.merges(gh))), (True, 1))
+        self.assertEqual(db.namn().count('zeus_granskning_uppfoljning_508'), 2)
+        self.assertIn('kunde inte läggas', res['text'])
+
+    def test_annan_modell_provas_nar_den_forsta_inte_kan_granska(self):
+        flagga = 'växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: ' + self.FLAGGA_41F7
+        otypat = utlatande(False, 'Något känns fel med leveransen.', fynd=())
+        for nr, (namn, svar, fel) in enumerate((
+                ('växelfel', [utlatande()], {'openai': 'växeln HTTP 502 leverantor_fel: osäkert'}),
+                ('styrflagga', [utlatande(fynd=[('process', 'Flaggan gäller byggjournalen, inte koden.')])], {'openai': flagga}),
+                ('underkänt utan fynd', [otypat, utlatande()], None),
+                ('fynd saknas', [utlatande(fynd=None), utlatande()], None),
+                ('okänd typ', [utlatande(fynd=[('allvarligt', 'Något är fel i filen index.html.')]), utlatande()], None)), 1):
+            with self.subTest(namn):
+                gh = FakeGitHub()
+                self.work = self.work.parent / f'annan{nr}'
+                self.work.mkdir()
+                res, _, reviewer = self.typat(gh, svar, granskarfel=fel, run_id=300 + nr)
+                self.assertEqual([a['las_familjer'] for a in reviewer.anrop],
+                                 [['openai']] * (2 if namn == 'styrflagga' else 1) + [['xiaomi_mimo']])  # flaggan frågas om
+                self.assertEqual((res['ok'], len(self.merges(gh))), (True, 1))
+
+    def test_ingen_modell_kan_granska_ger_hinder_och_ingen_merge(self):
+        gh = FakeGitHub()
+        res, db, reviewer = self.typat(gh, granskarfel={'openai': 'växeln svarade inte', 'xiaomi_mimo': 'växeln HTTP 503 : '})
+        self.hindrad(gh, res, db)
+        self.assertEqual(len(reviewer.anrop), 4)  # båda familjerna, två varv
+        self.assertIn('openai: växeln svarade inte', db.rpcs[-1][1]['p_motivering'])
+        self.assertIn('xiaomi_mimo', db.rpcs[-1][1]['p_motivering'])
+
+    def test_svar_fran_fel_familj_raknas_inte(self):
+        gh = FakeGitHub()
+        res, db, _ = self.typat(gh, [utlatande()] * 4, granskarens_modell='anthropic/unexpected')
+        self.hindrad(gh, res, db)
+        self.assertIn('kunde inte verifieras', db.rpcs[-1][1]['p_motivering'])
+
+    def test_bara_byggarens_familj_ger_hinder_och_ingen_merge(self):
+        gh = FakeGitHub()
+        res, db, reviewer = self.typat(gh, familjer=lambda: ['anthropic'])
+        self.hindrad(gh, res, db)
+        self.assertEqual(reviewer.anrop, [])
+
+    def test_orderns_valda_granskare_fragas_forst_men_aldrig_byggarens_familj(self):
+        for nr, (vald, vantat) in enumerate((('xiaomi_mimo', 'xiaomi_mimo'), ('anthropic', 'openai')), 1):
+            with self.subTest(vald):
+                gh = FakeGitHub()
+                self.work = self.work.parent / f'vald{nr}'
+                self.work.mkdir()
+                res, _, reviewer = self.kor(self.BYGG, gh, granskare={'leverantor': vald, 'modell': 'm'}, typad=True,
+                                            familjer=self.FAMILJER, run_id=320 + nr)
+                self.assertEqual(reviewer.anrop[0]['las_familjer'], [vantat])
+                self.assertIs(res['ok'], True)
+
+    def test_andra_varvet_gors_inte_nar_det_forsta_tog_lang_tid(self):
+        klient = FakeGranskare([], 'x', {'openai': 'växeln svarade inte'})
+        tider, sov = iter((0, 301)), []
+        svar = pp.granska_typat(order(), klient, ['openai'], 'diff', [], '', kriterier=[], bevis=None, dolj=None or str,
+                                orderbilagor=(), sleep=sov.append, now=lambda: next(tider))
+        self.assertIn('Ingen modell', svar['fel'])
+        self.assertEqual((len(klient.anrop), sov), (1, []))
+
+    # Elpriskollen del 1 (2026-12-25): granskaren flaggade bara att produktionen inte var kontrollerad, och delen stoppades.
+    PRODFLAGGA = ('växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: [GOVERNANCE_FLAG] Kontraktets '
+                  'execution.production_verification_required saknar uppföljning.')
+
+    # Pant del 1 (2026-12-25, PR 26): flaggan gällde försöksnumret i ordern, fast ägaren hade sagt ja till omstarten.
+    FORSOKSFLAGGA = ('växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: [GOVERNANCE_FLAG] Regeln '
+                     'attempts.task_total_maximum är 2 och kräver eskalering efter maxgränsen, men ordern och orderbilagan '
+                     'anger uttryckligen försök 3. Ägarens angivna ja till omstart ändrar inte governance-kontraktets '
+                     'försöksgräns')
+
+    def flaggad(self, *svar, forst=PRODFLAGGA):
+        """Granskaren flaggar första gången och ger sedan svaren i tur och ordning (en sträng är ett fel)."""
+        klient, kvar = FakeGranskare([], 'x'), [forst, *svar]
+
+        def create(**req):
+            klient.anrop.append(req)
+            s = kvar.pop(0)
+            if isinstance(s, str):
+                raise pb.ByggFel(s)
+            klient.modeller.add('openai/gpt-6.1-sol')
+            return {'content': s}
+        klient.create = create
+        sov = []
+        ut = pp.granska_typat(order(), klient, ['openai'], 'diff', [], '', kriterier=[], bevis=None, dolj=None,
+                              orderbilagor=(), sleep=sov.append, now=lambda: 0)
+        return ut, klient, sov
+
+    def test_styrflagga_ger_en_ny_fraga_till_samma_granskare(self):
+        process = [('process', 'Produktionen kontrolleras först efter mergen.')]
+        ut, klient, sov = self.flaggad(utlatande(fynd=process))
+        self.assertEqual((ut['granskare'], [f['typ'] for f in ut['fynd']], sov), ('openai/gpt-6.1-sol', ['process'], []))
+        forsta, andra = klient.anrop
+        self.assertIn('kontroll i produktion görs av Zeus efter mergen', forsta['system'])
+        self.assertNotIn('tidigare svar', forsta['system'])
+        self.assertIn('började med en styrflagga', andra['system'])
+        self.assertIn('production_verification_required', andra['messages'][0]['content'])
+        self.assertEqual(andra['las_familjer'], ['openai'])
+
+    def test_styrflagga_om_forsoksgransen_blir_processfynd_och_sakfel_stoppar(self):
+        for typ in ('process', 'sakfel'):
+            ut, klient, _ = self.flaggad(utlatande(typ != 'sakfel', fynd=[(typ, 'Ordern anger försök 3, gränsen är 2.')]),
+                                         forst=self.FORSOKSFLAGGA)
+            self.assertEqual([f['typ'] for f in ut['fynd']], [typ])
+            self.assertIn('Antalet försök och omstarter styrs av Zeus och ägaren', klient.anrop[0]['system'])
+            self.assertIn('attempts.task_total_maximum är 2', klient.anrop[1]['messages'][0]['content'])
+
+    def test_styrflagga_forsvinner_aldrig_tyst(self):
+        # Ett godkännande utan flaggan som fynd, eller en ny flagga, är inget utlåtande: hinder, aldrig merge.
+        for svar in (utlatande(), self.PRODFLAGGA, 'växeln svarade inte'):
+            for sist in (utlatande(), self.PRODFLAGGA):
+                with self.subTest(f'{str(svar)[:20]} {str(sist)[:20]}'):
+                    ut, klient, sov = self.flaggad(svar, sist)
+                    self.assertIn('Ingen modell', ut['fel'])
+                    self.assertEqual((len(klient.anrop), sov), (3, [60]))
+                    # Andra varvet får också flaggan; annars kunde ett rent svar dölja den (granskningen av #1798).
+                    self.assertIn('production_verification_required', klient.anrop[2]['messages'][0]['content'])
+
+    def test_styrflagga_foljer_med_till_en_annan_familj(self):
+        for fynd, mergar in (((), False), ([('process', 'Produktionen kontrolleras efter mergen.')], True)):
+            klient = FakeGranskare([utlatande(fynd=fynd)] * 2, 'anthropic/x', {'openai': self.PRODFLAGGA})
+            svar = pp.granska_typat(order(), klient, ['openai', 'xiaomi_mimo'], 'diff', [], '', kriterier=[], bevis=None,
+                                    dolj=None, orderbilagor=(), sleep=lambda s: None, now=lambda: 0)
+            self.assertEqual('fel' not in svar, mergar)
+            annan = next(a for a in klient.anrop if a['las_familjer'] == ['xiaomi_mimo'])
+            self.assertIn('production_verification_required', annan['messages'][0]['content'])
+
+    def test_lasfiler_och_binarfiler_blir_bevis_saknas(self):
+        diff = ('diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n+x\n'
+                'diff --git a/index.html b/index.html\n+<h1>Hej</h1>\n'
+                'diff --git a/bild.png b/bild.png\nindex 1..2 100644\nBinary files a/bild.png and b/bild.png differ\n')
+        kvar, bort = pp.granskningsdiff(diff)
+        self.assertEqual(bort, ['package-lock.json', 'bild.png'])
+        self.assertIn('+<h1>Hej</h1>', kvar)
+        self.assertNotIn('+x', kvar)
+        self.assertIn('diff --git a/bild.png b/bild.png\n(innehållet visas inte', kvar)
+        self.assertEqual(pp.granskningsdiff('diff --git a/a.js b/a.js\n+1\n'), ('diff --git a/a.js b/a.js\n+1\n', []))
+
+    def test_for_stor_diff_ger_hinder(self):
+        gh = FakeGitHub()
+        with mock.patch.object(pp, 'MAX_DIFF_TYPAD', 50):
+            res, db, _ = self.typat(gh)
+        self.hindrad(gh, res, db)
 
     # Rökprovet 41f7adae (2026-12-03): reservgranskaren openai/gpt-6.1-sol svarade med [GOVERNANCE_FLAG], och Växeln gav
     # 409 när den enda kandidaten flaggat. Utlåtandet blir underkänt med flaggtexten som fynd (råd på PR:en).
     FLAGGA_41F7 = ('[GOVERNANCE_FLAG] Regelkonflikt: kriterium 4 kräver byggjournal, men ordern tillåter endast index.html '
                    'och tests/rokprov.test.js; diffen innehåller även två dokumentationsfiler.')
 
-    def _flaggande_granskare(self, meddelande):
-        original = FakeVaxel.create
-
-        def create(fake, **req):
-            if any(t.get('name') == 'utlatande' for t in req.get('tools') or []):
-                fake.anrop.append(req)
-                fake.modeller.clear()  # ett 409 ger inget svar och därmed ingen modell i klienten
-                raise pb.ByggFel(meddelande)
-            return original(fake, **req)
-        return mock.patch.object(FakeVaxel, 'create', create)
-
-    def test_granskarens_styrflagga_blir_underkant_rad_med_fynd(self):
-        gh = FakeGitHub()
-        kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Sidan går att läsa.'},
-                                                     {'nr': 4, 'text': 'Byggjournalen är uppdaterad.'}]}
+    def test_styrflaggan_ar_ett_underkannande_utanfor_projektvagen(self):
         fel = 'växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: ' + self.FLAGGA_41F7
-        with self._flaggande_granskare(fel[:300 + len('växeln HTTP 409 internt_fel: ')]):
-            res, db, reviewer = self.kor(self.BYGG, gh, db=FakeDb(kontext), granskare=None,
-                                         familjer=lambda: ['anthropic', 'openai'], rad=True)
-        self.assertEqual(reviewer.anrop[0]['las_familjer'], ['openai'])
-        self.assertEqual((res['ok'], res['granskning']), (True, 'underkand'))
-        rad = res['granskningsrad']
-        self.assertEqual(rad['granskare'], 'openai/gpt-6.1-sol')
-        self.assertIn('styrflagga', rad['motivering'])
-        self.assertIn('Regelkonflikt: kriterium 4', rad['motivering'])
-        self.assertEqual([f['nr'] for f in rad['fynd']], [1, 4])
-        self.assertTrue(all('[GOVERNANCE_FLAG] Regelkonflikt' in f['motivering'] for f in rad['fynd']))
-        self.assertEqual(len(self.merges(gh)), 1)
-        self.assertTrue(any('Granskningens råd' in k and 'Regelkonflikt' in k for k in self.kommentarer(gh)))
+        gh = FakeGitHub()
+        res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic', 'openai'],
+                              granskarfel={'openai': fel})
+        self.assertIs(res['ok'], False)
+        self.assertIn('styrflagga', db.rpcs[-1][1]['p_motivering'])
+        self.assertEqual(self.merges(gh), [])
 
     def test_vaxelns_svar_vid_flagga_har_formen_som_granskningen_lasar(self):
         # Växeln (index.ts) svarar efter slingan med den sist flaggande modellen först; klienten (projektbygge.Vaxel)
@@ -244,53 +519,9 @@ class Flodet(unittest.TestCase):
         self.assertEqual(m.group(1), 'openai/gpt-6.1-sol')
         self.assertTrue(m.group(2).startswith('[GOVERNANCE_FLAG] Regelkonflikt'))
 
-    def test_andra_vaxelfel_hos_granskaren_ar_fortfarande_tekniska(self):
-        # Bara Växelns form för en styrflagga blir ett utlåtande; ett annat fel, eller en flagga från en okänd modell,
-        # är det tekniska hindret som förut (rad_ej_genomford).
-        for run_id, fel in enumerate(('växeln HTTP 502 leverantor_fel: openai: leverantorssvar_osakert',
-                                      'växeln HTTP 409 internt_fel: governance_escalation: ' + self.FLAGGA_41F7,
-                                      'växeln HTTP 409 ingen_modell: openai/gpt-6.1-sol: governance_escalation: '
-                                      + self.FLAGGA_41F7), 1):
-            with self.subTest(fel=fel[:40]):
-                gh = FakeGitHub()
-                self.work = self.work.parent / f'tekniskt{run_id}'
-                self.work.mkdir()
-                with self._flaggande_granskare(fel):
-                    res, _, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic', 'openai'],
-                                         rad=True, run_id=run_id)
-                self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
-
-    def test_projektvagen_underkant_rad_mergas_och_sparas(self):
-        gh = FakeGitHub()
-        kontext = {**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Sidan går att läsa.'}]}
-        underkant = [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande', 'input': {
-            'godkand': False, 'motivering': 'Rubriken saknar kontrast mot bakgrunden.',
-            'kriterier': [{'nr': 1, 'uppfyllt': False, 'motivering': 'Kontrasten är för låg.'}]}}]]
-        res, db, reviewer = self.kor(self.BYGG, gh, underkant, db=FakeDb(kontext), granskare=None,
-                                     familjer=lambda: ['anthropic', 'openai'], granskarens_modell='openai/reviewer',
-                                     rad=True)
-        self.assertEqual(reviewer.anrop[0]['las_familjer'], ['openai'])
-        self.assertEqual((res['ok'], res['granskning']), (True, 'underkand'))
-        self.assertEqual(len(self.merges(gh)), 1)
-        rad = res['granskningsrad']
-        self.assertIn('kontrast', rad['motivering'])
-        self.assertEqual(rad['fynd'], [{'nr': 1, 'uppfyllt': False, 'motivering': 'Kontrasten är för låg.'}])
-        self.assertEqual(rad['granskare'], 'openai/reviewer')
-        self.assertIn('underkände', res['text'])
-        self.assertIs(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')['p_godkand'], True)
-        self.assertIn('Kontrasten är för låg.', self.kommentarer(gh)[0])
-        self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
-
-    def test_projektvagen_godkant_rad_mergas_utan_kommentar(self):
-        gh = FakeGitHub()
-        res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic', 'openai'],
-                              granskarens_modell='openai/reviewer', rad=True)
-        self.assertEqual((res['ok'], res['granskning']), (True, 'godkand'))
-        self.assertEqual((len(self.merges(gh)), self.kommentarer(gh)), (1, []))
-
     def test_projektvagen_rod_ci_mergas_inte(self):
         gh = FakeGitHub(ci='failure')
-        res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+        res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], typad=True)
         self.assertIs(res['ok'], False)
         self.assertNotIn('granskning', res)
         self.assertEqual(self.merges(gh), [])
@@ -302,7 +533,7 @@ class Flodet(unittest.TestCase):
         klocka = iter(range(0, 10 ** 6, 200))
         orig = pp.wait_ci
         with mock.patch.object(pp, 'wait_ci', lambda *a, **k: orig(*a, now=lambda: next(klocka), **k)):
-            res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+            res, db, reviewer = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], typad=True)
         self.assertIs(res['ok'], False)
         self.assertNotIn('granskning', res)
         self.assertEqual(self.merges(gh), [])
@@ -311,57 +542,49 @@ class Flodet(unittest.TestCase):
         self.assertIn('ingen CI', args['p_motivering'])
         self.assertEqual(reviewer.anrop, [])
 
-    def test_projektvagen_vald_granskare_som_inte_kan_koras_mergas(self):
-        gh, db = FakeGitHub(), FakeDb()
-        with mock.patch.object(pp, 'granska', side_effect=pb.ByggFel('växeln: ingen granskare')):
-            res, db, _ = self.kor(self.BYGG, gh, db=db, rad=True)  # ordern har en vald granskare
-        self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
-        self.assertEqual(len(self.merges(gh)), 1)
-        self.assertNotIn('zeus_byggorder_granskningshinder', db.namn())
-
-    def test_projektvagen_langt_rad_haller_motiveringens_granser(self):
+    def test_langt_sakfel_haller_motiveringens_granser(self):
         gh = FakeGitHub()
-        lang = 'Rubriken saknar kontrast. ' * 200
-        with mock.patch.object(pp, 'granska', return_value=(False, lang, [])):
-            res, db, _ = self.kor(self.BYGG, gh, rad=True)
-        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
-        self.assertTrue(10 <= len(args['p_motivering']) <= 2000, len(args['p_motivering']))
-        self.assertIs(args['p_godkand'], True)
-        self.assertEqual(res['granskning'], 'underkand')
+        fynd = [('sakfel', 'Rubriken saknar kontrast. ' * 40)] * 8
+        res, db, _ = self.typat(gh, [utlatande(False, fynd=fynd)])
+        self.assertTrue(10 <= len(db.rpcs[-1][1]['p_motivering']) <= 2000)
+        self.assertEqual(res['granskning'], 'sakfel')
 
-    def test_projektvagen_avbruten_under_kommentaren_propagerar(self):
+    def test_avbruten_under_kommentaren_propagerar(self):
         gh = FakeGitHub()
         with mock.patch.object(pp.GitHub, 'kommentera', side_effect=pp.Avbruten()), self.assertRaises(pp.Avbruten):
-            self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ['anthropic'], rad=True)
+            self.typat(gh, [utlatande(fynd=[('process', 'Journalen saknar rubriken för delen.')])])
         self.assertEqual(self.merges(gh), [])
 
-    def test_kommentaren_doljer_skyddsreglernas_monster(self):
+    def test_kommentaren_som_inte_gar_att_skriva_stoppar_inte(self):
         gh = FakeGitHub()
+        with mock.patch.object(pp.GitHub, 'kommentera', side_effect=RuntimeError('nätet')):
+            res, _, _ = self.typat(gh, [utlatande(fynd=[('process', 'Journalen saknar rubriken för delen.')])])
+        self.assertEqual((res['ok'], len(self.merges(gh))), (True, 1))
+
+    def test_typade_fynd_doljer_hemligheter_overallt(self):
         hemlig = 'sk-ant-' + 'a' * 40
-        with mock.patch.object(pp, 'granska', return_value=(False, f'Nyckeln {hemlig} står i koden.', [])):
-            self.kor(self.BYGG, gh, rad=True)
-        kommentar = self.kommentarer(gh)[0]
-        self.assertNotIn(hemlig, kommentar)
-        self.assertIn('[dolt]', kommentar)
+        for nr, typ in enumerate(('sakfel', 'bevis_saknas'), 1):
+            with self.subTest(typ):
+                gh = FakeGitHub()
+                self.work = self.work.parent / f'typhemlig{nr}'
+                self.work.mkdir()
+                svar = utlatande(typ != 'sakfel', f'Nyckeln {hemlig} syns.', fynd=[(typ, 'x' * 580 + f' {hemlig} står i koden.')])
+                res, db, _ = self.typat(gh, [svar], run_id=340 + nr)
+                for t in (json.dumps(db.rpcs, ensure_ascii=False), json.dumps(res, ensure_ascii=False, default=str),
+                          self.kommentarer(gh)[0]):
+                    self.assertNotIn('sk-ant', t)
+                    self.assertIn('[dolt]', t)
 
     # C2 (#1138): granskarens text är fri modelltext och döljs innan den når databasen, inte bara PR:en.
     def test_granskarens_hemlighet_doljs_i_databasens_motivering(self):
         hemlig = 'sk-ant-' + 'a' * 40
         utslag = [{'nr': 1, 'uppfyllt': False, 'motivering': f'Raden innehåller {hemlig}.'}]
-        for rad in (True, False):
-            with self.subTest(rad=rad):
-                gh = FakeGitHub()
-                self.work = self.work.parent / f'hemlig-{rad}'
-                self.work.mkdir()
-                with mock.patch.object(pp, 'granska', return_value=(False, f'Nyckeln {hemlig} står i koden.', utslag)):
-                    res, db, _ = self.kor(self.BYGG, gh, rad=rad, run_id=200 + rad)
-                args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
-                self.assertNotIn(hemlig, args['p_motivering'])
-                self.assertIn('[dolt]', args['p_motivering'])
-                self.assertNotIn(hemlig, json.dumps(db.rpcs, ensure_ascii=False))
-                self.assertNotIn(hemlig, json.dumps(res, ensure_ascii=False, default=str))
-                if rad:
-                    self.assertIn('[dolt]', res['granskningsrad']['fynd'][0]['motivering'])
+        with mock.patch.object(pp, 'granska', return_value=(False, f'Nyckeln {hemlig} står i koden.', utslag)):
+            res, db, _ = self.kor(self.BYGG, FakeGitHub())
+        args = next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')
+        self.assertIn('[dolt]', args['p_motivering'])
+        self.assertNotIn(hemlig, json.dumps(db.rpcs, ensure_ascii=False))
+        self.assertNotIn(hemlig, json.dumps(res, ensure_ascii=False, default=str))
 
     def test_granskarens_hemlighet_doljs_nar_granskaren_godkanner(self):
         gh = FakeGitHub()
@@ -383,11 +606,11 @@ class Flodet(unittest.TestCase):
         svar = [[{'type': 'tool_use', 'id': 'g', 'name': 'utlatande', 'input': {
             'godkand': False, 'motivering': mot, 'kriterier': [{'nr': 1, 'uppfyllt': False, 'motivering': krit}]}}]]
         res, db, _ = self.kor(self.BYGG, FakeGitHub(), svar, db=FakeDb(kontext), granskare=None,
-                              familjer=lambda: ['anthropic', 'openai'], granskarens_modell='openai/reviewer', rad=True)
-        self.assertEqual(res['granskning'], 'underkand')
+                              familjer=lambda: ['anthropic', 'openai'], granskarens_modell='openai/reviewer')
+        self.assertIs(res['ok'], False)
         self.assertNotIn('sk-a', json.dumps(db.rpcs, ensure_ascii=False))
         self.assertNotIn('sk-a', json.dumps(res, ensure_ascii=False, default=str))
-        self.assertIn('[dolt]', res['granskningsrad']['fynd'][0]['motivering'])
+        self.assertIn('[dolt]', db.rpcs[-1][1]['p_motivering'])
 
     # C2 (#1138): GitHubs avbrott får inte sväljas av bevisen eller av uppslaget av granskarfamiljer.
     def test_avbruten_under_bevisen_propagerar(self):
@@ -400,7 +623,7 @@ class Flodet(unittest.TestCase):
                 def bevis(*a, fel=fel):
                     raise fel
                 with self.assertRaises(type(fel)):
-                    self.kor(self.BYGG, gh, rad=True, bevis=bevis, run_id=nr)
+                    self.kor(self.BYGG, gh, typad=True, bevis=bevis, run_id=nr)
                 self.assertEqual(self.merges(gh), [])
 
     def test_vanligt_fel_i_bevisen_stoppar_inte_granskningen(self):
@@ -422,30 +645,30 @@ class Flodet(unittest.TestCase):
                 def familjer(fel=fel):
                     raise fel
                 with self.assertRaises(type(fel)):
-                    self.kor(self.BYGG, gh, granskare=None, familjer=familjer, rad=True, run_id=nr)
+                    self.kor(self.BYGG, gh, granskare=None, familjer=familjer, typad=True, run_id=nr)
                 self.assertEqual(self.merges(gh), [])
 
-    def test_databasfel_i_granskarfamiljer_blir_rad_ej_genomford(self):
+    def test_databasfel_i_granskarfamiljer_ger_hinder(self):
         gh = FakeGitHub()
 
         def familjer():
             raise ConnectionError('nätet')
-        res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=familjer, rad=True)
-        self.assertEqual((res['ok'], res['granskning']), (True, 'rad_ej_genomford'))
-        self.assertIn('ConnectionError', res['granskningsrad']['motivering'])
+        res, db, _ = self.typat(gh, familjer=familjer)
+        self.hindrad(gh, res, db)
+        self.assertIn('ConnectionError', db.rpcs[-1][1]['p_motivering'])
 
-    def test_bara_projektvagen_har_radet(self):
+    def test_bara_projektvagen_har_typad_granskning(self):
         class Db:
             granskarfamiljer = None
 
             def installning(self, nyckel):
                 return 'zeus-projekt'
         env = {'ZEUS_BYGGARE_APP_ID': '1', 'ZEUS_BYGGARE_APP_KEY': 'k', 'GITHUB_RUN_ID': '77'}
-        self.assertIs(pp._projekt_forbered(order(), Db(), env)['granskning_rad'], True)
+        self.assertIs(pp._projekt_forbered(order(), Db(), env)['granskning_typad'], True)
         src = (ROOT / 'cloud' / 'sjalvbygge.py').read_text(encoding='utf-8')
-        self.assertNotIn('granskning_rad', src)
+        self.assertNotIn('granskning_typad', src)
         imp = (ROOT / 'cloud' / 'projektpr.py').read_text(encoding='utf-8').split('def _import_forbered')[1]
-        self.assertNotIn('granskning_rad', imp.split('def _projekt_forbered')[0])
+        self.assertNotIn('granskning_typad', imp.split('def _projekt_forbered')[0])
 
     def test_godkand_order_blir_mergad_pr(self):
         gh = FakeGitHub()
@@ -1465,6 +1688,8 @@ class Forbedomningen(Flodet):
             self.assertIn(del_, prompt)
         self.assertEqual(db.rpcs[-1], ('zeus_byggorder_forbedomning_spara', {'p_task': order()['task_id'], 'p_bedomning': BED}))
         # 252: utan småtak visas ingen gräns per order i stället för talet 99 999 999.
+        self.assertIn('egna ordrar och står i målet', fbm.underlag_md(order(forsok=2), ws, {}))
+        self.assertNotIn('egna ordrar och står i målet', fbm.underlag_md(order(forsok=0), ws, {}))
         md = fbm.underlag_md(order(), ws, {'kvar_sek': 99999999})
         self.assertIn('Kvar av orderns budget: ingen gräns per order (bara Zeus gemensamma månadstak).', md)
         self.assertNotIn('99999999', md)
@@ -1581,6 +1806,8 @@ class Forbedomningen(Flodet):
         forsta = forsta if isinstance(forsta, str) else ' '.join(str(b.get('text', '')) for b in forsta)
         self.assertIn('Tidigare försök med ordern (kort)', forsta)
         self.assertIn('ci_rod – testet saknades', forsta)
+        # Projektvägen: publiceringskontrollens krav står i första meddelandet, med projektets adress.
+        self.assertIn(f"`{pp.produktionsadress(o['slug'])}/`", forsta)
 
     def test_forbedomningens_granskare_foljer_med(self):
         # 226: byter förbedömningen byggare och granskare följer granskaren med i ordern (och historiken).
@@ -2227,6 +2454,77 @@ class Sidfakta400(unittest.TestCase):
         self.assertEqual(res['api'], {'/api/status': {'status': 200, 'json': True}})
         self.assertEqual(hamtade, [ADRESS + '/', ADRESS + '/api/status'])  # bara projektets egen adress
         self.assertIsNone(res['orsak'])
+
+
+class Undersidor509(unittest.TestCase):
+    """509: formulär, betalning och inloggning får finnas på undersidan som kravet gäller (Elpriskollen PR 34)."""
+    KNAPP = b'<html><body><p>Pro</p><a href="https://buy.stripe.com/test_x">Best\xc3\xa4ll</a></body></html>'
+    TOM = b'<html><body><p>Inget h\xc3\xa4r</p></body></html>'
+
+    def prov(self, sidor, krav, status=None):
+        self.oppnade = []
+
+        def run(args, **kw):
+            url = args[3]
+            self.oppnade.append(url)
+            stig = '/' + url[len(ADRESS):].split('?')[0].lstrip('/')
+            if sidor.get(stig) is TimeoutError:
+                raise subprocess.TimeoutExpired(args, 1)
+            return subprocess.CompletedProcess(args, 0, sidor.get(stig, self.TOM), b'')
+        return pp.webblasarprov(Webblasarprovet.URL, run=run, binar='/usr/bin/chrome', krav=krav,
+                                hamta=lambda url: ((status or {}).get(url[len(ADRESS):], 200), b''))
+
+    @staticmethod
+    def betalning(*sidor):
+        return [{'typ': 'sida'}, {'typ': 'betalning', 'sidor': list(sidor)}]
+
+    def test_knapp_pa_ratt_sida_godtas(self):
+        res = self.prov({'/pro': self.KNAPP}, self.betalning('/pro'))
+        self.assertEqual(res['betalning'], 2)  # länken och knappen
+        self.assertEqual(self.oppnade[1:], [ADRESS + '/pro?utm_source=zeus-leveranskvitto'])
+
+    def test_saknad_knapp_stoppas(self):
+        self.assertEqual(self.prov({}, self.betalning('/pro'))['betalning'], 0)
+        # Knappen finns på en sida som kravet inte gäller, eller kravet har inga sidor (en databas utan 509).
+        self.assertEqual(self.prov({'/annan': self.KNAPP}, self.betalning('/pro'))['betalning'], 0)
+        self.assertEqual(self.prov({'/pro': self.KNAPP}, [{'typ': 'betalning'}])['betalning'], 0)
+        self.assertEqual(len(self.oppnade), 1)
+
+    def test_sida_som_inte_svarar_ger_inget(self):
+        for svar in (404, 500, 'annan_vard', None):
+            with self.subTest(svar=svar):
+                res = self.prov({'/pro': self.KNAPP}, self.betalning('/pro'), {'/pro': svar})
+                self.assertEqual((res['betalning'], len(self.oppnade)), (0, 1))
+        res = self.prov({'/pro': TimeoutError}, self.betalning('/pro'))
+        self.assertEqual((res['gick'], res['betalning']), (True, 0))
+
+    def test_startsidan_racker_och_oppnar_inga_undersidor(self):
+        self.assertEqual(self.prov({'/': self.KNAPP}, self.betalning('/pro'))['betalning'], 2)
+        self.assertEqual(len(self.oppnade), 1)
+
+    def test_varje_krav_raknas_bara_pa_sina_egna_sidor(self):
+        res = self.prov({'/pro': self.KNAPP + b'<form></form>'}, [
+            {'typ': 'betalning', 'sidor': ['/pro']}, {'typ': 'formular', 'sidor': ['/kontakt']}])
+        self.assertEqual((res['betalning'], res['formular']), (2, 0))
+
+    def test_dold_knapp_raknas_inte(self):
+        for dom in (b'<body><p>Pro</p><div hidden>' + self.KNAPP + b'</div></body>', b'<body><p>Pro</p><!--' + self.KNAPP + b'--></body>'):
+            self.assertEqual(self.prov({'/pro': dom}, self.betalning('/pro'))['betalning'], 0)
+
+    def test_textdelens_egna_sidor_ska_svara(self):
+        krav = [{'typ': 'sida', 'sidor': ['/villkor']}]
+        self.assertEqual(self.prov({}, krav)['http_status'], 200)
+        self.assertEqual(self.prov({}, krav, {'/villkor': 404})['http_status'], 404)
+        res = self.prov({}, krav, {'/villkor': 'annan_vard'})
+        self.assertEqual((res['http_status'], res['annan_vard']), (None, True))
+        self.assertEqual(self.prov({}, krav, {'/': 500})['http_status'], 500)  # startsidans fel döljs inte
+
+    def test_bara_vanliga_sidor_och_ett_tak(self):
+        self.prov({}, self.betalning('https://annan.se/x', '//annan.se', '/api/../x', '/logout', '/avregistrera',
+                                     '/checkout', '/betala', 7, '/'))
+        self.assertEqual(len(self.oppnade), 1)
+        self.prov({}, self.betalning(*[f'/s{i}' for i in range(15)]))
+        self.assertEqual(len(self.oppnade), 1 + pp.UNDERSIDOR_MAX)
 
 
 class KvittoDb400(KvittoDb):

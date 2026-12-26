@@ -124,11 +124,14 @@ class Workern(unittest.TestCase):
         for goal in (rl.GOAL, rl.OMPLAN):
             with self.subTest(goal=goal[:30]):
                 self.assertIs(self._kw(goal).get("plan_regelkontroll"), planregler.granska_plan)
+                self.assertIs(self._kw(goal).get("plan_ur_svar"),
+                              planregler.hel_plan if "[BYGGPLAN " in goal else None)
 
     def test_andra_uppdrag_far_ingen_regelkontroll(self):
         for goal in ("[TEXTLÄGE] RESEARCH x", "[TEXTLÄGE] Skriv en text om [BYGGPLAN x]"):
             with self.subTest(goal=goal):
                 self.assertNotIn("plan_regelkontroll", self._kw(goal))
+                self.assertNotIn("plan_ur_svar", self._kw(goal))
 
 
 class Migration384(unittest.TestCase):

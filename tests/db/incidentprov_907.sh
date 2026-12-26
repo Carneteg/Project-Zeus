@@ -84,7 +84,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */504_*|*/506_*) continue ;; esac  # provas sist, i driftordning efter 497:s prov
+  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/515_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -101,6 +101,7 @@ $Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"
 $Q -d "$DB" -f "$DIR/cell_ekonomi_479.sql" || fel "Ekonomi 479"
 $Q -d "$DB" -f "$DIR/qa_matning_482.sql" || fel "G-Q 482"
 $Q -d "$DB" -f "$DIR/grundstabilitet_472.sql" || fel "G1 472"
+echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
 $Q -d "$DB" -f "$DIR/inget_fastnar_476.sql" || fel "L1.0 476"
 $Q -d "$DB" -f "$DIR/leveranskvittens_475.sql" || fel "V3 475"
 $Q -d "$DB" -f "$DIR/sandlada_492.sql" || fel "Sandlåda 492"
@@ -109,7 +110,18 @@ $Q -d "$DB" -f "$DIR/natt_506.sql" || fel "Felutredning och nattprov 506"
 mig "$DB" "$REPO"/supabase/migrations/506_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '506 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/marknadsutkast_504.sql" || fel "Internt marknadsutkast 504"
 mig "$DB" "$REPO"/supabase/migrations/504_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '504 gick inte att köra efter 506'; }
-echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
+$Q -d "$DB" -f "$DIR/githubvakt_507.sql" || fel "GitHub-vaktens gräns 507"
+mig "$DB" "$REPO"/supabase/migrations/507_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '507 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/stillestand_511.sql" || fel "Stilleståndslarmen 511"
+mig "$DB" "$REPO"/supabase/migrations/511_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '511 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/hela_gapet_512.sql" || fel "Hela gapet 512"
+mig "$DB" "$REPO"/supabase/migrations/512_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '512 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/granskningens_utfall_508.sql" || fel "Granskningens utfall 508"
+mig "$DB" "$REPO"/supabase/migrations/508_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '508 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/omstart_513.sql" || fel "Omstart av stoppad del 513"
+mig "$DB" "$REPO"/supabase/migrations/513_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '513 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/omstart_k1_515.sql" || fel "Omstart efter K1 515"
+mig "$DB" "$REPO"/supabase/migrations/515_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '515 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

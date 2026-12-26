@@ -175,7 +175,7 @@ const form = (typ, dataset, varden) => ({ dataset: { fasForm: typ, ...dataset },
   assert.deepEqual(s.rpc('zeus_steg_begar'), [{ p_project_id: P }], 'begäran med kontrakterade argument');
   assert(s.fragor[0].includes('steg 0 (Idé) → 1 (Validering)') && s.fragor[0].includes('✓ Ett aktivt initiativ'), 'bekräftelsen visar steg och bevis');
   h = s.h();
-  assert(h.includes('Väntar på ditt svar i beslutskön') && h.includes('href="#beslut"') && h.includes('Steg 0 · Idé'), 'frågan väntar och steget är oförändrat');
+  assert(h.includes('Väntar på ditt svar på Idag') && h.includes('href="#idag"') && h.includes('Steg 0 · Idé'), 'frågan väntar och steget är oförändrat');
   assert(!h.includes('data-fas-atgard="begar"') && !h.includes('data-fas-atgard="verkstall"'), 'ingen ny begäran och ingen höjning före ja');
   await s.ctx.atgard('verkstall', knapp({ begaran: BEG }));
   assert.equal(s.rpc('zeus_steg_verkstall').length, 0, 'höjningen skickas inte före ja');

@@ -127,7 +127,7 @@ function formular(itemId, rad, falt) {
   assert(h.includes('Avsändarkonton ska använda utskicksdomänen') && h.includes('data-inst-form="utskick.instantly_konton"'), 'utskicksinställningarna finns');
   assert(h.includes('data-inst-form="granskning.bygge"'), 'projektgrindarna visas');
   assert(!h.includes('data-inst-form="nycklar"') && h.includes('href="#zeus/vaxeln"'), 'nycklar ändras under Växeln');
-  assert(!h.includes('data-inst-form="beslutskon"') && h.includes('href="#beslut"'), 'beslut fattas i Beslutskön');
+  assert(!h.includes('data-inst-form="beslutskon"') && h.includes('href="#idag"'), 'beslut fattas i Beslutskön');
   assert(!h.includes('data-inst-form="nodstopp"'), 'nödstoppet ändras under Läge och drift');
   assert(!h.includes('data-inst-form="uppdrag.budget"') && !s.fragor.includes('agent_tasks') && !s.fragor.includes('zeus_workspace_moduler'), 'uppdragens budget och moduler läses inte');
   assert(!h.includes('<b>skugga</b>') && h.includes('&lt;b&gt;skugga&lt;/b&gt;'), 'värden escapas');

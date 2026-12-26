@@ -562,6 +562,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 437 (flödesprov bakom spärren) kontrollerar md5 för tre av 400:s funktioner och kräver 400, som prövas sist; den
   # prövas på 400:s driftlika bas i slutprovet (tests/db/flodesprov_437.sh).
   if [ "$(basename "$f")" = "437_flodesprov.sql" ]; then continue; fi
+  # 509 kräver 445 och provas direkt efter den i flodesprov_437.sh.
+  if [ "$(basename "$f")" = "509_provkrav_per_del.sql" ]; then continue; fi
+  # 502 kräver 509 och provas i flodesprov_437.sh på samma bas.
+  if [ "$(basename "$f")" = "502_betalningskrav.sql" ]; then continue; fi
   # 445 kräver 437 och provas direkt efter den i flodesprov_437.sh.
   if [ "$(basename "$f")" = "445_bevarandekrav.sql" ]; then continue; fi
   # 423 (supportens bugg till verifierad rättning) bygger på 415 och 417 och prövas på en egen driftlik bas i slutprovet
@@ -612,6 +616,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "450_forslagspanel_skugga.sql" ]; then continue; fi
   # 456 kräver 425–427 och 440. Provas i slutprovet rolltexter_452.sh.
   if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
+  # 510 kräver 456 och provas i samma slutprov (rolltexter_452.sh).
+  if [ "$(basename "$f")" = "510_gemensamma_lardomar.sql" ]; then continue; fi
   # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
   # slutprovet (tests/db/rolltexter_452.sh).
   if [ "$(basename "$f")" = "452_rolltexter.sql" ]; then continue; fi
@@ -806,6 +812,18 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "504_marknadsutkast.sql" ]; then continue; fi  # X7
   # 506 kräver 383, 466, 476, 488, 489 och 497; den prövas sist i X7:s driftlika bas (tests/db/natt_506.sql).
   if [ "$(basename "$f")" = "506_felutredning_och_nattprov.sql" ]; then continue; fi  # X7
+  # 507 (GitHub-vaktens larmgräns) kräver 476 och provas i X7:s driftlika bas (tests/db/githubvakt_507.sql).
+  if [ "$(basename "$f")" = "507_githubvakt_tolv_timmar.sql" ]; then continue; fi  # X7
+  # 511 (morgonvaktens larm blir akuta) kräver 476 och 507 och provas i X7 (tests/db/stillestand_511.sql).
+  if [ "$(basename "$f")" = "511_stillestand_larmar.sql" ]; then continue; fi  # X7
+  # 512 (hela gapet i planeringens underlag) provas på den driftlika basen i X7 (tests/db/hela_gapet_512.sql).
+  if [ "$(basename "$f")" = "512_hela_gapet.sql" ]; then continue; fi  # X7
+  # 508 kräver 339, 343, 367, 424 och 501; den prövas sist i X7:s driftlika bas (tests/db/granskningens_utfall_508.sql).
+  if [ "$(basename "$f")" = "508_granskningens_utfall.sql" ]; then continue; fi  # X7
+  # 513 (omstart av en stoppad del) kräver 508 och provas efter den i X7 (tests/db/omstart_513.sql).
+  if [ "$(basename "$f")" = "513_omstart_av_stoppad_del.sql" ]; then continue; fi  # X7
+  # 515 (omstart efter publiceringskontrollen) kräver 513 och provas efter den i X7 (tests/db/omstart_k1_515.sql).
+  if [ "$(basename "$f")" = "515_omstart_efter_k1.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).

@@ -86,7 +86,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   assert(huvud.includes('Station 3 av 5 · Byggplan') && plan.includes('Station 3 av 5 · Byggplan'), 'Arbetsrum: station ur läget');
   assert(!/<b>[^<]*Bygge[^<]*<\/b>/.test(arb) && !arb.includes('Fas: ') && !arb.includes('Gammalt nästa steg'), 'Arbetsrum: inte board_projects.phase eller next_action');
   assert(plan.includes('Väntar på dig · 2') && plan.includes('Godkänn byggplanen') && plan.includes('Repot kan inte läsas') && /Plan <small>2 väntar på dig<\/small>/.test(plan), 'Arbetsrum: väntar på dig och flikens tal ur läget');
-  assert(plan.includes('href="#beslut">Svara i beslutskön') && plan.includes('href="#cockpit">Öppna åtgärdslistan'), 'beslut leder till beslutskön, ärenden till åtgärdslistan');
+  assert(plan.includes('href="#idag">Svara på Idag') && plan.includes('href="#cockpit">Öppna åtgärdslistan'), 'beslut leder till beslutskön, ärenden till åtgärdslistan');
   assert(huvud.includes('<b>Nästa steg:</b> Svara på: Godkänn byggplanen') && huvud.includes('Varför: Stationen: Zeus tar fram') && huvud.includes('<dt>Vem</dt><dd>Du <span class="chip hog">Behöver dig</span></dd>'), 'Arbetsrum: nästa steg, varför och vem');
 
   s = setup(bas());
@@ -112,7 +112,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
   const kp = s.panel();
   assert(kp.includes('data-karta-lage="vantar"') && kp.includes('2 saker i cellen väntar på dig: Godkänn byggplanen; Repot kan inte läsas.') && kp.includes('Svara i beslutskön (1 väntar)') && kp.includes('Öppna åtgärdslistan (1 ärende)'), 'Zeus just nu: samma två saker väntar');
   // Codex på #815: åtgärderna per källa. Ärendet leder till Cockpitens åtgärdslista, beslutet till beslutskön.
-  assert(kp.includes('href="#cockpit">Öppna åtgärdslistan (1 ärende) →') && kp.includes('href="#beslut">Svara i beslutskön (1 väntar) →'), 'ärendet leder till #cockpit, beslutet till #beslut');
+  assert(kp.includes('href="#cockpit">Öppna åtgärdslistan (1 ärende) →') && kp.includes('href="#beslut">Svara i beslutskön (1 väntar) →'), 'ärendet leder till #cockpit, beslutet till kön');
   {
     // Bara ett ärende: ingen länk till beslutskön, och sidans ruta "Väntar på dig" visar ärendet fast kön är tom.
     const d = bas(); d.zeus_beslutsko = [];
@@ -154,7 +154,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     let h = s.h(); const pl = sektion(h, 'arbOmraden');
     assert(pl.includes('Väntar på dig · 1') && pl.includes('<span>' + nasta + '</span>') && /Plan <small>1 väntar på dig<\/small>/.test(pl), station + ': Arbetsrummets Plan visar nästa steg som det som väntar');
     assert(sektion(h, 'arbHuvud').includes('<b>Väntar på dig.</b> ' + nasta), station + ': Arbetsrummets huvud visar nästa steg');
-    assert(!pl.includes('Svara i beslutskön'), station + ': inget i beslutskön att svara på');
+    assert(!pl.includes('Svara på Idag'), station + ': inget i beslutskön att svara på');
     aldrigInget(h, 'Arbetsrum');
     s = setup(d()); await s.ctx.vyPortfolj(); h = s.h();
     assert(h.includes('Projektsteg som väntar på dig · 1') && h.includes('<b>Alfa:</b></a> ' + nasta + ' <a href="#projekt/' + P + '/arbetsrum">Öppna Arbetsrum'), station + ': Portföljen visar nästa steg som det som väntar');
@@ -171,7 +171,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     // Sidans ruta "Väntar på dig": beslutskön är tom, men nästa steg väntar (Codex på #815).
     assert(s.h().includes('<b>' + nasta) && !s.h().includes('Inget väntar på dig just nu'), station + ': sidans ruta visar nästa steg');
     s.ctx.oppna('cell:' + P); h = s.panel();
-    assert(h.includes('data-karta-lage="vantar"') && h.includes('1 sak i cellen väntar på dig: ' + nasta + '.') && h.includes('Nästa steg i Arbetsrum') && !h.includes('Svara i beslutskön'), station + ': Zeus just nu visar nästa steg');
+    assert(h.includes('data-karta-lage="vantar"') && h.includes('1 sak i cellen väntar på dig: ' + nasta + '.') && h.includes('Nästa steg i Arbetsrum') && !h.includes('Svara på Idag'), station + ': Zeus just nu visar nästa steg');
     aldrigInget(h, 'Zeus just nu');
   }
 
@@ -191,7 +191,7 @@ const fkRad = (h, namn) => { const r = h.split('class="fk-projektrad"').slice(1)
     const t = setup(d); await t.ctx.vyKarta(); const r = ruta(t.h());
     assert(r.includes('dampad">Beslut<') && r.includes('Godkänn byggplanen') && r.includes('dampad">Ärende<'), 'blandade källor: beslut och ärende klassas efter källan');
     t.ctx.oppna('lage:' + P + ':' + BESLUT);
-    assert(t.panel().includes('href="#beslut">Svara i beslutskön'), 'beslutet leder till beslutskön');
+    assert(t.panel().includes('href="#idag">Svara i beslutskön'), 'beslutet leder till Idag');
     t.ctx.oppna('lage:' + P + ':' + ARENDE);
     assert(t.panel().includes('href="#cockpit">Öppna åtgärdslistan'), 'ärendet leder till åtgärdslistan');
   }
