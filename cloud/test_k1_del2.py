@@ -399,6 +399,20 @@ class FöreMerge(unittest.TestCase):
         self.assertEqual([a['p_godkand'] for a in self.anrop(db, 'zeus_byggorder_granskad')], [False])
         self.assertEqual(anrop, ['byggd', 'publik'])
 
+    def test_byggaren_far_mattet_for_ett_sidfel(self):
+        # Pant del 9 (2026-12-26): motiveringen sade bara "målytor", och byggaren ser inte K1:s kod.
+        res, _, _ = self.kor_k1(PAKET + ['målytor'], PAKET)
+        self.assertFalse(res['ok'])
+        self.assertTrue(res['motivering'].startswith('K1 stoppar publicering. målytor (varje synlig länk'))
+        self.assertIn('minst 24 px brett och 24 px högt', res['motivering'])
+
+    def test_klartexten_galler_fel_som_k1_kan_ge(self):
+        with open(pp.k1.__file__, encoding='utf-8') as f:
+            kod = f.read()
+        for fel in pp.K1_KLARTEXT:
+            self.assertIn(f"'{fel}'", kod)
+        self.assertIn('r.width < 24 || r.height < 24', kod)
+
     def test_godkant_bygge_laser_inte_sidan_fore(self):
         res, _, anrop = self.kor_k1([], [])
         self.assertTrue(res['ok'], res.get('motivering'))

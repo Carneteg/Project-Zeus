@@ -772,6 +772,25 @@ K1_SLUTFEL = frozenset({'strategi pengar', 'strategi geografi', 'strategi data',
 K1_TESTKLASS = 'projektklass eller skuggläge'
 
 
+# Byggaren ser bara motiveringen, inte K1:s kod. Fel som byggaren kan rätta i sidan får därför måttet i klartext
+# (Pant del 9, 2026-12-26: ordern sade bara "målytor"). Måtten står i DOM i scripts/publiceringsgrind.py.
+K1_KLARTEXT = {
+    'målytor': 'varje synlig länk, knapp och varje synligt fält ska vara minst 24 px brett och 24 px högt, även länkar i '
+               'löpande text och sidfot; ge dem till exempel display: inline-block och padding',
+    'överlapp': 'synliga länkar, knappar, fält, rubriker, stycken, listpunkter och bilder får inte ligga över varandra',
+    'kontrast': 'text ska ha kontrast minst 4,5:1 mot sin bakgrund, även stora rubriker',
+    'horisontell rullning': 'sidan får inte vara bredare än fönstret vid 390 och 1440 px',
+    'resurs saknas': 'en stilmall eller ett skript som sidan läser in svarar inte; kontrollera adressen och .vercelignore',
+    'osäker länk': 'alla länkar ska vara https',
+    'platshållare': 'sidan innehåller .invalid eller {{',
+}
+
+
+def k1_text(fel):
+    """K1-felen för en motivering, med måttet inom parentes för dem som står i K1_KLARTEXT."""
+    return ', '.join(f'{f} ({K1_KLARTEXT[f]})' if f in K1_KLARTEXT else f for f in fel)
+
+
 def k1_krav(db, slug, order):
     """K1:s krav för en order: ägarens strategi, databasens krav och projektets egna sparade erbjudanden (betallänkar och
     priser). De egna erbjudandena läses alltid ur databasen, aldrig ur strategin eller repot."""
@@ -1764,7 +1783,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 fore = k1_fore(produktionsadress(slug), krav466)
                 nya = k1_nya_fel(k1_id(byggd), fore, krav466)
                 if nya:
-                    ok, mot = False, 'K1 stoppar publicering. ' + ', '.join(nya)
+                    ok, mot = False, 'K1 stoppar publicering. ' + k1_text(nya)
             order['_k1_byggd'] = byggd | {'sha': head, 'fore': fore}
         except Avbruten:
             raise
