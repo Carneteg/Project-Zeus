@@ -11,6 +11,6 @@
   "beroenden": "390 och 466 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": 1822,
-  "lage": "Granskningsrunda 1/3 gav ÄNDRA (#1822, stängd). Rättas och läggs upp i en egen PR efter kravprovens rättning."
+  "pr": null,
+  "lage": "Runda 1 (#1822) gav ÄNDRA. Omskriven: slutreleasen bevisas av byggtiderna, projektbygget, produktbeviset och fasgrinden följer med. Runda 2 gav ÄNDRA: ett underkänt prov får bara ersättas av en senare del som klarat samma krav. Runda 3 gav ÄNDRA: jämförelsen var åt fel håll för formulär och betalning. Rättad. Runda 4 (Tobias ja 2026-12-27) gav ÄNDRA: triggern körs innan uppdraget avslutas. Rättad."
 }
