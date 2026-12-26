@@ -1647,3 +1647,14 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   därför två gånger på krav som byggaren inte kunde känna till, och byggaren gissade dessutom projektets adress. När en
   kontroll får stoppa en del ska hela dess kravlista stå i ordern, och ett prov ska jämföra listan med kontrollens egen kod. Skriv listan bara
   där kontrollen körs: ett importerat repo och Zeus eget repo har andra adresser och ska inte få projektets.
+
+## 2026-12-26: läs en regel ihop med reglerna under den
+- Innan ett beslutskort om en databasändring skrivs: läs ändringens regel tillsammans med reglerna den ligger ovanpå, och
+  räkna igenom det minsta riktiga fallet. 482 fyllde ut korta ordrar till fem krav, och 415 godkänner bara när inget krav
+  är mätbortfall. Var för sig såg reglerna rimliga ut. Tillsammans kunde en order med två krav aldrig bli godkänd, och
+  kortet nämnde det inte. Självtestet hade bara ett fall med fem krav och var därför grönt.
+- När en reserv tar över en migration ska arbetet fortsätta på den ordinarie partens gren, efter ägarens ja.
+  `tests/test_reservationer.py` stoppar en claude-gren som ändrar en migration som codex äger, och det provet ska inte kringgås.
+- Ett självtest som anropar en funktion som återställningen tar bort går sönder efter återställningen. Provet får då en
+  ersättare för funktionen, men ska också kontrollera att ingen återställd funktion fortfarande anropar den riktiga. Annars
+  döljer ersättaren en ofullständig återställning.

@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
-  "skrivomrade": "supabase/migrations/482_qa_matning.sql, supabase/rollback/482_qa_matning.sql, supabase/migrations/vantar/482.json, tests/db/qa_matning_482.sql, docs/zeus/driftfragor/482.json, docs/zeus/overlamning/codex-qa-kvitto.md",
+  "status": "klar",
+  "skrivomrade": "supabase/migrations/482_qa_matning.sql, supabase/rollback/482_qa_matning.sql, supabase/migrations/vantar/482.json, tests/db/qa_matning_482.sql, docs/zeus/overlamning/codex-qa-kvitto.md",
   "klart": "G-Q Mätvärden i QA-kvitto (#1625) med mutation och återställning.",
   "beroenden": "415, 423, 452",
-  "kraver_tobias": "Ja till merge. Drift kräver ett nytt drift-ja när mätvärdena finns (#1631).",
-  "lage": "Codex version finns på main (#1629), ingen drift. Claude fortsätter som reserv på samma gren efter Tobias ja 2026-12-26 och rättar att en order prövas mot sina egna krav, inte mot minst fem. 25 av 25 självtest lokalt.",
+  "kraver_tobias": "Drift kräver ett nytt drift-ja när mätvärdena finns (#1631).",
+  "lage": "Rättningen är mergad 2026-12-26 (#1810, 9b02c148) efter Tobias ja. En order prövas mot sina egna krav, inte mot minst fem. Ingen drift.",
   "gren": "codex/qa-kvitto",
   "pr": 1810
 }
