@@ -224,6 +224,8 @@ class Flode(unittest.TestCase):
 
         with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*prototyp/index.html'):
             start(['intakt.js'])
+        skrivningar = len(k.anrop)  # skrivningen och tre rättningar (filen finns inte och får inte skapas)
+        self.assertEqual(skrivningar, 1 + kpm.RATTNINGAR)
         self.assertIn('intakt.js', k.anrop[0]['messages'][0]['content'])
         # Låst prov från förra omgången. En tillåten ny fil får vara röd före bygget.
         self.assertFalse(start(['prototyp/*.html']).fore['K1'])
@@ -232,7 +234,7 @@ class Flode(unittest.TestCase):
         (self.wt / 'prototyp').mkdir()
         (self.wt / 'prototyp/index.html').write_text('tre badplatser')
         self.assertTrue(start(['intakt.js']).fore['K1'])
-        self.assertEqual(len(k.anrop), 1)
+        self.assertEqual(len(k.anrop), skrivningar)
 
     def test_skriver_saknade_kor_fore_och_efter(self):
         self.lagg_prov('K2', GRON)
@@ -340,10 +342,11 @@ class Flode(unittest.TestCase):
 
         class K:
             def __init__(k, klass):
-                k.klass, k.total_sek = klass, 0.0
+                k.klass, k.total_sek, k.modeller = klass, 0.0, set()
 
             def create(k, **kw):
-                self.anrop.append((k.klass, kw['messages'][0]['content']))
+                self.anrop.append((k.klass, kw['messages'][0]['content'], kw['max_tokens'], kw['las_familjer']))
+                k.modeller.add('openai/gpt-6-luna')
                 vantad, prov = ko.pop(0)
                 self.assertEqual(vantad, k.klass)
                 k.total_sek += 0.5
@@ -351,7 +354,8 @@ class Flode(unittest.TestCase):
                                      'input': {'prov': [{'id': 'K1', 'innehall': prov}]}}]}
 
         kr = kpm.Kravprov(dict(KP, krav=KP['krav'][:1]), self.wt, node_sandbox).forbered(
-            lambda klass, pv: K(klass), lambda: ['openai'], 'anthropic', ['egen.js', 'nytt.md'])
+            lambda klass, pv: K(klass), lambda: ['openai', 'anthropic', 'xiaomi_mimo'], 'anthropic',
+            ['egen.js', 'nytt.md'])
         self.assertEqual(ko, [])
         return kr
 
@@ -364,17 +368,20 @@ class Flode(unittest.TestCase):
         self.assertIn('<<<FIL index.html\n<p>tre badplatser</p>', text)
         self.assertNotIn('hemlig egen text', text)  # delens egna filer visas inte
 
-    def test_rott_prov_mot_fast_kod_rattas_forst_billigt_sedan_starkare(self):
+    def test_rott_prov_mot_fast_kod_rattas_i_en_klass_vaxeln_slapper_fram(self):
         fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
-        kr = self.fast(('skriva', fel), ('skriva', fel), ('granska', LAS))
-        self.assertEqual((kr.fore, kr.kostnad_sek), ({'K1': True}, 1.5))
+        kr = self.fast(('skriva', fel), ('skriva', fel), ('skriva', LAS))
+        self.assertEqual((kr.fore, kr.kostnad_sek, kr.rattade), ({'K1': True}, 1.5, ['K1', 'K1']))
+        # Växelns tak för klassen skriva är 32 000; granska nekas under bygget (373/430) och har taket 4 000.
+        self.assertEqual({(a[0], a[2]) for a in self.anrop}, {('skriva', 16000)})
+        self.assertEqual([a[3] for a in self.anrop], [['openai', 'xiaomi_mimo']] * 2 + [['xiaomi_mimo']])
         self.assertIn('fyra badplatser', self.anrop[1][1].split('## Proven är röda före bygget')[1])
         self.assertIn(LAS, (self.wt / fil_('K1')).read_text(encoding='utf-8'))
         self.assertEqual(kr.kontrollera([('A', '100644', fil_('K1'))])['efter'], {'K1': True})
 
     def test_ogiltig_rattning_behaller_provet_och_kravet_stoppar(self):
         fel = LAS.replace('/tre badplatser/', '/fyra badplatser/')
-        kr = self.fast(('skriva', fel), *[('skriva', 'kort')] * 3, *[('granska', 'kort')] * 3)
+        kr = self.fast(('skriva', fel), *[('skriva', 'kort')] * kpm.RATTNINGAR)
         self.assertEqual(kr.fore, {'K1': False})
         self.assertIn(fel, (self.wt / fil_('K1')).read_text(encoding='utf-8'))
         with self.assertRaises(pb.ByggFel):
@@ -385,6 +392,51 @@ class Flode(unittest.TestCase):
         self.assertEqual(kr.fore, {'K1': False})
         (self.wt / 'nytt.md').write_text('tre badplatser', encoding='utf-8')
         self.assertIsNone(kr.forhand())
+
+    def test_rott_for_delens_egen_fil_mjukas_inte_upp(self):
+        # Filen finns men är inte ändrad än, eller prövas med existsSync eller ett namn: provet är rätt och rättas inte.
+        for prov in (LAS.replace("'index.html'", "'egen.js'"),
+                     LAS + "test('finns', () => assert.ok(fs.existsSync('nytt.md')));\n",
+                     LAS + "test('delad', () => assert.ok(fs.existsSync(['.', 'nytt.md'].join('/'))));\n",
+                     LAS.replace("test('k'", "const P = 'egen.js';\ntest('k'").replace("'index.html'", 'P')):
+            with self.subTest(prov):
+                self.tearDown()
+                self.setUp()
+                self.assertEqual(self.fast(('skriva', prov)).fore, {'K1': False})
+
+    def test_rattning_far_inte_ta_bort_test_for_delens_egna_filer(self):
+        eget = "test('eget', () => assert.match(fs.readFileSync('nytt.md', 'utf8'), /minst 4 av 5/));"
+        fel = LAS.replace('/tre badplatser/', '/fyra badplatser/') + eget + '\n'
+        kr = self.fast(('skriva', fel), ('skriva', LAS), ('skriva', LAS + eget + '\n'))
+        self.assertIn(eget, (self.wt / fil_('K1')).read_text(encoding='utf-8'))
+        self.assertIn('tre badplatser', (self.wt / fil_('K1')).read_text(encoding='utf-8'))
+        self.assertNotIn('ENOENT', self.anrop[1][1].split('## Proven är röda före bygget')[1])  # bara det rättbara felet
+        self.assertEqual((kr.fore, kr.rattade), ({'K1': False}, ['K1']))
+
+    def test_ledtradar_pekar_ut_ratt_stalle(self):
+        kod = {'api/pris.js': "const PRIS = 200;\ntext: `${PRIS} kr per förening`\nej('avtal', 'skäl')",
+               'app/lag.html': '<p>Villkor</p>', 'app/app.js': "knapp('Ta hämtningen')"}
+        block = ("test('x', () => {\n  const lag = las('app/lag.html');\n  const app = las('app/app.js');\n"
+                 "  const api = readFileSync(join(rot, 'api', 'pris.js'), 'utf8');\n"
+                 "  assert.ok(lag.includes('Villkor'));\n  assert.ok(lag.includes('Ta hämtningen'));\n"
+                 "  assert.ok(api.includes('200 kr per förening'));\n"
+                 "  for (const id of ['avtal']) assert.ok(api.includes(`id: '${id}'`));\n  las('app/lagg.html');\n});")
+        ut = '\n'.join(kpm.ledtradar(block, block, kod, list(kod)))
+        self.assertIn('filen app/lagg.html finns inte; menas app/lag.html?', ut)
+        self.assertIn("'Ta hämtningen' står inte i app/lag.html men i app/app.js", ut)
+        self.assertIn('närmaste rad (api/pris.js): text: `${PRIS} kr per förening`', ut)
+        self.assertIn("avtal står så här i api/pris.js: ej('avtal', 'skäl')", ut)
+        self.assertNotIn("'Villkor'", ut)
+
+    def test_hemligheter_som_i_vaxeln(self):
+        core = (ROOT / 'supabase/functions/vaxel/core.ts').read_text(encoding='utf-8')
+        lista = core[core.index('const HEMLIGHETER = ['):]
+        lista = lista[:lista.index('\n];')]
+        import re
+        monster = re.findall(r'/((?:[^/\\\n]|\\.)+)/(?=,)', lista)
+        self.assertEqual('|'.join(monster), kpm.HEMLIGHETER.pattern)
+        (self.wt / 'nyckel.js').write_text("const k = 'sk_live_" + 'a' * 20 + "';", encoding='utf-8')
+        self.assertNotIn('nyckel.js', kpm.fast_kod(self.wt, []))
 
     def test_fast_kod_urval_och_tak(self):
         (self.wt / 'index.html').unlink()
