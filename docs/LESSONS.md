@@ -1674,3 +1674,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Växelns nyckel byggs av uppdrag, klass, anropsnummer och körning. Byter ett steg till samma klass som ett annat steg i
   samma körning krockar nycklarna, och det senare steget nekas. Pröva sådana byten med en falsk Växel som nekar använda
   nycklar; prov direkt mot leverantören visar inte felet (#1820, granskningsrunda 4).
+- Ett krav på hela produkten får inte prövas på varje del. Publiceringskontrollen läser hela sajten när en del läggs in, och
+  projektslutet krävde fullt kvitto för alla delar. Delar före kontaktsidan och robots kunde då aldrig bli klara, och det
+  märktes först när den sista delen byggdes. Följ ett nytt krav hela vägen till projektslutet med en plan på flera delar (517).
