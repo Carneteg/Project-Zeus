@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/kravprov.py, cloud/test_kravprov.py, docs/zeus/KRAVPROV.md, docs/LESSONS.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
   "beroenden": "Inga.",
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-kuy9b9",
   "pr": 1818,
-  "lage": "#1818 mergad 2026-12-26 (2740e130). Följdrättning: rader som inte får citeras visas inte för skribenten."
+  "lage": "#1818 och #1820 mergade 2026-12-26 (2740e130, 5761d656). I drift samma kväll skrev gpt-6.1-sol alla fem kravproven för Pant del 11 på första försöket (6,67 kr)."
 }

@@ -1447,7 +1447,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     provkontroll = None
     if imp is None and automerge:
         def provkontroll():
-            fel = [x for x in (pb.npm_prov(wt, sandbox), krav.forhand() if krav is not None else None) if x]
+            # Kraven först: byggaren får bara början av texten.
+            fel = [x for x in (krav.forhand() if krav is not None else None, pb.npm_prov(wt, sandbox)) if x]
             return '\n\n'.join(fel) or None
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
