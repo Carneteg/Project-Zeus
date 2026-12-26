@@ -1611,3 +1611,12 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   låser `zeus_stopp_svep_339` och blir annars rött, utan att X7-provet märker det.
 - "GitHub svarade inte" är inte "appen är inte installerad". Fånga `GitHubSvaradeInte` före `AppTokenError`, annars får
   ägaren ett kort om att installera något som redan är installerat.
+
+## 2026-12-26: larm som mejlas och mergevaktens falsklarm (#1789, #1802)
+- GitHub skriver `cancelled` både när en körning ersätts och när ett jobb når sin tidsgräns. Läs orsaken i check-run-
+  annotationerna innan ett avbrott räknas som ofarligt.
+- En merge startar egna jobb på samma head. Bedöm CI utifrån det som gällde före mergen, annars ser varje merge ut att vänta.
+- Supabase nekar `ALTER ROLE ... SET` för egna inställningar. Sätt värdet i cron-jobbets kommando i stället, och i alla jobb
+  som behöver det: larmet om att timsvepet har stannat skickas av morgonjobbet, inte av timsvepet.
+- En hemlighet som inte går att läsa tillbaka är inte klar när någon har sparat den. Skicka ett prov och läs svarskoden i
+  `net._http_response` (204 skickat, 403 fel ringnyckel, 503 hemlighet saknas eller har fel form, 502 mejltjänsten nekar).
