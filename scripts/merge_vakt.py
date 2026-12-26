@@ -663,6 +663,55 @@ def ci_lage(runs, statusar):
     return "gron"
 
 
+ACTIONS_APP = 15368
+DATABASPROV = kvalitet.REQUIRED[3]
+KEDJA = "Databaskedjan, "
+# Lägesrapporter som mergen själv startar på PR:ens head (pull_request_target closed). De prövar ingen kod.
+MERGEHANDELSER = {"rapportera", "registrera", "vakt"}
+
+
+def _svit(r):
+    return (r.get("check_suite") or {}).get("id")
+
+
+def _avbruten(svit):
+    """True när en Kontrakt-svit bara avbröts eller väntade på etiketten. Varje verkligt provfel ger False."""
+    kedjan_kordes_inte = any((r.get("name") or "").startswith(KEDJA) and r.get("conclusion") in ("cancelled", "skipped")
+                             for r in svit)
+    for r in svit:
+        namn, utfall = r.get("name") or "", r.get("conclusion")
+        if r.get("status") != "completed" or namn not in kvalitet.REQUIRED and not namn.startswith(KEDJA):
+            return False
+        # Databasprovets samlingsjobb blir rött också när kedjan aldrig kördes. En fallen del är själv röd och ger False.
+        if utfall not in GRON | {"cancelled"} and not (
+                namn == DATABASPROV and utfall == "failure" and kedjan_kordes_inte):
+            return False
+    return True
+
+
+def undantagna(runs, head, merged_at):
+    """K4: {id: orsak} för check runs som inte säger något om headen vid mergen. Vid tvekan behålls körningen.
+
+    ersatt: en avbruten Kontrakt-svit, när den senaste sviten på samma head hade alla obligatoriska prov gröna före
+    mergen. efter merge: lägesrapporterna i MERGEHANDELSER som startade efter mergen.
+    """
+    if not merged_at:
+        return {}
+    egna = [r for r in runs if (r.get("app") or {}).get("id") == ACTIONS_APP and r.get("head_sha") == head
+            and type(r.get("id")) is int]
+    ut = {r["id"]: "efter merge" for r in egna
+          if r.get("name") in MERGEHANDELSER and (r.get("started_at") or "") > merged_at}
+    kontrakt = {_svit(r) for r in egna if r.get("name") in kvalitet.REQUIRED} - {None}
+    sviter = sorted(([r for r in egna if _svit(r) == sid] for sid in kontrakt), key=lambda s: max(r["id"] for r in s))
+    if len(sviter) < 2:
+        return ut
+    grona = {r.get("name") for r in sviter[-1] if r.get("status") == "completed" and r.get("conclusion") == "success"
+             and r.get("completed_at") and r["completed_at"] <= merged_at}
+    if set(kvalitet.REQUIRED) <= grona and all(r.get("conclusion") in GRON for r in sviter[-1]):
+        ut.update((r["id"], "ersatt") for svit in sviter[:-1] if _avbruten(svit) for r in svit)
+    return ut
+
+
 def _tid(k):
     return k.get("submitted_at") or k.get("created_at") or ""
 
@@ -801,8 +850,14 @@ def bedom(gh, sha, nr, pr):
         senaste = {}
         for s in statusar:
             senaste.setdefault(s.get("context"), s)
-        ut["ci"] = ci_lage(runs, list(senaste.values()))
         ut["ci_antal"] = len(runs) + len(senaste)
+        undantag = undantagna(runs, head, pr.get("merged_at"))
+        if undantag:
+            # Råläget och de undantagna körningarnas id följer med i rapporten, så att bedömningen går att pröva om.
+            ut["ci_ra"] = ci_lage(runs, list(senaste.values()))
+            ut["ci_undantag"] = {o: sorted(i for i, x in undantag.items() if x == o) for o in set(undantag.values())}
+            runs = [r for r in runs if r.get("id") not in undantag]
+        ut["ci"] = ci_lage(runs, list(senaste.values()))
         if ut["ci"] != "gron":
             skal.append("CI på head är %s" % ut["ci"])
     except RuntimeError as e:
