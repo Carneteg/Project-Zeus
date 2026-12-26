@@ -380,12 +380,28 @@ class BkA(unittest.TestCase):
                  "status": "completed", "conclusion": (utfall or {}).get(n, "success"),
                  "started_at": tid, "completed_at": tid, **andra} for i, n in enumerate(namn)]
 
-    @staticmethod
-    def lage(runs):
+    ERSATTES = {"annotation_level": "failure", "message":
+                "Canceling since a higher priority waiting request for kontrakt-pr-575 exists"}
+    AVBROTS = {"annotation_level": "failure", "message": "The operation was canceled."}
+    VARNING = {"annotation_level": "warning", "message": "Node.js 20 is deprecated."}
+    VANTAR = {"annotation_level": "failure", "title": "Databaskedjan väntar på klar-for-merge", "message": "x"}
+    EXIT = {"annotation_level": "failure", "message": "Process completed with exit code 1."}
+
+    @classmethod
+    def lage(cls, runs, annot=None):
+        """annot: {jobbnamn: annotationer} för den äldre sviten; annars GitHubs vanliga svar per utfall."""
+        svar = {}
+        for r in runs:
+            if r["conclusion"] in ("cancelled", "failure", "timed_out"):
+                vanlig = [cls.ERSATTES, cls.VARNING, cls.AVBROTS] if r["conclusion"] == "cancelled" else \
+                    [cls.EXIT, cls.VANTAR] if r["name"] == v.kvalitet.REQUIRED[3] else [cls.EXIT]
+                svar[("GET", GH + "/check-runs/%d/annotations?per_page=100&page=1" % r["id"])] = (
+                    200, (annot or {}).get(r["name"], vanlig))
         analys = {"name": v.kvalitet.ANALYS, "id": 1, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 1},
                   "status": "completed", "conclusion": "success", "started_at": "2026-11-06T13:00:00Z"}
-        _, http, _ = kor(bk_a_svar({("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"):
-                                    (200, {"check_runs": [analys, *runs]})}))
+        svar[("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1")] = (
+            200, {"check_runs": [analys, *runs]})
+        _, http, _ = kor(bk_a_svar(svar))
         return auto_av(http)
 
     KONTRAKT, KLIENT, VAXEL, DATABAS = v.kvalitet.REQUIRED
@@ -408,7 +424,6 @@ class BkA(unittest.TestCase):
             "obligatoriskt prov föll": {**self.VANTADE, self.KONTRAKT: "failure"},
             "tidsgräns": {**self.VANTADE, self.VAXEL: "timed_out"},
             "grunden föll": {self.DATABAS: "failure", "Databaskedjan, grund": "failure"},
-            "samlingsjobbet föll fast kedjan kördes": {self.DATABAS: "failure"},
         }
         for namn, gammal in fall.items():
             with self.subTest(namn):
@@ -417,9 +432,51 @@ class BkA(unittest.TestCase):
                 self.assertNotIn("ci_undantag", a)
         fallen_del = {**self.svit(10, 100)[0], "id": 110, "name": "Databaskedjan, del bas", "conclusion": "failure"}
         okand = {**fallen_del, "name": "Något annat jobb", "conclusion": "cancelled"}
+        with self.subTest("samlingsjobbet föll av annat skäl"):
+            rott = {**self.VANTAR, "title": "Databaskedjan"}
+            a = self.lage(self.svit(10, 100, {self.DATABAS: "failure"}) + gron, {self.DATABAS: [self.EXIT, rott]})
+            self.assertEqual(a["ci"], "rod")
         for extra in (fallen_del, okand):
             with self.subTest(extra["name"]):
                 self.assertEqual(self.lage(self.svit(10, 100, self.VANTADE) + [extra] + gron)["ci"], "rod")
+
+    def test_avbrottets_orsak_maste_vara_en_nyare_korning_pa_samma_pr(self):
+        # GitHub skriver cancelled också vid tidsgräns (granskningen av #1802, riktiga fall i #1729, #1692 och #1760).
+        grans = {"annotation_level": "failure", "message": "The job has exceeded the maximum execution time of 30m0s"}
+        annan_pr = {**self.ERSATTES, "message": self.ERSATTES["message"].replace("575", "576")}
+        gron = self.svit(11, 200)
+        for namn, annot in (("tidsgräns", [grans, self.AVBROTS]), ("ersattes efter tidsgräns", [self.ERSATTES, grans]),
+                            ("provet hann falla", [self.EXIT, self.ERSATTES, self.AVBROTS]),
+                            ("avbröts för hand", [self.AVBROTS]), ("annan PR", [annan_pr, self.AVBROTS]),
+                            ("utan annotation", [])):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, {self.KLIENT: "cancelled"}) + gron, {self.KLIENT: annot})
+                self.assertEqual(a["ci"], "rod")
+        with self.subTest("ett jobb utan bevis bredvid ett ersatt"):
+            a = self.lage(self.svit(10, 100, self.VANTADE) + gron, {self.KLIENT: [grans]})
+            self.assertEqual(a["ci"], "rod")
+        with self.subTest("jobb som aldrig startade saknar annotation"):
+            a = self.lage(self.svit(10, 100, {self.KLIENT: "cancelled", "Databaskedjan, grund": "cancelled"}) + gron,
+                          {"Databaskedjan, grund": []})
+            self.assertTrue(a["auto"], a["skal"])
+
+    def test_olasbar_annotation_ar_rod_ci(self):
+        runs = self.svit(10, 100, {self.KLIENT: "cancelled"}) + self.svit(11, 200)
+        self.assert_inte_auto(bk_a_svar({
+            ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": runs}),
+            ("GET", GH + "/check-runs/101/annotations?per_page=100&page=1"): (403, {})}), "CI på head är rod")
+
+    def test_ersatt_kedja_med_samlingsjobbet_avbrutet(self):
+        avbruten = {**self.VANTAR, "title": "Databaskedjan avbruten"}
+        gron = self.svit(11, 200)
+        for namn, grund, ci in (("ersattes", [self.ERSATTES, self.AVBROTS], "gron"), ("okänd orsak", [], "rod")):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, {self.DATABAS: "failure", "Databaskedjan, grund": "cancelled"}) + gron,
+                              {self.DATABAS: [self.EXIT, avbruten], "Databaskedjan, grund": grund})
+                self.assertEqual(a["ci"], ci)
+
+    def test_helt_gron_aldre_korning_undantas_inte(self):
+        self.assertNotIn("ci_undantag", self.lage(self.svit(10, 100) + self.svit(11, 200)))
 
     def test_avbrott_utan_full_gron_senare_korning_ar_rod_ci(self):
         gammal = self.svit(10, 100, self.VANTADE)
