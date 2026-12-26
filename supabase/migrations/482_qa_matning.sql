@@ -11,8 +11,10 @@ declare
   klar boolean;
   i int;
 begin
+  -- Utan krav i underlaget finns inget att pröva mot: neka, i stället för att släppa igenom en tom prövning.
+  if jsonb_typeof(u->'krav') is distinct from 'array' or u->'krav'='[]'::jsonb then return array['underlagets krav saknas']; end if;
   if jsonb_typeof(s->'krav') is distinct from 'array' then return array['kraven saknas']; end if;
-  for i in 1..coalesce(jsonb_array_length(u->'krav'),0) loop
+  for i in 1..jsonb_array_length(u->'krav') loop
     k:='K'||i;
     select value into rad from jsonb_array_elements(s->'krav') where value->>'id'=k;
     if rad is null then
@@ -181,6 +183,9 @@ begin
   ok:=zeus_qa_kontroll_415(x,y#-'{krav,1}')->>'utfall'='nekad'; return next;
   detalj:='ett utan värde';
   ok:=zeus_qa_kontroll_415(x,y#-'{krav,1,varde}')->>'utfall'='nekad'; return next;
+  test:='underlag utan krav'; detalj:='saknas, tomt eller fel typ';
+  ok:=(select bool_and(cardinality(zeus_qa_matfel_482(v,s))>0) from unnest(array[null,u-'krav',
+    jsonb_set(u,'{krav}','[]'),jsonb_set(u,'{krav}','{}')]) v); return next;
   test:='QA-mall'; detalj:='värde eller orsak';
   ok:=zeus_qa_rollpaket_415() like '%varje krav i underlaget%varde%orsak%'; return next;
 end $$;
