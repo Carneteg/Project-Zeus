@@ -509,10 +509,6 @@ def main():
                 # 515 (the owner restarts a part stopped by the publishing check) edits functions from 508 and 513, which
                 # are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_k1_515.sql).
                 continue
-            if number == 517:
-                # 517 (the last release of a plan carries the delivery) replaces 390's receipt reader, which is absent
-                # here. It is tested on an X7 production-shaped base (tests/db/slutrelease_517.sql).
-                continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and
                 # 501, which are absent here. It adds one trigger and changes no existing function. It is tested on an X7

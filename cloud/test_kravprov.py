@@ -114,7 +114,7 @@ class Skriv(unittest.TestCase):
         self.assertIn('räkna aldrig fram dem på samma sätt som koden', k.anrop[0]['system'])
         self.assertIn('Provet får bara läsa filer', k.anrop[0]['system'])
         self.assertNotIn('API-svar', k.anrop[0]['system'])
-        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v5')
+        self.assertEqual(kpm.PROMPT_VERSION, 'zeus_kravprov_v6')
 
     def test_prov_som_laddar_annan_kod_underkanns(self):
         # 441 (granskningen av #1487): kör provet byggarens kod kan den skriva över assert eller förfalska
@@ -240,6 +240,16 @@ class Flode(unittest.TestCase):
         self.assertTrue(start(['intakt.js']).fore['K1'])
         self.assertEqual(len(k.anrop), skrivningar)
 
+    def test_skribenten_far_inte_krava_ordval_eller_utforda_prov_i_delens_filer(self):
+        # Pant del 11 (2026-12-26): K1 krävde tabellrader med "Godkänd" och observationer från en mätning som ägaren gör
+        # efter leveransen. Byggaren hade fått hitta på dem.
+        k = Klient([{'id': 'K1', 'innehall': LAS}, {'id': 'K2', 'innehall': GRON}])
+        kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
+                                                          'anthropic', ['docs/P.md', 'index.html'])
+        fraga = k.anrop[0]['messages'][0]['content']
+        self.assertIn('Kräv där bara det som kravtexten själv nämner', fraga)
+        self.assertIn('aldrig behöva intyga att något redan har körts, observerats eller godkänts', fraga)
+
     def test_skriver_saknade_kor_fore_och_efter(self):
         self.lagg_prov('K2', GRON)
         k = Klient([{'id': 'K1', 'innehall': LAS}])
@@ -261,6 +271,7 @@ class Flode(unittest.TestCase):
         kr = kpm.Kravprov(KP, self.wt, node_sandbox).forbered(lambda klass, pv: k, lambda: ['anthropic', 'openai'],
                                                                'anthropic')
         self.assertIn('orderns krav går inte igenom: K1', kr.forhand())
+        self.assertIn('node --test tests/krav/K1.krav.mjs', kr.forhand())  # utfallet ger bara numret; så ser byggaren varför
         (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
         self.assertIsNone(kr.forhand())
         p = self.wt / 'tests/krav/K1.krav.mjs'
@@ -290,6 +301,7 @@ class Flode(unittest.TestCase):
                                                                'anthropic')
         text = kr.ordertext()
         self.assertIn('ska vara gröna: K1', text)
+        self.assertIn('Kör dem innan du anropar klar: `node --test tests/krav/K1.krav.mjs`', text)
         self.assertNotIn('Prövas inte i denna del', text)  # K2 var grönt före och får inte tappas
         self.assertIn('ska förbli gröna: K2', text)
         kr.olasta = ['K2']  # 441: ett upplåst prov prövas inte
@@ -298,6 +310,7 @@ class Flode(unittest.TestCase):
         utan = kpm.Kravprov(dict(KP, i_ordern=[]), self.wt, node_sandbox)
         utan.fore = {}
         self.assertIn('ska vara gröna: inga.', utan.ordertext())
+        self.assertNotIn('Kör dem innan', utan.ordertext())
         self.assertIn('Prövas inte i denna del: K1, K2', utan.ordertext())
         order = {'del_nr': 3, 'titel': 't', 'order_id': 'o', 'forsok': 0, 'budget_sek': 1, 'mal': 'm',
                  'klart_nar': ['x'], 'sokvagar': ['a'], 'kravprov_md': text}

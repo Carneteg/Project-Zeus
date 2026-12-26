@@ -20,7 +20,7 @@ from pathlib import Path
 from cloud import projektbygge as pb  # noqa: E402
 
 KRAVDIR = 'tests/krav'
-PROMPT_VERSION = 'zeus_kravprov_v5'  # v5: skribenten ser koden som delen inte får ändra, utan rader som inte får citeras
+PROMPT_VERSION = 'zeus_kravprov_v6'  # v6: mjukare prov av filer som delen skriver; v5: skribenten ser koden som delen inte får ändra, utan rader som inte får citeras
 KLASS = 'skriva'                # textmodellen; inte koda-*, där Växelns orderlås ger byggarens modell (core.ts orderLock)
 KODKLASS, KODFAMILJ = 'koda-liten', 'openai'  # mot färdig kod (Kodskribent); max_tokens-taket är 16 000
 MAX_PROV = 20_000               # tecken per provfil
@@ -244,6 +244,11 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
             text += '\nDelens sökvägar (data): ' + json.dumps(sokvagar, ensure_ascii=False)
             text += '\nKrav i denna del: ' + ', '.join(kp['i_ordern'])
             text += '\nFör dessa krav får provet bara läsa filer som redan finns eller ryms inom delens sökvägar.'
+            text += ('\nFiler inom delens sökvägar skrivs efter ditt prov, och byggaren kan inte ändra provet. Kräv där bara '
+                     'det som kravtexten själv nämner: siffror, namn och ord ur den, utan hänsyn till stora och små bokstäver '
+                     'och utan krav på ordning, avstånd, mening, tabell eller rubrik. Ett dokument (.md) får aldrig behöva '
+                     'intyga att något redan har körts, observerats eller godkänts. Ska ägaren mäta efteråt räcker det att '
+                     'dokumentet beskriver mätningen.')
             if filer_i_repot:
                 text += ('\nFiler som redan finns i repot (data, högst ' + str(MAX_REPOFILER) + '): ' + json.dumps(list(filer_i_repot), ensure_ascii=False)
                          + '\nPröva kravet i de filer där det är byggt, även utanför delens sökvägar.')
@@ -721,6 +726,10 @@ class Kravprov:
     def arbetsvagar(self):
         return list(self.skrivna)
 
+    @staticmethod
+    def korrad():
+        return f'`node --test {KRAVDIR}/K1.krav.mjs` (samma för de andra kraven).'
+
     def ordertext(self):
         """ORDER.md-stycket som säger vilka låsta prov delen prövas mot. Utan det läste byggaren alla K1–K5 i
         tests/krav/ som orderns och stoppade delar vars egna krav var tomma (Elpriskollen del 3, 2026-12-22), fast
@@ -731,6 +740,8 @@ class Kravprov:
         ovriga = [i for i in self.ids if i not in delens and i not in grona]
         rader = ['## Låsta kravprov i tests/krav/', '',
                  '- Prövas i denna del och ska vara gröna: ' + (', '.join(delens) if delens else 'inga.')]
+        if delens:
+            rader.append('- Läs dem innan du bygger. Kör dem innan du anropar klar: ' + self.korrad())
         if ovriga:
             rader.append('- Prövas inte i denna del: ' + ', '.join(ovriga) + '. De gäller andra delar eller '
                          'projektslutet. Får vara röda, ändras inte och är inget skäl att stoppa ordern.')
@@ -748,9 +759,10 @@ class Kravprov:
             efter = self._kor()
         except pb.ByggFel as e:
             return str(e)
-        return grind([i for i in self.kp['i_ordern'] if i not in self.olasta],
-                     {i: v for i, v in self.fore.items() if i not in self.olasta},
-                     {i: v for i, v in efter.items() if i not in self.olasta})
+        hinder = grind([i for i in self.kp['i_ordern'] if i not in self.olasta],
+                       {i: v for i, v in self.fore.items() if i not in self.olasta},
+                       {i: v for i, v in efter.items() if i not in self.olasta})
+        return hinder and hinder + '\nSe vad som saknas med ' + self.korrad()
 
     def kontrollera(self, entries):
         lasta(entries, self.skrivna)
