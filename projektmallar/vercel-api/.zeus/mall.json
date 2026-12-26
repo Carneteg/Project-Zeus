@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "mall": "vercel-api",
-  "version": 2,
+  "version": 3,
   "miljovariabler": [
     "KONTAKT_WEBHOOK_URL"
   ],
