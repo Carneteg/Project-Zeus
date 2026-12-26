@@ -332,6 +332,12 @@ $b2$);
   if md5(pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure)) <> '4185191f22dd87ed0e520f4f5036b832' then
     raise exception '513: fick inte den förväntade versionen av zeus_stopp_svep_339';
   end if;
+  -- 367:s självtest låser svepets md5 och följer med.
+  k := pg_get_functiondef('public.zeus_selftest_stoppad_omplanering_367()'::regprocedure);
+  if strpos(k, '551d2ed3200932d56f439b0663bdefb6') = 0 then
+    raise exception '513: oväntad version av zeus_selftest_stoppad_omplanering_367';
+  end if;
+  execute replace(k, '551d2ed3200932d56f439b0663bdefb6', '4185191f22dd87ed0e520f4f5036b832');
 end $byt513$;
 revoke all on function public.zeus_stopp_svar_339() from public, anon, authenticated, service_role;
 

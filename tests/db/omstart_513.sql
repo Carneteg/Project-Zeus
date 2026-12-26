@@ -118,7 +118,8 @@ do $$ begin
   perform set_config('session_replication_role', 'origin', true);
 end $$;
 create temp table kalla_fore on commit drop as select pg_get_functiondef('public.zeus_stopp_svar_339()'::regprocedure) as k,
-  pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure) as s;
+  pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure) as s,
+  pg_get_functiondef('public.zeus_selftest_stoppad_omplanering_367()'::regprocedure) as t;
 
 \ir ../../supabase/migrations/513_omstart_av_stoppad_del.sql
 insert into o513 values ('nej', pg_temp.order513('Prov 513 nej')), ('nod', pg_temp.order513('Prov 513 nödstopp')),
@@ -309,6 +310,7 @@ do $$ begin
     raise exception '513: en trigger föll: %', (select jsonb_agg(data) from agent_events where event_type in ('omstart_fel_513', 'sakfel508_fel'));
   end if;
   if (select string_agg(test, ', ') from zeus_selftest_omstart_513() where ok is not true) is not null
+     or (select string_agg(test, ', ') from zeus_selftest_stoppad_omplanering_367() where ok is not true) is not null
      or (select string_agg(test, ', ') from zeus_selftest_granskningens_utfall_508() where ok is not true) is not null then
     raise exception '513: självtestet föll: %', (select jsonb_agg(to_jsonb(t)) from zeus_selftest_omstart_513() t);
   end if;
@@ -339,6 +341,7 @@ begin
   if b.rubrik not like 'Stoppad del i Prov 513 åter%' or b.vid_ja not like 'Zeus lägger ett planeringsuppdrag%' or b.forklaring not like '%fel färg.%'
      or pg_get_functiondef('public.zeus_stopp_svar_339()'::regprocedure) <> (select k from kalla_fore)
      or pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure) <> (select s from kalla_fore)
+     or pg_get_functiondef('public.zeus_selftest_stoppad_omplanering_367()'::regprocedure) <> (select t from kalla_fore)
      or exists (select 1 from zeus_agarko_klass where bunt_prefix = 'omstart513')
      or exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '_513$') then
     raise exception '513: återställningen är inte exakt: %', to_jsonb(b);

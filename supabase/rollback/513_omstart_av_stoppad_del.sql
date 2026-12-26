@@ -37,6 +37,7 @@ $a2$, '');
   if md5(pg_get_functiondef('public.zeus_stopp_svep_339()'::regprocedure)) <> '551d2ed3200932d56f439b0663bdefb6' then
     raise exception '513: fick inte den förväntade versionen av zeus_stopp_svep_339';
   end if;
+  execute replace(pg_get_functiondef('public.zeus_selftest_stoppad_omplanering_367()'::regprocedure), '4185191f22dd87ed0e520f4f5036b832', '551d2ed3200932d56f439b0663bdefb6');
   update zeus_agarbeslut b
      set rubrik = e.data #>> '{fore,rubrik}', forklaring = e.data #>> '{fore,forklaring}',
          rekommendation = e.data #>> '{fore,rekommendation}', risk = e.data #>> '{fore,risk}',

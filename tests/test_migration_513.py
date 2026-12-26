@@ -32,8 +32,10 @@ class Migration513(unittest.TestCase):
         # Svepets anrop läggs till i 513 och tas bort ordagrant i återställningen.
         (svep_fore, svep_efter), = re.findall(r'\$a2\$(.*?)\$a2\$, \$b2\$(.*?)\$b2\$', MIG, re.S)
         self.assertEqual(svep_efter, svep_fore + re.search(r"\$a2\$(.*?)\$a2\$, ''", ATER, re.S)[1])
-        svar, svar_ny, svep, svep_ny = re.findall(r"'(\w{32})'", MIG)
-        self.assertEqual(re.findall(r"'(\w{32})'", ATER), [svar_ny, svar, svep_ny, svep])
+        # Sist byter båda svepets md5 i 367:s självtest.
+        svar, svar_ny, svep, svep_ny, *sjalvtest = re.findall(r"'(\w{32})'", MIG)
+        self.assertEqual(sjalvtest, [svep, svep, svep_ny])
+        self.assertEqual(re.findall(r"'(\w{32})'", ATER), [svar_ny, svar, svep_ny, svep, svep_ny, svep])
 
     def test_ingen_api_roll_och_allt_tas_bort_av_aterstallningen(self):
         self.assertEqual(set(re.findall(r'create function public\.(\w+)', MIG)), FUNKTIONER)
