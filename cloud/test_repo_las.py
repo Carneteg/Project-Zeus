@@ -133,6 +133,15 @@ class RepoLasTests(unittest.TestCase):
         self.assertEqual(fel['status'], 'fel')
         self.assertEqual(fel['felklass'], 'installation')
 
+    def test_github_som_inte_svarar_ar_inte_en_saknad_installation(self):
+        """Pant 2026-12-26 (körning 51864797707): GitHub svarade inte och ägaren fick kortet "installera appen"."""
+        def svarar_inte():
+            raise github_app.GitHubSvaradeInte('installation')
+        with self.assertRaises(rl.RepoLasFel) as e:
+            rl.oppna('zeus-projekt', 'polymorphic-ai-engine-ai-s', '', '', request=FakeGitHub(), token_fn=svarar_inte)
+        self.assertEqual(e.exception.felklass, 'natverk')
+        self.assertNotIn(e.exception.felklass, rl.AGARE)
+
     def test_tomt_repo_ar_last_och_tomt(self):
         _, las = self.lasare(FakeGitHub(size=0, commit_status=409))
         self.assertIsNone(las.sha)

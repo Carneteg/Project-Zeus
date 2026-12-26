@@ -1601,3 +1601,13 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   sparat svar som väntande. Ett sparat formulärutkast behöver frågans version i sin nyckel.
 - Kontrollera om databasen redan har en väg innan en ny migration planeras. Steg 7 klarade sig med `zeus_agarbeslut`.
 - Provfiler i `tests/*.py` ska gå att läsa som cp1252. Skriv typografiska citattecken som `\u201d`.
+
+## 2026-12-26: omstart av en stoppad del (513, #1801)
+- Ett besvarat ägarkort är fryst (317): status går aldrig från `verkstalld` till `inaktuell`. En ny fråga om samma sak
+  behöver ett eget kort med egen bunt, en rad i `zeus_agarko_klass` och en bunt-funktion som `tests/test_migration_404.py` ser.
+- Läs om kortets status i G0 precis före drift. Ägaren svarade på Pants kort medan 513 byggdes, så en migration som bara
+  skrev om väntande kort hade inte gjort någonting.
+- Ändras en funktion: sök dess gamla md5 i alla funktioner (`prosrc like '%<md5>%'`). `zeus_selftest_stoppad_omplanering_367`
+  låser `zeus_stopp_svep_339` och blir annars rött, utan att X7-provet märker det.
+- "GitHub svarade inte" är inte "appen är inte installerad". Fånga `GitHubSvaradeInte` före `AppTokenError`, annars får
+  ägaren ett kort om att installera något som redan är installerat.
