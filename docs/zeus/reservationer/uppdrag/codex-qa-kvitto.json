@@ -12,5 +12,5 @@
   "kraver_tobias": "Ja till merge. Drift kräver ett nytt drift-ja när mätvärdena finns (#1631).",
   "lage": "Codex version finns på main (#1629), ingen drift. Claude fortsätter som reserv på samma gren efter Tobias ja 2026-12-26 och rättar att en order prövas mot sina egna krav, inte mot minst fem. 25 av 25 självtest lokalt.",
   "gren": "codex/qa-kvitto",
-  "pr": null
+  "pr": 1810
 }
