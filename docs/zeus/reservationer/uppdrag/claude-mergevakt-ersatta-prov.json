@@ -5,7 +5,7 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent (Anthropic) på exakt head",
   "reserv": null,
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "scripts/merge_vakt.py, tests/test_merge_vakt.py, denna uppdragsrad och egen överlämning. Behåll befintliga behörigheter.",
   "klart": "CI-delen för #1705 blir grön endast med verifierad senare full grön Kontrakt på samma PR och head. Behåll råhistoriken. Verkligt provfel, fel källa, annan version, okända eller ofullständiga bevis får inte döljas. Separata spärrar för skyddade filer och kritisk risk består. Oberoende GODKÄNN, grön CI mot aktuell main och Tobias merge av grindändringen.",
   "beroenden": [
@@ -14,6 +14,6 @@
   ],
   "kraver_tobias": "Tobias mergar grindändringen enligt AGENTS.md. Inget driftmandat.",
   "gren": "claude/mergevakt-ersatta-prov",
-  "pr": null,
-  "lage": "Byggd 2026-12-26. Utökad på koordinatorns begäran med lägesrapporter som mergen själv startar. Överlämning: docs/zeus/overlamning/claude-mergevakt-ersatta-prov.md. Kvar: granskning, CI och Tobias merge när main är fri."
+  "pr": 1802,
+  "lage": "Klar 2026-12-26: PR 1802 mergad av Tobias (086fcf89), GODKÄNN på exakt head d1803384. Kvarvarande gränser: docs/zeus/overlamning/claude-mergevakt-ersatta-prov.md."
 }
