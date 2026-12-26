@@ -14,6 +14,7 @@ import json
 import os
 from urllib.parse import quote
 import re
+import time
 from pathlib import Path
 
 from cloud import projektbygge as pb  # noqa: E402
@@ -255,7 +256,8 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
                          + '\nJämför varje fel med filerna ovan. Ledtrådarna är uträknade ur filerna och stämmer. Citerar provet fel fil eller fel ordalydelse: rätta '
                          'just det och behåll resten. Saknas det kravet kräver i '
                          'koden: lämna kontrollen oförändrad. Ta inte bort kontroller för att få provet grönt. Alla '
-                         'test() som läser filer i delens sökvägar ska stå kvar ordagrant.')
+                         'test() som läser filer i delens sökvägar, och raderna före första test(), ska stå kvar '
+                         'ordagrant.')
         if brister:
             text += ('\n\n## Förra försöket underkändes\n' + '\n'.join(f'- {i}: {brister[i]}' for i in kvar)
                      + '\nSkriv bara om dessa prov.')
@@ -271,8 +273,8 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
                     continue
                 kid, innehall = p['id'], p.get('innehall')
                 skal = ogiltigt_prov(innehall)
-                if not skal and any(b not in innehall for b in (last or {}).get(kid, ())):
-                    skal = 'ett test() som gäller delens egna filer är ändrat eller borttaget'
+                if not skal and not star_kvar((last or {}).get(kid), innehall):
+                    skal = 'raderna före första test(), eller ett test() som gäller delens egna filer, är ändrade'
                 if skal:
                     brister[kid] = skal
                 else:
@@ -292,6 +294,7 @@ def avtryck(wt, ids):
     return ut
 
 
+RATT_TID = 600  # sekunder; därefter börjar ingen ny rättning
 RATTNINGAR = 3  # rundor där nyskrivna prov som är röda mot kod som delen inte får ändra rättas
 FELTEST = re.compile(r"^not ok [0-9]+ - .*\n {2}---\n((?: {2}.*\n|\n)*?) {2}\.\.\.$", re.MULTILINE)
 FELPLATS = re.compile(r"^ {2}location: '.*:([0-9]+):[0-9]+'$", re.MULTILINE)
@@ -313,31 +316,63 @@ def egen_vag(text, sokvagar):
     return False
 
 
-def testblock(prov, sokvagar):
-    """{startrad: (text, egen)} för provets test() på översta nivån. egen = testet nämner delens egna filer, direkt
-    eller genom ett namn som deklareras före testen. None när det inte går att avgöra."""
+def testblock(prov):
+    """(huvud, {startrad: text}) för provets test() på översta nivån. (prov, {}) utan sådana test."""
     rader = prov.split('\n')
     starter = [n for n, rad in enumerate(rader) if TESTSTART.match(rad)]
     if not starter:
-        return None
-    egna = []
-    for rad in rader[:starter[0]]:
-        if egen_vag(rad, sokvagar):
-            namn = re.match(r'(?:const|let|var|function)\s+([\w$]+)', rad)
-            if not namn:
-                return None
-            egna.append(namn.group(1))
-    ut = {}
-    for n, slut in zip(starter, starter[1:] + [len(rader)]):
-        text = '\n'.join(rader[n:slut]).rstrip()
-        ut[n] = (text, egen_vag(text, sokvagar)
-                 or any(re.search(r'(?<![\w$])' + re.escape(e) + r'(?![\w$])', text) for e in egna))
-    return ut
+        return prov, {}
+    return ('\n'.join(rader[:starter[0]]).rstrip(),
+            {n: '\n'.join(rader[n:slut]).rstrip() for n, slut in zip(starter, starter[1:] + [len(rader)])})
+
+
+# Vilka filer och mappar ett test() rör. assert görs verkningslöst så att testet löper vidare förbi det röda.
+LASLOGG = r"""
+import fs from 'node:fs';
+import assert from 'node:assert';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {syncBuiltinESMExports} from 'node:module';
+const lasta = new Set();
+process.on('exit', () => {
+  console.log('ZEUSLAS start');
+  for (const p of lasta) console.log('ZEUSLAS ' + Buffer.from(p).toString('hex'));
+});
+for (const obj of [fs, fs.promises]) for (const namn of Object.keys(obj)) {
+  if (typeof obj[namn] !== 'function' || !/^(read|open|stat|lstat|access|exists|realpath|createRead|glob|cp|copy)/.test(namn)) continue;
+  const las = obj[namn];
+  obj[namn] = function(fil, ...args) {
+    if (typeof fil === 'string' || fil instanceof URL || Buffer.isBuffer(fil)) {
+      lasta.add(path.relative(process.cwd(), fil instanceof URL ? fileURLToPath(fil) : String(fil)) || '.');
+    }
+    return las.call(this, fil, ...args);
+  };
+}
+for (const a of [assert, assert.strict]) for (const namn of Object.keys(a)) {
+  if (typeof a[namn] === 'function' && /^[a-z]/.test(namn) && namn !== 'strict') a[namn] = () => {};
+}
+syncBuiltinESMExports();
+"""
+
+
+def ror_delen(out, sokvagar):
+    """Sant om körningen med LASLOGG rörde en fil som delen får ändra, eller en mapp som kan innehålla en sådan. Sant
+    också när loggen saknas: då rättas inget."""
+    if '# ZEUSLAS start' not in (out or '') or out.startswith('… (början kortad)'):
+        return True
+    for hexvag in re.findall(r'^# ZEUSLAS ((?:[0-9a-f]{2})+)$', out, re.MULTILINE):
+        vag = bytes.fromhex(hexvag).decode('utf-8', errors='replace')
+        if vag.startswith(KRAVDIR + '/'):
+            continue  # provfilen själv
+        if vag == '.' or vag.startswith('..') or '*' in vag or pb.path_allowed(vag, sokvagar) or any(
+                v.startswith(vag.rstrip('/') + '/') for v in sokvagar):
+            return True
+    return False
 
 
 def _fil_i(text, kod):
     """Filen som en rad pekar ut: 'api/a.js' eller join(rot, 'api', 'a.js'). None när ingen av kod nämns."""
-    bitar = [m.group(2) for m in STRANG.finditer(text)]
+    bitar = [m.group(2) for m in STRANG.finditer(text)][:8]
     return next((f for f in ['/'.join(bitar[i:j]) for i in range(len(bitar)) for j in range(len(bitar), i, -1)]
                  if f in kod), None)
 
@@ -353,6 +388,8 @@ def _rad(bit, kod, filer):
 def ledtradar(prov, block, kod, filer):
     """Var textbitarna i ett rött test() faktiskt står, uträknat ur filerna: skribenten gissar annars om igen."""
     ut, namn = [], {}
+    block = '\n'.join(rad[:500] for rad in block.split('\n')[:120])  # tidsgräns för udda prov
+    prov = '\n'.join(rad[:500] for rad in prov.split('\n')[:120])
     for rad in (prov.split('\ntest(', 1)[0] + '\n' + block).split('\n'):
         m = re.match(r'\s*(?:const|let)\s+([\w$]+)\s*=', rad)
         f = _fil_i(rad, kod) if m else None
@@ -368,6 +405,8 @@ def ledtradar(prov, block, kod, filer):
         las = [namn[m.group(1)]] if m.group(1) in namn else namnda
         if any(bit in kod[f] for f in las):
             continue
+        if len(ut) >= 16:
+            break
         i = ', '.join(las) or 'filen'
         traff = [f for f in kod if bit in kod[f]]
         nara = None if traff else _rad(bit, kod, las)
@@ -387,20 +426,28 @@ def ledtradar(prov, block, kod, filer):
     return list(dict.fromkeys(ut))[:16]
 
 
-def ratta_fel(prov, out, sokvagar, kod=None, filer=(), forsta_rad=1):
-    """(fel att rätta, textstycken som måste stå kvar). Bara fel i test() som inte rör delens egna filer rättas: ett
-    prov som är rött för att delen inte är byggd än är rätt och får inte mjukas upp. forsta_rad = rader före provet i
-    filen (markören)."""
-    block = testblock(prov, sokvagar)
-    if block is None:
-        return [], []
+def ratta_fel(prov, out, sokvagar, kod, filer, ror, forsta_rad=1):
+    """(fel att rätta, [huvud, egna test()] som måste stå kvar). Bara fel i test() som säkert inte rör delens egna
+    filer rättas: ett prov som är rött för att delen inte är byggd än är rätt och får inte mjukas upp. ror(provtext)
+    kör ett ensamt test och säger om det rör dem. forsta_rad = rader före provet i filen (markören)."""
+    huvud, block = testblock(prov)
+    egen = {n: egen_vag(text, sokvagar) or ror(huvud + '\n' + text + '\n') for n, text in block.items()}
     fel = []
     for kropp in FELTEST.findall(out or ''):
         plats, text = FELPLATS.search(kropp), FELRAD.search(kropp)
-        b = block.get(int(plats.group(1)) - 1 - forsta_rad) if plats else None
-        if b and text and not b[1]:
-            fel.append({'fel': text.group(1)[:400], 'ledtrådar': ledtradar(prov, b[0], kod or {}, filer)})
-    return fel, [t for t, egen in block.values() if egen]
+        n = int(plats.group(1)) - 1 - forsta_rad if plats else None
+        if text and egen.get(n) is False:
+            fel.append({'fel': text.group(1)[:400], 'ledtrådar': ledtradar(prov, block[n], kod, filer)})
+    egna = [block[n] for n in block if egen[n]]
+    return fel, [huvud] + egna if egna else []
+
+
+def star_kvar(last, innehall):
+    """Sant när rättningen har samma huvud och samma egna test() som förut."""
+    if not last:
+        return True
+    huvud, block = testblock(innehall)
+    return huvud == last[0] and all(b in block.values() for b in last[1:])
 
 
 PASS = re.compile(r'^# pass ([0-9]+)$', re.MULTILINE)
@@ -562,8 +609,9 @@ class Kravprov:
                 for grupp in ([[i] for i in ids] if kod else [ids]):
                     self.skrivna.update(skriv(skribent, self.kp, grupp, familjer, sokvagar, repo, kod))
                 self._spara()
+                slut = time.monotonic() + RATT_TID
                 for varv in range(RATTNINGAR if kod else 0):
-                    if not self._ratta(skribent, ids, familjer, sokvagar, repo, kod, varv):
+                    if time.monotonic() > slut or not self._ratta(skribent, ids, familjer, sokvagar, repo, kod, varv):
                         break
             finally:
                 # 441: skribentens anrop räknas in i orderns kostnad (projektpr lägger till det).
@@ -578,6 +626,16 @@ class Kravprov:
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(innehall, encoding='utf-8')
 
+    def _ror(self, provtext, sokvagar):
+        p = self.wt / KRAVDIR / 'ensamt.krav.mjs'
+        kommando = NODE.copy()
+        kommando[3] += ';' + quote(LASLOGG)
+        try:
+            p.write_text(provtext, encoding='utf-8')
+            return ror_delen(self.sandbox(self.wt, kommando + [f'{KRAVDIR}/{p.name}'])[1], sokvagar)
+        finally:
+            p.unlink(missing_ok=True)
+
     def _ratta(self, skribent, ids, familjer, sokvagar, repo, kod, varv):
         """En rättningsrunda för nyskrivna prov som är röda mot kod som delen inte får ändra. Falskt när inget finns
         att rätta. Andra varvet går till en annan familj än den som skrev, om det finns någon."""
@@ -587,7 +645,7 @@ class Kravprov:
             if gron(kid, code, out):
                 continue
             prov = self.skrivna[fil(kid)].split('\n', 1)[1]
-            fel, last[kid] = ratta_fel(prov, out, sokvagar, kod, repo + sokvagar)
+            fel, last[kid] = ratta_fel(prov, out, sokvagar, kod, sorted({*repo, *kod, *sokvagar}), lambda t: self._ror(t, sokvagar))
             if fel:
                 roda[kid] = (prov, fel)
         if varv:

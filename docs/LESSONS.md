@@ -1653,4 +1653,4 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   varken ändra provet eller koden. Regel: kan mottagaren inte rätta ett fel ska den som skapade det få se underlaget och rätta
   själv innan bygget börjar. Prova en ändrad prompt flera gånger mot det riktiga repot: första versionen såg rätt ut men blev
   helt rätt i bara en körning av fem. Prova också med samma väg som driften: första lösningen lutade sig mot en modellklass som
-  Växeln nekar under bygget, och en tyst except dolde det. En svag modell med uträknade ledtrådar räckte (8 av 8).
+  Växeln nekar under bygget, och en tyst except dolde det. En svag modell med uträknade ledtrådar räckte (7 av 8).

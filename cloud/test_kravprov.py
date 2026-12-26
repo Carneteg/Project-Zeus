@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 
@@ -398,7 +399,16 @@ class Flode(unittest.TestCase):
         for prov in (LAS.replace("'index.html'", "'egen.js'"),
                      LAS + "test('finns', () => assert.ok(fs.existsSync('nytt.md')));\n",
                      LAS + "test('delad', () => assert.ok(fs.existsSync(['.', 'nytt.md'].join('/'))));\n",
-                     LAS.replace("test('k'", "const P = 'egen.js';\ntest('k'").replace("'index.html'", 'P')):
+                     LAS.replace("test('k'", "const P = 'egen.js';\ntest('k'").replace("'index.html'", 'P'),
+                     LAS.replace("test('k'", "const P = 'egen.js';\nconst t = fs.readFileSync(P, 'utf8');\ntest('k'")
+                        .replace("fs.readFileSync('index.html', 'utf8')", 't'),
+                     LAS.replace("test('k'", "const P = 'egen.js';\nconst las = () => fs.readFileSync(P, 'utf8');\n"
+                                 "test('k'").replace("fs.readFileSync('index.html', 'utf8')", 'las()'),
+                     LAS.replace("'index.html'", '`${process.cwd()}/egen.js`'),
+                     LAS.replace("fs.readFileSync('index.html', 'utf8')", "fs.readdirSync(process.cwd()).join()"),
+                     # Rött före den egna filen läses: den rörs ändå, längre ned i samma test.
+                     LAS[:LAS.index('test(')] + "test('k', () => {\n  assert.match(fs.readFileSync('index.html', 'utf8'), "
+                     "/fyra/);\n  assert.ok(fs.readFileSync(['egen', 'js'].join('.')));\n});\n"):
             with self.subTest(prov):
                 self.tearDown()
                 self.setUp()
@@ -412,6 +422,29 @@ class Flode(unittest.TestCase):
         self.assertIn('tre badplatser', (self.wt / fil_('K1')).read_text(encoding='utf-8'))
         self.assertNotIn('ENOENT', self.anrop[1][1].split('## Proven är röda före bygget')[1])  # bara det rättbara felet
         self.assertEqual((kr.fore, kr.rattade), ({'K1': False}, ['K1']))
+
+    def test_rattning_far_inte_andra_huvudet_eller_gomma_egna_test(self):
+        eget = "test('eget', () => assert.match(fs.readFileSync(P, 'utf8'), /klart/));\n"
+        huvud = LAS[:LAS.index('test(')] + "const P = 'egen.js';\n"
+        k = LAS[LAS.index('test('):]
+        fore = huvud + k.replace('tre', 'fyra') + eget
+        for efter in (huvud.replace('egen.js', 'index.html') + k + eget, huvud + k + '/*\n' + eget + '*/\n',
+                      huvud + k):
+            with self.subTest(efter):
+                self.tearDown()
+                self.setUp()
+                self.assertEqual(self.fast(('skriva', fore), *[('skriva', efter)] * kpm.RATTNINGAR).rattade, [])
+        self.tearDown()
+        self.setUp()
+        self.assertEqual(self.fast(('skriva', fore), ('skriva', huvud + k + eget)).rattade, ['K1'])
+
+    def test_ledtradar_ar_snabb_pa_udda_prov(self):
+        kod = {f'a{i}.js': 'ett par vanliga ord på en rad\n' * 400 for i in range(12)}
+        for block in ("test('x', () => { f(" + ','.join(f"'ord{i}'" for i in range(2000)) + ') });',
+                      'test("x' + '\'"`' * 3000, "test('x', () => {\n" + "a.includes('inte alls här');\n" * 500 + '});'):
+            t = time.monotonic()
+            kpm.ledtradar(block, block, kod, list(kod))
+            self.assertLess(time.monotonic() - t, 5)
 
     def test_ledtradar_pekar_ut_ratt_stalle(self):
         kod = {'api/pris.js': "const PRIS = 200;\ntext: `${PRIS} kr per förening`\nej('avtal', 'skäl')",
