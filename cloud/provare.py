@@ -237,6 +237,7 @@ def saknade_handlingar(logg, prov):
     gjorda = [s for s, svar in logg if svar.get('ok')]
     klick = [s for s in gjorda if s['gor'] in ('klicka', 'avbryt') or s == {'gor': 'tangent', 'mal': 'Enter'}]
     besokta = {urlsplit(svar.get('sokvag') or '/').path for _, svar in logg}
+    besokta |= {p for _, svar in logg for p in svar.get('oppnade') or []}
     ooppnade = {e for _, svar in logg for e in svar.get('egna') or []} - besokta
     ut = []
     if resultat['krav'] == 'ej_tillampligt':
@@ -376,7 +377,7 @@ class Webblasare:
             while b'\n' not in self._rest:
                 klar, _, _ = select.select([self._p.stdout], [], [], max(0, slut - time.monotonic()))
                 bit = os.read(self._p.stdout.fileno(), 65536) if klar else b''
-                if not klar and data.get('gor') not in (None, 'ny'):
+                if not klar and data.get('gor'):  # webbläsaren har redan startat, så det är sidan
                     raise SidanFastnade('sidan slutade svara')
                 if not bit:
                     raise WebblasarFel('webbläsaren svarade inte' if not klar else 'webbläsaren stannade')
@@ -489,10 +490,19 @@ def kravtext(order, underlag):
 
 def starta_produkten(w, unik, sleep):
     """Startsidans läge, eller ett färdigt utfall när produkten inte startar."""
+    fastnat, status, svar = 0, None, {}
     for i in range(START_FORSOK):
         if i:
             sleep(10)
-        svar = w.ny(unik(i))
+        try:
+            svar = w.ny(unik(i))
+        except SidanFastnade:
+            w.starta_om()
+            fastnat += 1
+            if fastnat < 2:
+                continue
+            return None, {'utfall': 'underkand', 'motivering': f'{PREFIX}Startsidan slutar svara. Den öppnades två gånger i en '
+                          f'ny webbläsare och svarade inte på {ANROP_S} sekunder.'}
         status = svar.get('status')
         if svar.get('ok') and type(status) is int and status < 400:
             return svar, None
@@ -564,15 +574,17 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
                         nyckel = json.dumps([f['steg'], f['bevis']], sort_keys=True)
                         try:
                             if nyckel not in provat:
-                                provat[nyckel] = aterskapa(w, f, unik(100 + len(provat)), slut, now)
+                                provat[nyckel] = (*aterskapa(w, f, unik(100 + len(provat)), slut, now), f)
                         except TidenSlut:
                             if bekraftade:
                                 break
                             return {'hinder': 'tiden för provet tog slut innan felet hann göras om'}
                         except SidanFastnade:  # att sidan fastnar när stegen görs om är också ett fel
                             w.starta_om()
-                            provat[nyckel] = (True, None)
-                        syns, varfor = provat[nyckel]
+                            provat[nyckel] = (True, None, {
+                                **f, 'grund': 'krasch', 'rubrik': 'Sidan slutar svara när stegen görs om.',
+                                'hande': f'Inget svar på {ANROP_S} sekunder. Först sågs: {f["rubrik"]}'[:400]})
+                        syns, varfor, f = provat[nyckel]
                         (bekraftade if syns else obekraftade).append(f if syns else {**f, 'varfor': varfor})
                     if bekraftade or not obekraftade or nekade >= MAX_NEKADE:
                         return {'prov': prov, 'fel': bekraftade, 'obekraftade': obekraftade, 'logg': logg, 'varv': varv}
@@ -746,7 +758,7 @@ class Session:
         return self._oppna_ny_sida()
 
     def _tom(self):
-        self.handelser = {k: [] for k in ('serverfel', 'skriptfel', 'nekade', 'dialoger', 'utlankar')}
+        self.handelser = {k: [] for k in ('serverfel', 'skriptfel', 'nekade', 'dialoger', 'utlankar', 'oppnade')}
 
     def _notera(self, typ, text):
         text = ' '.join(str(text).split())[:200]
@@ -763,6 +775,8 @@ class Session:
             self._notera('utlankar', begaran.url.split('?', 1)[0])
             rutt.abort()
         else:
+            if topp:  # länkens egen adress, även när den omdirigeras vidare
+                self._notera('oppnade', urlsplit(begaran.url).path)
             rutt.continue_()
 
     def _spara(self, sida):
@@ -790,6 +804,7 @@ class Session:
             return True
         if self.sida.url.startswith('http'):
             self._notera('utlankar', self.sida.url.split('?', 1)[0])
+        self.pagar.clear()  # det stoppade sidbytets anrop får aldrig något svar
         self.sida.goto(self.egen, wait_until='load', timeout=20_000)
         return urlsplit(self.sida.url).hostname == self.vard
 
@@ -813,10 +828,14 @@ class Session:
     def _oppna_ny_sida(self):
         self._ny_sida()
         try:
-            svar = self.sida.goto(self.bas + '/', wait_until='load', timeout=20_000)
+            svar = self.sida.goto(self.bas + '/', wait_until='commit', timeout=20_000)
         except Exception as exc:
             return {'ok': False, 'fel': 'startsidan skickar vidare till en annan webbplats' if self.handelser['utlankar']
                     else 'sidan öppnades inte (' + type(exc).__name__ + ')', 'status': None}
+        try:
+            self.sida.wait_for_load_state('load', timeout=20_000)
+        except Exception:  # en långsam resurs; har sidan fryst svarar inte _lage, och föräldern ser det
+            pass
         self._lugn()
         return {'ok': True, 'status': svar.status if svar else None, **self._lage()}
 

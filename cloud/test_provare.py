@@ -163,6 +163,14 @@ class Utlatandet(unittest.TestCase):
                                                          {**tom[0][1], 'sokvag': '/boka?a=1'})], rader(**ej)), [])
         self.assertEqual(len(pvm.saknade_handlingar(tom, rader(**ej, krav='ej_tillampligt'))), 1)
 
+    def test_omdirigerad_lank_raknas_som_oppnad(self):
+        ej = {d: 'ej_tillampligt' for d in ('konstiga_varden', 'avbrott', 'tva_ganger')}
+        tom = {**LAGE, 'falt': [], 'knappar': [], 'egna': ['/om.html', '/kop']}
+        logg = [(pvm.START, tom), ({'gor': 'klicka', 'mal': 'Om'}, {**tom, 'sokvag': '/om', 'oppnade': ['/om.html']})]
+        self.assertIn('/kop', ' '.join(pvm.saknade_handlingar(logg, rader(**ej))))
+        logg.append(({'gor': 'klicka', 'mal': 'Köp'}, {**tom, 'oppnade': ['/kop'], 'utlankar': ['https://kassa.example/']}))
+        self.assertEqual(pvm.saknade_handlingar(logg, rader(**ej)), [])
+
     def test_grund_kravs_och_kravet_citeras_ordagrant(self):
         krav = pvm.kravtext(ORDER, UNDERLAG)
         self.assertIsNone(pvm.ogrundat(FEL, krav))
@@ -286,6 +294,33 @@ class Provet(unittest.TestCase):
         sida.ganger = 1
         self.assertEqual(prova(Klient(gor(FYLL, BOKA)), sida)['utfall'], 'hinder')
 
+    def test_startsida_som_fryser_tva_ganger_underkanns(self):
+        class Frusen(Sida):
+            ganger = 2
+
+            def ny(self, unik):
+                if self.ganger:
+                    self.ganger -= 1
+                    raise pvm.SidanFastnade('sidan slutade svara')
+                return super().ny(unik)
+        k = Klient(gor(*ALLT), dom())
+        u = prova(k, Frusen())
+        self.assertEqual((u['utfall'], k.anrop), ('underkand', []))
+        self.assertIn('Startsidan slutar svara', u['motivering'])
+        sida = Frusen()
+        sida.ganger = 1
+        self.assertEqual(prova(k, sida)['utfall'], 'godkand')
+
+    def test_fel_som_fryser_sidan_nar_det_gors_om(self):
+        class FryserSen(Sida):
+            def gor(self, s):
+                if len(self.nya) > 1:
+                    raise pvm.SidanFastnade('sidan slutade svara')
+                return super().gor(s)
+        u = prova(Klient(gor(*ALLT), dom([FEL])), FryserSen(dubbel=True))
+        self.assertEqual(u['utfall'], 'underkand')
+        self.assertIn('Sidan slutar svara när stegen görs om', u['motivering'])
+
     def test_utan_forutsattningar_blir_det_hinder_utan_kostnad(self):
         k = Klient(dom())
         for kw in ({'binar': None}, {'tid_s': pvm.MIN_TID_S - 1}, {'tak_sek': 0.5}, {'familjer': ()}):
@@ -315,6 +350,8 @@ class RiktigChrome(unittest.TestCase):
         self.besok = besok = []
 
         class H(http.server.BaseHTTPRequestHandler):
+            frusen = False
+
             def do_GET(self):
                 besok.append((self.headers['Host'], self.path))
                 if self.path in ('/ut', '/till-ut'):
@@ -324,6 +361,12 @@ class RiktigChrome(unittest.TestCase):
                     self.send_header('Content-Length', '0')
                     return self.end_headers()
                 api = self.path.startswith('/api')
+                if type(self).frusen:
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                    self.end_headers()
+                    self.wfile.write(b'<title>x</title><script>while(1);</script>')
+                    return
                 time.sleep(0.2 if api else 0)
                 self.send_response(500 if api and len(self.path) > 300 else 200)
                 self.send_header('Content-Type', 'text/html')
@@ -339,6 +382,7 @@ class RiktigChrome(unittest.TestCase):
         threading.Thread(target=s.serve_forever, daemon=True).start()
         self.addCleanup(s.server_close)
         self.addCleanup(s.shutdown)
+        self.H = H
         self.w = pvm.Webblasare(f'http://127.0.0.1:{s.server_address[1]}', bv.chrome())
         self.addCleanup(self.w.stang)
 
@@ -365,6 +409,7 @@ class RiktigChrome(unittest.TestCase):
             svar = self.w.gor(s)
             self.assertEqual((svar['ok'], svar['sokvag'], svar['titel']), (True, '/', 'Boka'), (s, svar['fel']))
             self.assertTrue(svar['utlankar'], s)
+            self.assertIn('/till-ut' if s['mal'] == 'Via' else '/ut', svar['oppnade'])
         self.assertEqual([b for b in self.besok if b[0].startswith('localhost')], [])
         # En ny flik kan hinna laddas, men stängs utan att användas; produktens sida är kvar.
         self.assertEqual(self.w.gor({'gor': 'klicka', 'mal': 'Ny flik'})['titel'], 'Boka')
@@ -379,6 +424,14 @@ class RiktigChrome(unittest.TestCase):
             self.w.gor({'gor': 'klicka', 'mal': 'Fastna'})
         self.w.starta_om()
         self.assertTrue(self.w.ny('zp2')['ok'])
+
+    def test_startsida_som_fryser(self):
+        orig = pvm.ANROP_S
+        pvm.ANROP_S = 30  # över sidladdningens gräns (20 s), som i drift: frysningen får inte se ut som en utebliven sida
+        self.addCleanup(setattr, pvm, 'ANROP_S', orig)
+        self.H.frusen = True
+        with self.assertRaises(pvm.SidanFastnade):
+            self.w.ny('zp1')
 
 
 if __name__ == '__main__':
