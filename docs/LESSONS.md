@@ -1622,3 +1622,8 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   notisens `skickat_476` i `zeus_agarnotis` har fått en tid. Svarskoden i `net._http_response` räcker inte: 204 kommer också
   när inget larm väntade eller dygnets två platser är slut. 403 är fel ringnyckel, 503 att en hemlighet saknas eller att
   mottagaradressen har fel form, och 502 att mejltjänsten eller databasen svarade med fel.
+
+## 2026-12-26: krav som en annan del av planen bygger
+- Byggaren och granskaren såg en order, inte planen. "Inga annonser utan inbjudan" (annonserna byggs i nästa del) blev därför ett
+  sakfel, och byggaren stoppade i rättningen eftersom filerna inte fick ändras. Ordern visar nu planens övriga delar.
+- Skriv en dels klart_nar så att allt går att visa i delens egna filer. Det som behöver en annan dels filer hör till den delen.
