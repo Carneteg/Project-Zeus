@@ -6,10 +6,12 @@
 --
 -- 515 låter 508 och 513 behandla "K1 stoppar ..." som ett sakfel: ägaren får frågan om ett nytt försök, 367 planerar inte om
 -- delen så länge frågan finns, och byggaren får felet i uppdraget. Gränsen på två nya försök per del, spärren på
--- zeus_byggorder och granskningen är oförändrade. "K1 kunde inte verifiera" är inget fel på sidorna och omfattas inte.
+-- zeus_byggorder och granskningen är oförändrade. "K1 kunde inte verifiera" är inget fel på sidorna: ensamt omfattas det
+-- inte, men efter ett "K1 stoppar" är det första felet kvar. Saknar K1 uppgifter om projektet kan byggaren inte rätta det;
+-- då får Claude ett ärende i stället för ägaren en fråga, och 367 planerar inte om (508).
 -- Rökprovets sandlåda omfattas inte: där ska inget kort läggas hos ägaren.
 --
--- Sex funktioner från 508 och 513 byts, med md5-kontroll före och efter. Två nya hjälpfunktioner utan API-roll. En del som
+-- Sex funktioner från 508 och 513 byts, med md5-kontroll före och efter. Tre nya hjälpfunktioner utan API-roll. En del som
 -- redan står stoppad av K1 i en gällande plan, utan fråga hos ägaren, får frågan när 515 installeras. Inget startas.
 -- Inga tabeller, triggrar, policyer, inställningar eller cron-jobb. Kör i en transaktion. Kräver inte 514.
 -- Återställning: supabase/rollback/515_omstart_efter_k1.sql. Prov: tests/db/omstart_k1_515.sql.
@@ -37,6 +39,16 @@ begin
   end loop;
 end $fore515$;
 
+-- Stopp som ett nytt försök inte kan rätta: uppgifter om projektet som Zeus saknar (scripts/publiceringsgrind.py). Annars null.
+create function public.zeus_stoppinstallning_515(p_fel text) returns text
+language sql immutable set search_path = public, pg_temp as $fn$
+  select 'Publiceringskontrollen saknar uppgifter om projektet, och det rättas inte av ett nytt försök: ' || string_agg(x.klartext, ', ' order by x.nr) || '.'
+    from (values (1, 'DPIA', 'dataskyddsbedömningen (DPIA)'), (2, 'S11', 'säkerhetskraven (S11)'),
+                 (3, 'projektklass eller skuggläge', 'projektklassen eller skuggläget')) x(nr, ord, klartext)
+   where p_fel like 'K1 %' and p_fel ~ ('(^|[ ,])' || x.ord || '(,|$)')
+$fn$;
+revoke all on function public.zeus_stoppinstallning_515(text) from public, anon, authenticated, service_role;
+
 -- Vem som fann felet, i början av en mening.
 create function public.zeus_stoppkalla_515(p_fel text) returns text
 language sql immutable set search_path = public, pg_temp as $fn$
@@ -55,12 +67,15 @@ revoke all on function public.zeus_stoppfel_515(text) from public, anon, authent
 
 create or replace function public.zeus_sakfel_kvar_508(p_order uuid) returns text
 language sql stable security definer set search_path = public, pg_temp as $fn$
-  select case when x.utfall like 'Granskaren: Sakfel: %'
-                -- 515: publiceringskontrollens fel gäller på samma sätt, utom i rökprovets sandlåda.
-                or (x.utfall like 'K1 stoppar %' and x.project_id is distinct from zeus_rokprov_projekt()) then x.utfall end
+  -- 515: publiceringskontrollens "K1 stoppar" är ett fel på samma sätt, utom i rökprovets sandlåda. "K1 kunde inte verifiera"
+  -- visar att granskaren har godkänt koden, men inte att ett fel som K1 redan har funnit är rättat.
+  select case when x.utfall like 'K1 stoppar %' then case when x.project_id is distinct from zeus_rokprov_projekt() then x.utfall end
+              when x.utfall like 'Granskaren: Sakfel: %'
+                and not exists (select 1 from zeus_byggorder y where y.plan_id = x.plan_id and y.del_nr = x.del_nr
+                                  and y.forsok > x.forsok and y.forsok <= o.forsok and y.utfall like 'K1 kunde inte %') then x.utfall end
     from zeus_byggorder o join zeus_byggorder x on x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.forsok <= o.forsok
    where o.id = p_order
-     and (x.utfall like 'Granskaren: Sakfel: %' or x.utfall like 'K1 %' or x.utfall like 'Godkänd men %')
+     and (x.utfall like 'Granskaren: Sakfel: %' or (x.utfall like 'K1 %' and x.utfall not like 'K1 kunde inte %') or x.utfall like 'Godkänd men %')
    order by x.forsok desc limit 1
 $fn$;
 
@@ -92,6 +107,9 @@ begin
     return null;
   end if;
   begin
+    if zeus_stoppinstallning_515(v_sakfel) is not null then
+      raise exception '%', zeus_stoppinstallning_515(v_sakfel);
+    end if;
     v_fraga := zeus_stopp_fraga_339(o.id, zeus_stoppkalla_515(v_sakfel) || ' fann ett fel som inte är rättat, och Zeus kan inte rätta det själv. '
       || 'Inget är mergat; du avgör hur delen går vidare.'
       || case when o.utfall is distinct from v_sakfel then ' Felet: ' || zeus_stoppfel_515(v_sakfel) else '' end);
@@ -143,6 +161,9 @@ begin
   if zeus_sakfel_kvar_508(o.id) is null then
     return 'Delen stoppades inte av ett fel från granskaren eller publiceringskontrollen.';
   end if;
+  if zeus_stoppinstallning_515(zeus_sakfel_kvar_508(o.id)) is not null then
+    return zeus_stoppinstallning_515(zeus_sakfel_kvar_508(o.id));
+  end if;
   if (select count(*) from agent_events e where e.event_type = 'omstart_513'
         and e.data ->> 'plan' = o.plan_id::text and e.data ->> 'del_nr' = o.del_nr::text) >= 2 then
     return 'Delen har redan fått två nya försök.';
@@ -179,7 +200,10 @@ language sql stable security definer set search_path = public, pg_temp as $fn$
              || coalesce(E'\nDet senaste försöket stoppades av något annat: ' || left(zeus_omstart_senast_513(o.utfall), 300), ''),
            'rekommendation', 'Ja – ett nytt försök med samma del. Byggaren får veta vad felet är.',
            'risk', 'Kontrollerna kan hitta ett nytt fel. Då står delen still igen och du får en ny fråga.'
-             || coalesce(' Förra försöket kostade ' || replace(round(o.kostnad_sek, 2)::text, '.', ',') || ' kr.', ''),
+             || coalesce(' Förra försöket kostade ' || replace(round(o.kostnad_sek, 2)::text, '.', ',') || ' kr.', '')
+             || case when exists (select 1 from zeus_byggplaner y join zeus_byggplaner pl on pl.id = o.plan_id
+                                   where y.project_id = o.project_id and y.version > pl.version and y.status = 'forslag')
+                     then ' En ny plan väntar också på ditt svar. Godkänner du den avbryts det nya försöket.' else '' end,
            'alternativ', jsonb_build_array('Ja: försök igen med samma del', 'Nej: delen står kvar stoppad'),
            'vid_ja', 'Zeus bygger delen en gång till med felet i uppdraget. Koden granskas igen innan något läggs in.',
            'vid_nej', 'Delen står kvar stoppad och Zeus frågar inte igen om den. Att hoppa över delen eller stoppa planen gör du i Styrning.')
@@ -200,12 +224,12 @@ declare
   r record;
 begin
   for r in select * from (values
-    ('public.zeus_sakfel_kvar_508(uuid)', '0566bb4011c566f528887f55c81f9955'),
-    ('public.zeus_sakfel_till_agaren_508()', '76925f8408c30a988ce85baf6fd59e8e'),
-    ('public.zeus_omstart_hinder_513(uuid)', 'b2527971d99fd39d0bada6a975eb3a38'),
+    ('public.zeus_sakfel_kvar_508(uuid)', '61ea95cd986ebe4530dca7860de4b62c'),
+    ('public.zeus_sakfel_till_agaren_508()', '3f8ecf23fbfaf8f1b40c6112d0773b58'),
+    ('public.zeus_omstart_hinder_513(uuid)', '4c3cad21a9a023a98b466701b37940d3'),
     ('public.zeus_omstart_mal_513(text,text,text,text)', 'a12f28a0d843ee79d9fbf606f758cfdf'),
     ('public.zeus_omstart_senast_513(text)', '11bb55d0344a236c78be069883a3ead5'),
-    ('public.zeus_omstart_text_513(uuid)', '75715fb71a5b003ff6367fdf2547d600')) v(fn, summa) loop
+    ('public.zeus_omstart_text_513(uuid)', 'c6770458e0c358d9bf28db8b8ff7a312')) v(fn, summa) loop
     if to_regprocedure(r.fn) is null or md5(pg_get_functiondef(to_regprocedure(r.fn))) <> r.summa then
       raise exception '515: fick inte den förväntade versionen av %', r.fn;
     end if;
@@ -222,6 +246,7 @@ begin
   for r in
     select o.id, o.task_id, o.project_id from zeus_byggorder o
      where o.status = 'stoppad' and o.utfall like 'K1 stoppar %' and zeus_omstart_hinder_513(o.id) is null
+       and zeus_stopp_forsok_hinder_339(o.id) is not null  -- annars gör 339 ett eget försök
        and not exists (select 1 from zeus_agarbeslut b where b.status <> 'inaktuell'
                          and b.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), zeus_omstart_bunt_513(o.plan_id, o.del_nr)))
      order by o.uppdaterad_at, o.id
@@ -245,7 +270,7 @@ declare
   s text := 'Granskaren: Sakfel: fel summa.';
 begin
   return query select '1. Ingen API-roll får funktionerna',
-    (select count(*) = 3 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_515$')
+    (select count(*) = 4 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_515$')
       and not exists (select 1 from pg_proc p cross join unnest(array['anon', 'authenticated', 'service_role']) r
                        where p.pronamespace = 'public'::regnamespace and (p.proname ~ '_(513|515)$' or p.proname in ('zeus_sakfel_kvar_508', 'zeus_sakfel_till_agaren_508'))
                          and has_function_privilege(r, p.oid, 'execute')), null::text;
@@ -258,6 +283,10 @@ begin
   return query select '4. Ägaren får felet i klartext',
     zeus_stoppkalla_515(k) = 'Publiceringskontrollen' and zeus_stoppkalla_515(s) = 'Granskaren' and zeus_stoppfel_515(s) = 'fel summa.'
       and zeus_stoppfel_515(k) = 'länkar eller knappar är för små att trycka på (målytor)', null::text;
+  return query select '5. Saknade uppgifter om projektet är inget som byggaren kan rätta',
+    zeus_stoppinstallning_515(k) is null and zeus_stoppinstallning_515(s || ' DPIA') is null
+      and zeus_stoppinstallning_515('K1 stoppar publicering. DPIA, S11, målytor') like '%(DPIA), säkerhetskraven (S11).'
+      and zeus_stoppinstallning_515('K1 stoppar publicering. projektklass eller skuggläge') like '%skuggläget.', null::text;
 end $prov515$;
 revoke all on function public.zeus_selftest_omstart_k1_515() from public, anon, authenticated, service_role;
 

@@ -16,7 +16,7 @@ MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
 BYTTA = ['zeus_sakfel_kvar_508', 'zeus_sakfel_till_agaren_508', 'zeus_omstart_hinder_513', 'zeus_omstart_mal_513',
          'zeus_omstart_senast_513', 'zeus_omstart_text_513']
-NYA = {'zeus_stoppkalla_515', 'zeus_stoppfel_515', 'zeus_selftest_omstart_k1_515'}
+NYA = {'zeus_stoppinstallning_515', 'zeus_stoppkalla_515', 'zeus_stoppfel_515', 'zeus_selftest_omstart_k1_515'}
 
 
 def kalla(sql, namn):

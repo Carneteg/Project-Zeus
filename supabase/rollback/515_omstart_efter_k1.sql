@@ -10,12 +10,12 @@ begin
     return;
   end if;
   for r in select * from (values
-    ('public.zeus_sakfel_kvar_508(uuid)', '0566bb4011c566f528887f55c81f9955'),
-    ('public.zeus_sakfel_till_agaren_508()', '76925f8408c30a988ce85baf6fd59e8e'),
-    ('public.zeus_omstart_hinder_513(uuid)', 'b2527971d99fd39d0bada6a975eb3a38'),
+    ('public.zeus_sakfel_kvar_508(uuid)', '61ea95cd986ebe4530dca7860de4b62c'),
+    ('public.zeus_sakfel_till_agaren_508()', '3f8ecf23fbfaf8f1b40c6112d0773b58'),
+    ('public.zeus_omstart_hinder_513(uuid)', '4c3cad21a9a023a98b466701b37940d3'),
     ('public.zeus_omstart_mal_513(text,text,text,text)', 'a12f28a0d843ee79d9fbf606f758cfdf'),
     ('public.zeus_omstart_senast_513(text)', '11bb55d0344a236c78be069883a3ead5'),
-    ('public.zeus_omstart_text_513(uuid)', '75715fb71a5b003ff6367fdf2547d600')) v(fn, summa) loop
+    ('public.zeus_omstart_text_513(uuid)', 'c6770458e0c358d9bf28db8b8ff7a312')) v(fn, summa) loop
     if to_regprocedure(r.fn) is null or md5(pg_get_functiondef(to_regprocedure(r.fn))) <> r.summa then
       raise exception '515: oväntad version av %', r.fn;
     end if;
@@ -169,6 +169,7 @@ $fn$$e6$;
     end if;
   end loop;
   drop function public.zeus_selftest_omstart_k1_515();
+  drop function public.zeus_stoppinstallning_515(text);
   drop function public.zeus_stoppkalla_515(text);
   drop function public.zeus_stoppfel_515(text);
 end $ater515$;

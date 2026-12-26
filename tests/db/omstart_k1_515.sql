@@ -153,6 +153,48 @@ begin
   end if;
 end $$;
 
+-- "Kunde inte verifiera" efter ett K1-stopp: felet är kvar, ägaren får frågan och ingen ny plan beställs. Efter ett sakfel
+-- betyder det att granskaren har godkänt koden, som före 515.
+insert into o515 values ('natfel', pg_temp.order515('Prov 515 nätfel')), ('rattat', pg_temp.order515('Prov 515 rättat')),
+  ('installning', pg_temp.order515('Prov 515 inställning')), ('plan', pg_temp.order515('Prov 515 plan'));
+do $$
+declare b zeus_agarbeslut;
+begin
+  perform pg_temp.stoppa('natfel', 'K1 stoppar publicering. målytor');
+  perform pg_temp.svara((pg_temp.kort('natfel')).id, 'ja');
+  perform pg_temp.stoppa('natfel', 'K1 kunde inte verifiera bygget. URLError');
+  b := pg_temp.kort('natfel');
+  if b.rubrik is null or b.rubrik not like 'Ska Zeus försöka igen%' or b.forklaring not like '%(målytor)%något annat: K1 kunde inte verifiera%'
+     or pg_temp.planuppdrag('natfel') <> 1 then
+    raise exception '515: nätfel efter K1-stopp: %, %', to_jsonb(b), pg_temp.planuppdrag('natfel');
+  end if;
+  perform pg_temp.stoppa('rattat', 'Granskaren: Sakfel: fel summa.');
+  perform pg_temp.svara((pg_temp.kort('rattat')).id, 'ja');
+  perform pg_temp.stoppa('rattat', 'K1 kunde inte verifiera bygget. URLError');
+  if zeus_sakfel_kvar_508((pg_temp.sist('rattat')).id) is not null then raise exception '515: ett rättat sakfel räknas som kvar'; end if;
+  -- Uppgifter om projektet saknas: ett ärende hos Claude med orsaken, ingen fråga till ägaren och ingen ny plan.
+  perform pg_temp.stoppa('installning', 'K1 stoppar publicering. DPIA, S11');
+  perform zeus_stopp_svep_339();
+  if (pg_temp.kort('installning')).id is not null or pg_temp.planuppdrag('installning') <> 1
+     or (select count(*) from zeus_arende a where a.order_id = (pg_temp.sist('installning')).id and a.kalla = 'stoppad_del' and a.status = 'oppen'
+           and a.beskrivning like '%dataskyddsbedömningen (DPIA), säkerhetskraven (S11)%') <> 1 then
+    raise exception '515: saknad inställning: %, %', to_jsonb(pg_temp.kort('installning')), pg_temp.planuppdrag('installning');
+  end if;
+  -- Väntar redan en ny plan säger kortet det.
+  perform set_config('session_replication_role', 'replica', true);
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering)
+  select project_id, 2, delar, total_sek, repeat('6', 64), 'forslag', motivering from zeus_byggplaner where id = (pg_temp.o('plan')).plan_id;
+  perform set_config('session_replication_role', 'origin', true);
+  perform pg_temp.stoppa('plan', 'K1 stoppar publicering. målytor');
+  b := pg_temp.kort('plan');
+  if b.risk not like '%En ny plan väntar också på ditt svar.%' or (pg_temp.kort('natfel')).risk like '%En ny plan%' then
+    raise exception '515: kortet nämner inte den väntande planen: %', to_jsonb(b);
+  end if;
+  if exists (select 1 from agent_events where event_type in ('omstart_fel_513', 'sakfel508_fel')) then
+    raise exception '515: en trigger föll: %', (select jsonb_agg(data) from agent_events where event_type in ('omstart_fel_513', 'sakfel508_fel'));
+  end if;
+end $$;
+
 -- Rökprovets sandlåda får aldrig ett kort för ett K1-stopp.
 do $$ begin
   begin
