@@ -1,16 +1,16 @@
 {
   "id": "claude-k1-klartext-20261226",
-  "vad": "Byggaren får K1-felens mått i klartext i motiveringen (Pant del 9 fick bara ordet målytor, 2026-12-26).",
+  "vad": "Byggordern visar publiceringskontrollens (K1) mått i klartext (Pant del 9 stoppades två gånger med bara ordet målytor, 2026-12-26).",
   "kedjesteg": "rättning av fel som stoppar bygget",
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "cloud/projektpr.py, cloud/test_k1_del2.py",
+  "skrivomrade": "cloud/projektbygge.py, cloud/test_projektbygge.py",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
   "beroenden": "Inga.",
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": null,
+  "pr": 1811,
   "lage": "Byggd och testad lokalt 2026-12-26."
 }

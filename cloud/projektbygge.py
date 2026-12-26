@@ -178,11 +178,40 @@ def order_md(order):
              order['mal'].strip(), '', '## Klart när', *[f'- {x}' for x in order['klart_nar']], '',
              '## Får ändras', *[f'- `{x}`' for x in order['sokvagar']], '',
              'Allt annat än de listade sökvägarna nekas. Filen skrivs av Zeus och ändras inte av byggaren.', '']
+    if 'K1 stoppar' in order['mal'] or any(re.search(r'(\.(html|css|jsx|tsx)|\*)$', x) for x in order['sokvagar']):
+        rader.append(k1_md())
     if isinstance(order.get('plandelar_md'), str) and order['plandelar_md']:
         rader.append(order['plandelar_md'])
     if isinstance(order.get('kravprov_md'), str) and order['kravprov_md']:
         rader.append(order['kravprov_md'])
     return '\n'.join(rader)
+
+
+# Publiceringskontrollens (K1) mått för det som byggaren kan rätta i sidan, under K1:s egna felnamn. Måtten mäts i DOM
+# i scripts/publiceringsgrind.py; ändras de där ändras de här.
+K1_MATT = (
+    ('målytor', 'varje synlig länk, knapp och varje synligt fält är minst 24 px brett och 24 px högt, även länkar i '
+                'löpande text, meny och sidfot. En vanlig textlänk är för låg; ge länkar till exempel '
+                '`display: inline-block; min-width: 24px; min-height: 24px`'),
+    ('överlapp', 'synliga länkar, knappar, fält, rubriker, stycken, listpunkter, etiketter och bilder ligger inte över varandra'),
+    ('kontrast', 'all text har kontrast minst 4,5:1 mot sin bakgrund, även stora rubriker'),
+    ('horisontell rullning', 'sidan är inte bredare än fönstret'),
+    ('resurs saknas', 'varje stilmall och skript som sidan läser in finns på sin adress'),
+    ('osäker länk', 'alla länkar är https'),
+    ('platshållare', 'sidan innehåller varken `.invalid` eller `{{`'),
+)
+
+
+def k1_md():
+    """Publiceringskontrollens mått i klartext i ordern.
+
+    Pant del 9 (2026-12-26): kontrollen stoppade delen två gånger med bara ordet "målytor". Byggaren ser inte
+    kontrollens kod och gissade fel."""
+    return '\n'.join([
+        '## Publiceringskontrollen (K1)', '',
+        'Zeus mäter sidorna i 390 och 1440 px bredd före merge. Bryter en sida mot ett mått stoppas delen med måttets namn. '
+        'Kontrollen är automatisk och ingår inte i granskarens bedömning.', '',
+        *[f'- {namn}: {matt}.' for namn, matt in K1_MATT], ''])
 
 
 def plandelar_md(delar):

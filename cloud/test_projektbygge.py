@@ -88,6 +88,23 @@ class Ordern(unittest.TestCase):
         self.assertIn('- CI grön', t)
         self.assertIn('`src/*`', t)
 
+    def test_order_md_har_publiceringskontrollens_matt(self):
+        # Pant del 9 (2026-12-26): ordern sade bara "K1 stoppar publicering. målytor", och byggaren gissade fel.
+        o = {**order(), 'sokvagar': ['api/x.js'], 'mal': 'Ett api.'}
+        self.assertNotIn('Publiceringskontrollen (K1)', pb.order_md(o))
+        for andring in ({'mal': 'Ett api. K1 stoppar publicering. målytor'}, {'sokvagar': ['om.html']},
+                        {'sokvagar': ['public/*']}):
+            t = pb.order_md({**o, **andring})
+            self.assertIn('Publiceringskontrollen (K1)', t)
+            self.assertIn('minst 24 px brett och 24 px högt', t)
+
+    def test_matten_ar_publiceringskontrollens_egna(self):
+        k1 = (Path(__file__).resolve().parents[1] / 'scripts' / 'publiceringsgrind.py').read_text(encoding='utf-8')
+        for namn, _ in pb.K1_MATT:
+            self.assertIn(f"'{namn}'", k1)
+        for matt in ('r.width < 24 || r.height < 24', '<4.5', '390', '1440'):
+            self.assertIn(matt, k1)
+
     def test_order_md_klarar_projektmallens_prov(self):
         # projektmall/tests/gemensam.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo
         # på den ORDER.md som Zeus skriver; byggaren får varken ändra ORDER.md eller provet (G0 2026-12-04).
