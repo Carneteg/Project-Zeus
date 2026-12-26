@@ -1,0 +1,16 @@
+{
+  "id": "claude-slutrelease-20261226",
+  "vad": "517: en plan med flera delar kan räknas som levererad. 390 krävde fullt leveranskvitto för varje del, men publiceringskontrollen (K1) prövar hela sidan vid varje dels inläggning, så delar före publiceringspaketet kunde aldrig få det (Pants plan 12).",
+  "kedjesteg": "rättning av fel som stoppar leveransen",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/517_slutrelease.sql, supabase/rollback/517_slutrelease.sql, supabase/migrations/vantar/517.json, tests/db/slutrelease_517.sql, tests/test_migration_517.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS.md",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja.",
+  "beroenden": "390 och 466 i drift.",
+  "kraver_tobias": "Drift-ja bundet till sha256.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1822,
+  "lage": "Granskningsrunda 1/3 gav ÄNDRA (#1822, stängd). Rättas och läggs upp i en egen PR efter kravprovens rättning."
+}
