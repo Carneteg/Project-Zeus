@@ -245,10 +245,11 @@ def skriv(client, kp, ids, familjer, sokvagar=None, filer_i_repot=(), kod=None, 
             text += '\nKrav i denna del: ' + ', '.join(kp['i_ordern'])
             text += '\nFör dessa krav får provet bara läsa filer som redan finns eller ryms inom delens sökvägar.'
             text += ('\nFiler inom delens sökvägar skrivs efter ditt prov, och byggaren kan inte ändra provet. Kräv där bara '
-                     'det som kravtexten själv nämner: siffror, namn och ord ur den, utan hänsyn till stora och små bokstäver '
-                     'och utan krav på ordning, avstånd, mening, tabell eller rubrik. Ett dokument (.md) får aldrig behöva '
-                     'intyga att något redan har körts, observerats eller godkänts. Ska ägaren mäta efteråt räcker det att '
-                     'dokumentet beskriver mätningen.')
+                     'det som kravtexten själv nämner, inte ett ordval som du har hittat på. Uppfyller filen inte kravet i dag ska '
+                     'provet vara rött. I ett dokument (.md) letar provet efter siffror, namn och ord ur kravtexten, utan '
+                     'hänsyn till stora och små bokstäver, och kräver ordning, avstånd, mening, tabell eller rubrik bara om '
+                     'kravtexten själv gör det. Dokumentet får aldrig behöva intyga att något redan har körts, observerats '
+                     'eller godkänts. Ska ägaren mäta efteråt räcker det att dokumentet beskriver mätningen.')
             if filer_i_repot:
                 text += ('\nFiler som redan finns i repot (data, högst ' + str(MAX_REPOFILER) + '): ' + json.dumps(list(filer_i_repot), ensure_ascii=False)
                          + '\nPröva kravet i de filer där det är byggt, även utanför delens sökvägar.')
@@ -727,8 +728,8 @@ class Kravprov:
         return list(self.skrivna)
 
     @staticmethod
-    def korrad():
-        return f'`node --test {KRAVDIR}/K1.krav.mjs` (samma för de andra kraven).'
+    def korrad(ids):
+        return '`node --test ' + ' '.join(fil(i) for i in ids) + '`.'
 
     def ordertext(self):
         """ORDER.md-stycket som säger vilka låsta prov delen prövas mot. Utan det läste byggaren alla K1–K5 i
@@ -741,7 +742,7 @@ class Kravprov:
         rader = ['## Låsta kravprov i tests/krav/', '',
                  '- Prövas i denna del och ska vara gröna: ' + (', '.join(delens) if delens else 'inga.')]
         if delens:
-            rader.append('- Läs dem innan du bygger. Kör dem innan du anropar klar: ' + self.korrad())
+            rader.append('- Läs dem innan du bygger. Kör dem innan du anropar klar: ' + self.korrad(delens))
         if ovriga:
             rader.append('- Prövas inte i denna del: ' + ', '.join(ovriga) + '. De gäller andra delar eller '
                          'projektslutet. Får vara röda, ändras inte och är inget skäl att stoppa ordern.')
@@ -762,7 +763,11 @@ class Kravprov:
         hinder = grind([i for i in self.kp['i_ordern'] if i not in self.olasta],
                        {i: v for i, v in self.fore.items() if i not in self.olasta},
                        {i: v for i, v in efter.items() if i not in self.olasta})
-        return hinder and hinder + '\nSe vad som saknas med ' + self.korrad()
+        if not hinder:
+            return None
+        roda = [i for i in self.ids if i not in self.olasta and efter.get(i) is not True
+                and (i in self.kp['i_ordern'] or self.fore.get(i) is True)]
+        return hinder + '\nSe vad som saknas med ' + self.korrad(roda)
 
     def kontrollera(self, entries):
         lasta(entries, self.skrivna)

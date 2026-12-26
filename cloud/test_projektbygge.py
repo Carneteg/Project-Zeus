@@ -664,11 +664,11 @@ class Byggaren(unittest.TestCase):
         self.assertEqual((u['prov_nekad'], utfall), (1, []))
 
     def test_h2_langsamma_prov_kors_inte_om_nar_tiden_inte_racker(self):
-        # En hängande provkörning (två gånger KOMMANDO_TID) får inte upprepas tills molnjobbets tidsgräns fäller bygget.
+        # En långsam provkörning får inte upprepas tills molnjobbets tidsgräns fäller bygget.
         klocka, anrop = [0], []
 
         def prova():
-            klocka[0] += 2 * pb.KOMMANDO_TID
+            klocka[0] += 400  # 500 s återstår: längre än en omgång men kortare än två
             anrop.append(1)
             return 'npm test: slutkod None'
         v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])

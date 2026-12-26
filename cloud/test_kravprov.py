@@ -248,6 +248,7 @@ class Flode(unittest.TestCase):
                                                           'anthropic', ['docs/P.md', 'index.html'])
         fraga = k.anrop[0]['messages'][0]['content']
         self.assertIn('Kräv där bara det som kravtexten själv nämner', fraga)
+        self.assertIn('Uppfyller filen inte kravet i dag ska provet vara rött', fraga)
         self.assertIn('aldrig behöva intyga att något redan har körts, observerats eller godkänts', fraga)
 
     def test_skriver_saknade_kor_fore_och_efter(self):
@@ -288,6 +289,7 @@ class Flode(unittest.TestCase):
         self.assertEqual(kr.fore, {'K1': False, 'K2': True})
         (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
         self.assertIn('gick igenom före bygget men inte efter: K2', kr.forhand())
+        self.assertIn('med `node --test tests/krav/K2.krav.mjs`.', kr.forhand())  # K1 är grönt och nämns inte
         kr.olasta = ['K2']  # 441: ett upplåst krav räknas inte
         self.assertIsNone(kr.forhand())
 
@@ -304,6 +306,8 @@ class Flode(unittest.TestCase):
         self.assertIn('Kör dem innan du anropar klar: `node --test tests/krav/K1.krav.mjs`', text)
         self.assertNotIn('Prövas inte i denna del', text)  # K2 var grönt före och får inte tappas
         self.assertIn('ska förbli gröna: K2', text)
+        bara2 = kpm.Kravprov(dict(KP, i_ordern=['K2']), self.wt, node_sandbox)
+        self.assertIn('anropar klar: `node --test tests/krav/K2.krav.mjs`.', bara2.ordertext())  # aldrig en annan dels krav
         kr.olasta = ['K2']  # 441: ett upplåst prov prövas inte
         self.assertIn('Prövas inte i denna del: K2', kr.ordertext())
         self.assertNotIn('förbli gröna', kr.ordertext())
@@ -750,7 +754,7 @@ class Inkoppling(unittest.TestCase):
         src = (ROOT / 'cloud/projektpr.py').read_text(encoding='utf-8')
         i = src.index('    provkontroll = None\n    if imp is None and automerge:\n        def provkontroll():')
         self.assertLess(src.index('krav = kpm.Kravprov(kp, wt, sandbox).forbered('), i)
-        self.assertIn('pb.npm_prov(wt, sandbox), krav.forhand() if krav is not None else None', src)
+        self.assertIn('krav.forhand() if krav is not None else None, pb.npm_prov(wt, sandbox)', src)
         self.assertIn('importkontext=imp, provkontroll=provkontroll,', src)
 
     def test_441_kostnad_sammanfattning_och_rpc(self):
