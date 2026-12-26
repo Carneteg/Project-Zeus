@@ -113,8 +113,9 @@ function styrSaknarRepo(r,infra){
  return !!(l&&l.pc&&!(infra&&infra.repo==='Carneteg/zeus-produkter'&&infra.slug));
 }
 // Ett uppdrag som stoppades av sin egen budget (05 failureKind budget). Då kan budgeten höjas före Kör igen.
-// En gräns som delas av flera uppdrag (månadstaket) räknas inte: den löses inte av att uppdragets budget höjs.
-function styrBudgetStopp(t,f){const fel=String(t?.error||'')+' '+String(f?.senaste_fel||'');return /budget_sp(ä|a)rr/.test(fel)&&!UT_DELAD_BUDGET.test(fel);}
+// Bara uppdragets egen gräns: andra budgetspärrar löses inte av att uppdragets budget höjs.
+function styrFel(t,f){return String(t?.error||f?.senaste_fel||'');}
+function styrBudgetStopp(t,f){return utEgenBudget(styrFel(t,f));}
 // Projektets fastnade uppdrag oavsett arbetsyta: projektets misslyckade uppdrag (båda kopplingarna) som
 // ligger i felkön. Nuvarande sida letade bara i Zeus arbetsytas felkö (rättat här).
 function styrFastnade(d){

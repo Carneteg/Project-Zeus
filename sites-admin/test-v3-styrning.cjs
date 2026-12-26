@@ -173,8 +173,16 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     // Verkliga feltexter ur cloud/, växeln och databasen: rätt orsak, och okända fel gissas inte.
     for (const [fel, text] of [
       ['budget_spärr: uppdraget har förbrukat 9.5 av 10 kr; anropet skulle kosta upp till 2 kr', 'Uppdragets budget tog slut.'],
-      ['växeln HTTP 402 budget_sparr: budget_spärr: gemensamt månadstak 500 kr', 'En budgetgräns som gäller flera uppdrag är nådd.'],
-      ['budget_spärr: Opus i skriva har dygnets tak 20 kr', 'En budgetgräns som gäller flera uppdrag är nådd.'],
+      ['växeln HTTP 402 budget_sparr: budget_spärr: gemensamt månadstak 500 kr', 'Månadens gemensamma budgetgräns är nådd.'],
+      ['budget_spärr: Opus i skriva har dygnets tak 20 kr', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: rökprovets tak är 20 kr per natt', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: utredningens tak (261) är 5 kr', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: analysen av idén har kostat 5 av 5 kr i den här ronden', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: arbetsytan zeus har ingen budget (0 kr).', 'Arbetsytans budget räcker inte.'],
+      ['budget_sparr: budget_spärr: uppdraget har förbrukat 5 av 5 kr', 'Uppdragets budget tog slut.'],
+      ['Bygget stoppades: orderns budget tog slut', 'Bygget nådde sin kostnadsgräns.'],
+      ['Bygget stoppades: byggarens svar klipptes vid max_tokens 3 gånger', 'AI-svaret blev för långt och klipptes av.'],
+      ['K1 stoppar leveransen. säkerhetsheaders', 'Produkten uppfyllde inte Zeus kvalitetskrav.'],
       ['Bygget stoppades: kravprov: orderns krav går inte igenom: K1', 'Det som byggdes klarade inte alla krav.'],
       ['Bygget stoppades: kravprov: byggaren ändrade låsta prov i tests/krav/', 'Byggaren ändrade prov som är låsta.'],
       ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: x', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
@@ -183,9 +191,13 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
       ['Server disconnected', 'Uppdraget stannade av ett tekniskt fel.'],
       [null, 'Uppdraget stannade av ett tekniskt fel.'],
     ]) assert.equal(l.ctx.stopp(fel), text, String(fel));
-    const delad = { error: 'budget_spärr: gemensamt månadstak 500 kr' };
-    assert(!l.ctx.egenBudget(delad, null) && l.ctx.egenBudget({ error: 'budget_spärr: uppdraget har förbrukat 5 av 5 kr' }, null), 'bara uppdragets egen budget går att höja här');
-    assert(l.ctx.igen('x', delad.error).includes('först när gränsen'), 'delad gräns: Kör igen hjälper inte direkt');
+    for (const fel of ['gemensamt månadstak 500 kr', 'rökprovets tak är 20 kr per natt', 'utredningens tak (261) är 5 kr', 'analysen av idén har kostat 5 av 5 kr']) {
+      assert(!l.ctx.egenBudget({ error: 'budget_spärr: ' + fel }, null), 'går inte att höja här: ' + fel);
+      assert(l.ctx.igen('x', 'budget_spärr: ' + fel).includes('bara om den spärren'), fel);
+    }
+    assert(l.ctx.egenBudget({ error: 'budget_spärr: uppdraget har förbrukat 5 av 5 kr' }, null), 'uppdragets egen budget går att höja');
+    const citat = 'Agenten blev inte godkänd i verifieringen: svaret nämner budget_spärr: uppdraget har förbrukat 5 av 5 kr';
+    assert(!l.ctx.egenBudget({ error: citat }, null) && !l.ctx.igen('x', citat).includes('spärren'), 'ett citerat budgetfel ger inget budgetråd');
     assert.equal(l.ctx.titel('[TEXTLÄGE] [BYGGPLAN ' + P + '] [KLASS:skriva] Föreslå en byggplan för projektet "Alfa".'), 'Byggplan för Alfa');
     assert.equal(l.ctx.titel('[TEXTLÄGE] [ROLL:forslagspanel 88e3'), 'Granskning av produktförslaget', 'avklippt markör');
     assert(l.fragor.at(-1).startsWith('Kör igen: Del 11: Helhetsprov och testprotokoll?') && l.fragor.at(-1).length < 250, 'frågan efter Kör igen är kort');
