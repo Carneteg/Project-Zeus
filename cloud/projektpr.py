@@ -1765,8 +1765,11 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             underlag514 = provarunderlag(db, order)
         except Avbruten:
             raise
-        except Exception as e:  # noqa: BLE001  spärren är på men underlaget gick inte att läsa: hinder, inget ja
+        except Exception as e:  # noqa: BLE001  spärren eller underlaget gick inte att läsa: hinder, inget ja
             return provhinder(f'Provaren kunde inte starta: underlaget gick inte att läsa ({type(e).__name__}).', False)
+        skal514 = provning.forhinder(familjer, kostnad) if underlag514 is not None else None
+        if skal514:
+            return provhinder(skal514, False)
     if ok and publicering is registrera_publicering:
         try:
             krav466 = k1_krav(db, slug, order)
@@ -1892,6 +1895,28 @@ def _import_forbered(order, db, env, org):
             'branch': f"zeus/{order['order_id']}-{run_id}"}
 
 
+class Provning:
+    """514: provet inom det som är kvar av jobbets tid (med plats för leveranskvittot) och av orderns högsta kostnad."""
+
+    def __init__(self, db, env, now=time.monotonic):
+        self.db, self.env, self.now, self.borjan = db, env, now, now()
+
+    def _ramar(self, kostnad):
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        tak = self.db.installning('bygge.order_max_sek')
+        return {'binar': bv.chrome(), 'tid_s': (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan),
+                'tak_sek': min(pvm.MAX_SEK, (float(tak) if type(tak) in (int, float) else 100.0) - kostnad)}
+
+    def forhinder(self, familjer, kostnad):
+        """Prövas före mergen: ryms publiceringen och det kortaste provet?"""
+        ramar = self._ramar(kostnad)
+        return pvm.forhinder(**{**ramar, 'tid_s': ramar['tid_s'] - PUBLICERING_VANTA_S}, familjer=familjer)
+
+    def __call__(self, order, underlag, client, familjer, url, kostnad):
+        return pvm.prova(order, underlag, client, familjer, url, ua=WEBBLASARE_UA,
+                         run_id=int(self.env.get('GITHUB_RUN_ID', '0') or 0), **self._ramar(kostnad))
+
+
 def _projekt_forbered(order, db, env):
     """Projektvägen: ordern ska ligga i projektens organisation, och nycklarna gäller bara projektets repo."""
     varde = db.installning('projekt.github_org')  # jsonb-text, till exempel "zeus-projekt"
@@ -1904,18 +1929,8 @@ def _projekt_forbered(order, db, env):
     def tokens(perms):
         return github_app.installation_token(org, app_id, key, permissions=perms,
                                              repositories=[order['slug']])
-    borjan = time.monotonic()
-
-    def provning(order, underlag, client, familjer, url, kostnad):
-        # 514: provet ryms i det som är kvar av jobbets tid (med plats för leveranskvittot) och av orderns högsta kostnad.
-        jobb_min = float(env.get('ZEUS_TIMEOUT_MIN') or 30)
-        kvar_s = (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (time.monotonic() - borjan)
-        tak = db.installning('bygge.order_max_sek')
-        kvar_sek = (float(tak) if type(tak) in (int, float) else 100.0) - kostnad
-        return pvm.prova(order, underlag, client, familjer, url, binar=bv.chrome(), ua=WEBBLASARE_UA,
-                         tak_sek=min(pvm.MAX_SEK, kvar_sek), tid_s=kvar_s, run_id=int(env.get('GITHUB_RUN_ID', '0') or 0))
     return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer, 'publicering': registrera_publicering,
-            'provning': provning, 'granskning_typad': True}  # ägarbeslutet 2026-12-24: sakfel stoppar mergen, övriga fynd följs upp
+            'provning': Provning(db, env), 'granskning_typad': True}  # ägarbeslutet 2026-12-24: sakfel stoppar mergen, övriga fynd följs upp
 
 
 def main(env=None, *, make_client=None):

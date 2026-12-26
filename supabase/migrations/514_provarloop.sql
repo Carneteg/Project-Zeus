@@ -70,7 +70,9 @@ begin
     update zeus_installningar set varde = 'false' where nyckel = 'provarloop.aktiv';
     v_av := zeus_provarloop_underlag_514(v_order);
     update zeus_installningar set varde = 'true' where nyckel = 'provarloop.aktiv';
-    v_pa := zeus_provarloop_underlag_514(v_order);
+    if v_order is not null then
+      v_pa := zeus_provarloop_underlag_514(v_order);
+    end if;
     begin
       perform zeus_provarloop_underlag_514('00000000-0000-4000-8000-000000000514');
     exception when others then v_okand := sqlerrm;

@@ -498,7 +498,7 @@ class Flodet(unittest.TestCase):
                 return self.underlag
             return svar
 
-    def provad(self, utfall='godkand', *, db=None, vercel='success', kasta=None, **mer):
+    def provad(self, utfall='godkand', *, db=None, vercel='success', kasta=None, forhinder=None, **mer):
         gh, anrop = FakeGitHub(), []
         gh.sha_statuses[MERGE_SHA] = [] if vercel is None else [{'context': 'Vercel', 'state': vercel}]
 
@@ -508,6 +508,7 @@ class Flodet(unittest.TestCase):
                 raise kasta
             return {'utfall': utfall, 'motivering': mer.pop('motivering', 'Provaren: Dubbelklick ger två bokningar.'),
                     'rapport': '### Provaren', 'fynd': [], 'kostnad_sek': 0.6, 'varv': 9, 'sekunder': 100, **mer}
+        provning.forhinder = lambda familjer, kostnad: forhinder
         db = db or self.ProvDb()
         res, db, _ = self.typat(gh, db=db, provning=provning)
         return res, db, gh, anrop
@@ -566,6 +567,12 @@ class Flodet(unittest.TestCase):
                 self.assertEqual((res['verifieringsarbete'], anrop, self.merges(gh)), ('provare_saknas', [], []))
                 self.assertNotIn('zeus_byggorder_granskad', db.namn())
 
+    def test_forhinder_mergar_inget(self):
+        res, db, gh, anrop = self.provad(forhinder='Provaren kunde inte starta: för lite tid.')
+        self.assertEqual((res['verifieringsarbete'], anrop, self.merges(gh)), ('provare_saknas', [], []))
+        self.assertNotIn('zeus_byggorder_granskad', db.namn())
+        self.assertIn('byggd; leveransen är inte provad', res['text'])
+
     def test_avbruten_under_provet_propagerar(self):
         with self.assertRaises(pp.Avbruten):
             self.provad(kasta=pp.Avbruten())
@@ -589,6 +596,15 @@ class Flodet(unittest.TestCase):
             kw = prova.call_args.kwargs
             self.assertEqual((kw['tak_sek'], kw['run_id'], kw['binar']), (tak, 77, '/chrome'))
             self.assertAlmostEqual(kw['tid_s'], 12 * 60, delta=5)
+        # Före mergen: publiceringens väntan dras av, så 20 minuters jobb räcker i början men inte efter sex minuter.
+        klocka = [0]
+        p = pp.Provning(Db(), env, now=lambda: klocka[0])
+        with mock.patch.object(pp.bv, 'chrome', lambda: '/chrome'):
+            self.assertIsNone(p.forhinder(['openai'], 1.0))
+            self.assertIn('familj', p.forhinder([], 1.0))
+            self.assertIn('pengar', p.forhinder(['openai'], 19.5))
+            klocka[0] = 6 * 60
+            self.assertIn('tid', p.forhinder(['openai'], 1.0))
         arbete = (ROOT / '.github/workflows/zeus-project-build.yml').read_text(encoding='utf-8')
         self.assertIn('ZEUS_TIMEOUT_MIN: ${{ inputs.timeout_min }}', arbete)
 

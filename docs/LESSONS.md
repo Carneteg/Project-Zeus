@@ -1633,3 +1633,5 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Växelns idempotensnyckel är uppdrag, klass och löpnummer. Två roller med samma klass i samma körning behöver skilda
   löpnummer, annars får den andra rollen den förstas svar.
 - 481:s startgrind stoppar även rättningsordrar i databasprov med påhittade projekt. Stäng av triggern i provets transaktion.
+- Playwrights `route()` ser bara den första adressen. En 303 till en annan värd gick igenom spärren tills Chromes egen Fetch
+  (CDP) användes. Prova alltid omdirigeringar, inte bara direkta länkar (granskningen av #1807).

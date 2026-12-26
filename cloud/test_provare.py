@@ -93,6 +93,9 @@ class Sida:
             self.lista += [self.namn] * (s.get('ganger', 1) if trasig else 1)
         return {**LAGE, 'text': '\n'.join(['Boka tid'] + self.lista)}
 
+    def starta_om(self):
+        self.omstarter = getattr(self, 'omstarter', 0) + 1
+
     def stang(self):
         self.stangd += 1
 
@@ -144,13 +147,20 @@ class Utlatandet(unittest.TestCase):
 
     def test_misslyckade_handlingar_raknas_inte(self):
         logg = [(s, {**LAGE, 'ok': False}) for s in ALLT]
-        self.assertEqual(len(pvm.saknade_handlingar(logg, rader())), 3)
+        self.assertEqual(len(pvm.saknade_handlingar(logg, rader())), 4)
 
     def test_ej_tillampligt_bara_pa_en_sida_utan_falt_och_knappar(self):
         ej = {d: 'ej_tillampligt' for d in ('konstiga_varden', 'avbrott', 'tva_ganger')}
-        self.assertEqual(len(self.saknas([], **ej)), 3)
+        self.assertEqual(len(self.saknas([], **ej)), 4)
         tom = [({'gor': 'ga_till', 'mal': '/'}, {**LAGE, 'falt': [], 'knappar': []})]
         self.assertEqual(pvm.saknade_handlingar(tom, rader(**ej)), [])
+        # En startsida med bara länkar: undersidorna ska ha öppnats, och minst en handling ska ha gjorts.
+        lankar = [(pvm.START, {**tom[0][1], 'egna': ['/boka']})]
+        brist = ' '.join(pvm.saknade_handlingar(lankar, rader(**ej)))
+        self.assertIn('ingenting har gjorts', brist)
+        self.assertIn('/boka', brist)
+        self.assertEqual(pvm.saknade_handlingar(lankar + [({'gor': 'klicka', 'mal': 'Boka'},
+                                                         {**tom[0][1], 'sokvag': '/boka?a=1'})], rader(**ej)), [])
         self.assertEqual(len(pvm.saknade_handlingar(tom, rader(**ej, krav='ej_tillampligt'))), 1)
 
     def test_grund_kravs_och_kravet_citeras_ordagrant(self):
@@ -244,6 +254,38 @@ class Provet(unittest.TestCase):
         self.assertEqual(prova(k, Sida())['utfall'], 'hinder')
         self.assertEqual(len(k.anrop), pvm.MAX_VARV)
 
+    def test_tiden_galler_aven_handlingar_och_aterskapande(self):
+        t = [0]
+
+        class Seg(Sida):
+            def gor(self, s):
+                t[0] += 40
+                return super().gor(s)
+        u = prova(Klient(gor(*ALLT), dom([FEL])), Seg(dubbel=True), tid_s=250, now=lambda: t[0])
+        self.assertEqual(u['utfall'], 'hinder')  # felet hann inte göras om: varken ja eller nej
+        self.assertLessEqual(t[0], 290)
+        t[0] = 0
+        u = prova(Klient(gor(*ALLT * 5)), Seg(), ('openai', 'xiaomi_mimo'), tid_s=250, now=lambda: t[0])
+        self.assertEqual(u['utfall'], 'hinder')
+        self.assertLessEqual(t[0], 290)
+
+    def test_sida_som_fastnar_igen_underkanns_annars_hinder(self):
+        class Fast(Sida):
+            ganger = 9
+
+            def gor(self, s):
+                if s == BOKA and self.ganger:
+                    self.ganger -= 1
+                    raise pvm.SidanFastnade('sidan slutade svara')
+                return super().gor(s)
+        u = prova(Klient(gor(FYLL, BOKA)), Fast())
+        self.assertEqual(u['utfall'], 'underkand')
+        self.assertIn('Sidan slutar svara efter: klicka "Boka"', u['motivering'])
+        self.assertIn('fyll i "Namn"', u['motivering'])
+        sida = Fast()
+        sida.ganger = 1
+        self.assertEqual(prova(Klient(gor(FYLL, BOKA)), sida)['utfall'], 'hinder')
+
     def test_utan_forutsattningar_blir_det_hinder_utan_kostnad(self):
         k = Klient(dom())
         for kw in ({'binar': None}, {'tid_s': pvm.MIN_TID_S - 1}, {'tak_sek': 0.5}, {'familjer': ()}):
@@ -261,7 +303,8 @@ class Provet(unittest.TestCase):
 
 
 SIDA = """<!doctype html><meta charset="utf-8"><title>Boka</title><label for="n">Namn</label><input id="n">
-<button id="b">Boka</button><a href="https://annan.example/kassa">Betala</a><ul id="l"></ul><script>
+<button id="b">Boka</button><a href="https://annan.example/kassa">Betala</a>
+<a href="/ut">Kassan</a><a href="/ut" target="_blank">Ny flik</a><a href="/till-ut">Via</a><button onclick="while(1);">Fastna</button><ul id="l"></ul><script>
 b.onclick = () => fetch('/api?n=' + encodeURIComponent(n.value)).then(r => r.ok && l.append(
   Object.assign(document.createElement('li'), {textContent: n.value})));</script>"""
 
@@ -269,8 +312,17 @@ b.onclick = () => fetch('/api?n=' + encodeURIComponent(n.value)).then(r => r.ok 
 @unittest.skipUnless(importlib.util.find_spec('playwright') and bv.chrome(), 'Playwright och Chrome saknas')
 class RiktigChrome(unittest.TestCase):
     def setUp(self):
+        self.besok = besok = []
+
         class H(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                besok.append((self.headers['Host'], self.path))
+                if self.path in ('/ut', '/till-ut'):
+                    self.send_response(303)
+                    self.send_header('Location', f'http://localhost:{self.server.server_address[1]}/kassa'
+                                     if self.path == '/ut' else '/ut')
+                    self.send_header('Content-Length', '0')
+                    return self.end_headers()
                 api = self.path.startswith('/api')
                 time.sleep(0.2 if api else 0)
                 self.send_response(500 if api and len(self.path) > 300 else 200)
@@ -287,7 +339,7 @@ class RiktigChrome(unittest.TestCase):
         threading.Thread(target=s.serve_forever, daemon=True).start()
         self.addCleanup(s.server_close)
         self.addCleanup(s.shutdown)
-        self.w = pvm.Webblasare(f'http://127.0.0.1:{s.server_address[1]}/', bv.chrome())
+        self.w = pvm.Webblasare(f'http://127.0.0.1:{s.server_address[1]}', bv.chrome())
         self.addCleanup(self.w.stang)
 
     def test_barnprocessen_gor_stegen_och_ser_felen(self):
@@ -305,6 +357,28 @@ class RiktigChrome(unittest.TestCase):
         ut = self.w.gor({'gor': 'klicka', 'mal': 'Betala'})
         self.assertTrue(ut['utlankar'])
         self.assertEqual(ut['sokvag'], '/')
+
+    def test_omdirigering_till_en_annan_vard_stoppas(self):
+        """/ut svarar 303 till en annan värd, som en kassa gör."""
+        self.w.ny('zp1')
+        for s in ({'gor': 'klicka', 'mal': 'Kassan'}, {'gor': 'ga_till', 'mal': '/ut'}, {'gor': 'klicka', 'mal': 'Via'}):
+            svar = self.w.gor(s)
+            self.assertEqual((svar['ok'], svar['sokvag'], svar['titel']), (True, '/', 'Boka'), (s, svar['fel']))
+            self.assertTrue(svar['utlankar'], s)
+        self.assertEqual([b for b in self.besok if b[0].startswith('localhost')], [])
+        # En ny flik kan hinna laddas, men stängs utan att användas; produktens sida är kvar.
+        self.assertEqual(self.w.gor({'gor': 'klicka', 'mal': 'Ny flik'})['titel'], 'Boka')
+        self.assertTrue(self.w.gor(FYLL)['ok'])
+
+    def test_sida_som_fastnar(self):
+        orig = pvm.ANROP_S
+        pvm.ANROP_S = 12
+        self.addCleanup(setattr, pvm, 'ANROP_S', orig)
+        self.w.ny('zp1')
+        with self.assertRaises(pvm.SidanFastnade):
+            self.w.gor({'gor': 'klicka', 'mal': 'Fastna'})
+        self.w.starta_om()
+        self.assertTrue(self.w.ny('zp2')['ok'])
 
 
 if __name__ == '__main__':

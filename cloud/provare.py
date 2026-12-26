@@ -12,7 +12,8 @@ Tre regler gör svaret pålitligt, och koden prövar dem, inte modellen:
 - Går provet inte att göra (ingen modell, ingen webbläsare, tiden slut) är svaret "hinder", varken ja eller nej.
 
 Modellen når bara verktygen nedan. Webbläsaren är 437:s: en egen process med tom miljö, hård tidsgräns och bara
-projektets egen värd. Länkar till andra värdar (till exempel kassan) öppnas aldrig, så inget köp kan göras.
+projektets egen värd. Sidbyten till andra värdar (till exempel kassan) stoppas, även omdirigeringar, så inget köp kan
+göras. Sidans egna anrop till andra värdar, till exempel dess databas, går fram som för en vanlig besökare.
 """
 import json
 import os
@@ -52,6 +53,7 @@ MAX_SAMTAL = 90_000        # tecken; därefter kortas gamla sidlägen
 MAX_NEKADE = 3             # så många gånger får utlåtandet kompletteras
 MAX_FEL = 3
 MAX_STEG = 15              # steg för att återskapa ett fel
+MIN_SIDOR = 4              # så många egna sidor ska ha öppnats (om de finns) innan en del kan sakna något att prova
 LANGT = 1000               # tecken; så långt ska minst ett värde vara
 MAX_VARDE = 20_000
 STEG_MS = 8_000
@@ -68,6 +70,7 @@ GRUND = {
 }
 BEVIS = ('syns', 'syns_inte', 'serverfel', 'skriptfel')
 UNIK = '{unik}'
+START = {'gor': 'ga_till', 'mal': '/', 'start': True}  # loggens rad när en ny webbläsare öppnar startsidan
 EPOST = re.compile(r'[^\s@]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)', re.I)
 SOKVAG = re.compile(r'^/(?!/)[^\s\\]{0,500}$')
 
@@ -233,9 +236,17 @@ def saknade_handlingar(logg, prov):
     knappar = any(svar.get('knappar') for _, svar in logg)
     gjorda = [s for s, svar in logg if svar.get('ok')]
     klick = [s for s in gjorda if s['gor'] in ('klicka', 'avbryt') or s == {'gor': 'tangent', 'mal': 'Enter'}]
+    besokta = {urlsplit(svar.get('sokvag') or '/').path for _, svar in logg}
+    ooppnade = {e for _, svar in logg for e in svar.get('egna') or []} - besokta
     ut = []
     if resultat['krav'] == 'ej_tillampligt':
         ut.append('krav kan inte vara ej_tillampligt')
+    # logg[0] är startsidan, som öppnas innan modellen har gjort något.
+    if resultat['krav'] == 'gick' and (falt or knappar or ooppnade) and not any(
+            svar.get('ok') and s['gor'] in ('ga_till', 'klicka', 'fyll_i', 'tangent', 'avbryt') for s, svar in logg[1:]):
+        ut.append('krav: ingenting har gjorts på sidan')
+    if 'ej_tillampligt' in resultat.values() and ooppnade and len(besokta) < MIN_SIDOR:
+        ut.append('ej_tillampligt: öppna sidans egna länkar först, till exempel ' + ', '.join(sorted(ooppnade)[:3]))
     if resultat['konstiga_varden'] == 'ej_tillampligt' and falt:
         ut.append('konstiga_varden: sidan har fält att fylla i')
     if resultat['konstiga_varden'] == 'gick':
@@ -329,16 +340,33 @@ class WebblasarFel(Exception):
     pass
 
 
+class SidanFastnade(WebblasarFel):
+    """Webbläsaren svarade inte efter en handling. Händer det igen med samma steg är det produktens fel."""
+
+
+class TidenSlut(Exception):
+    pass
+
+
 class Webblasare:
     """Barnprocessen: en rad JSON in, en rad JSON ut. ny() börjar om med en tom webbläsare och ett nytt unikt ord."""
 
     def __init__(self, bas, binar, ua='', python=sys.executable):
         self.bas = bas
+        self._start = ({'bas': bas, 'binar': binar, 'ua': ua}, python)
+        self._oppna()
+
+    def _oppna(self):
+        start, python = self._start
         self._p = subprocess.Popen([python, '-I', str(Path(__file__).resolve()), '--barn'], stdin=subprocess.PIPE,
                                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True,
                                    env={'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': '/tmp'})
         self._rest = b''
-        self._skicka({'bas': bas, 'binar': binar, 'ua': ua})
+        self._skicka(start)
+
+    def starta_om(self):
+        self.stang()
+        self._oppna()
 
     def _skicka(self, data):
         try:
@@ -348,6 +376,8 @@ class Webblasare:
             while b'\n' not in self._rest:
                 klar, _, _ = select.select([self._p.stdout], [], [], max(0, slut - time.monotonic()))
                 bit = os.read(self._p.stdout.fileno(), 65536) if klar else b''
+                if not klar and data.get('gor') not in (None, 'ny'):
+                    raise SidanFastnade('sidan slutade svara')
                 if not bit:
                     raise WebblasarFel('webbläsaren svarade inte' if not klar else 'webbläsaren stannade')
                 self._rest += bit
@@ -383,7 +413,7 @@ def lagestext(svar):
     rader = [] if svar.get('ok') else ['Handlingen gick inte: ' + str(svar.get('fel'))]
     rader.append(f"Sida: {svar.get('sokvag')} – {svar.get('titel') or 'utan titel'}")
     for nyckel, namn in (('serverfel', 'Serverfel'), ('skriptfel', 'Skriptfel'), ('nekade', 'Svar 400–499'),
-                         ('dialoger', 'Dialogruta'), ('utlankar', 'Länk till annan webbplats, öppnades inte')):
+                         ('dialoger', 'Dialogruta'), ('utlankar', 'Ledde till en annan webbplats, som inte öppnades')):
         if svar.get(nyckel):
             rader.append(namn + ': ' + '; '.join(svar[nyckel][:5]))
     if svar.get('for_bred'):
@@ -396,13 +426,36 @@ def lagestext(svar):
     return '\n'.join(rader)
 
 
-def aterskapa(w, fel, unik):
-    """Gör om felets steg i en ny webbläsare. (True, None) när felet syns igen, annars (False, varför)."""
+def fastnar_igen(w, logg, steg, unik, slut, now):
+    """Sidan slutade svara efter steg. Felet när samma steg från startsidan ger samma sak i en ny webbläsare, annars None."""
+    borjan = max(i for i, (s, _) in enumerate(logg) if s == START)
+    alla = [s for s, svar in logg[borjan + 1:] if svar.get('ok')] + [steg]
+    w.starta_om()
+    if not w.ny(unik).get('ok'):
+        return None
+    for i, s in enumerate(alla):
+        if now() >= slut:
+            raise TidenSlut
+        try:
+            w.gor(s)
+        except SidanFastnade:
+            return {'del': 'krav', 'grund': 'krasch', 'rubrik': f'Sidan slutar svara efter: {beskriv(s)}.',
+                    'forvantat': 'Sidan svarar.', 'hande': f'Inget svar på {ANROP_S} sekunder, två gånger av två.',
+                    'steg': alla[:i + 1][-MAX_STEG:]}
+    return None
+
+
+def aterskapa(w, fel, unik, slut=float('inf'), now=time.monotonic):
+    """Gör om felets steg i en ny webbläsare. (True, None) när felet syns igen, annars (False, varför).
+
+    Tar tiden slut kastas TidenSlut: ett fel som inte hann prövas är varken bekräftat eller avfärdat."""
     svar = w.ny(unik)
     if not svar.get('ok'):
         return False, 'startsidan öppnades inte: ' + str(svar.get('fel'))
     server, skript = list(svar.get('serverfel') or []), list(svar.get('skriptfel') or [])
     for n, s in enumerate(fel['steg'], 1):
+        if now() >= slut:
+            raise TidenSlut
         svar = w.gor(s)
         server += svar.get('serverfel') or []
         skript += svar.get('skriptfel') or []
@@ -462,7 +515,7 @@ def _korta(messages):
 
 def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
     """En modellfamiljs prov. Ger {'prov', 'fel', 'obekraftade', 'logg', 'varv'} eller {'hinder': varför}."""
-    logg, nekade, provat = [({'gor': 'ga_till', 'mal': '/'}, start)], 0, {}
+    logg, nekade, provat = [(START, start)], 0, {}
     messages = [{'role': 'user', 'content': text + '\n\n## Startsidan är öppen\n' + lagestext(start)}]
     for varv in range(1, MAX_VARV + 1):
         if client.total_sek >= tak_sek:
@@ -485,8 +538,19 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
                 steg, orsak = ett_steg(c.get('input'))
                 if orsak:
                     ut = 'nekad: ' + orsak
+                elif now() >= slut:
+                    return {'hinder': 'tiden för provet tog slut'}
                 else:
-                    lage = w.gor(steg)
+                    try:
+                        lage = w.gor(steg)
+                    except SidanFastnade:
+                        try:
+                            f = fastnar_igen(w, logg, steg, unik(300), slut, now)
+                        except TidenSlut:
+                            return {'hinder': 'tiden för provet tog slut'}
+                        if f is None:
+                            raise
+                        return {'prov': [], 'fel': [f], 'obekraftade': [], 'logg': logg, 'varv': varv}
                     logg.append((steg, lage))
                     ut = lagestext(lage)
             elif c.get('name') == 'utlatande' and len(anrop) > 1:
@@ -498,15 +562,23 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
                 if not brister:
                     for f in fel:
                         nyckel = json.dumps([f['steg'], f['bevis']], sort_keys=True)
-                        if nyckel not in provat:
-                            provat[nyckel] = aterskapa(w, f, unik(100 + len(provat)))
+                        try:
+                            if nyckel not in provat:
+                                provat[nyckel] = aterskapa(w, f, unik(100 + len(provat)), slut, now)
+                        except TidenSlut:
+                            if bekraftade:
+                                break
+                            return {'hinder': 'tiden för provet tog slut innan felet hann göras om'}
+                        except SidanFastnade:  # att sidan fastnar när stegen görs om är också ett fel
+                            w.starta_om()
+                            provat[nyckel] = (True, None)
                         syns, varfor = provat[nyckel]
                         (bekraftade if syns else obekraftade).append(f if syns else {**f, 'varfor': varfor})
                     if bekraftade or not obekraftade or nekade >= MAX_NEKADE:
                         return {'prov': prov, 'fel': bekraftade, 'obekraftade': obekraftade, 'logg': logg, 'varv': varv}
                     brister = [f"felet \"{o['rubrik']}\" kunde inte återskapas: {o['varfor']}. Rätta stegen eller beviset, "
                                'eller ta bort felet om det inte var ett fel' for o in obekraftade]
-                    logg.append(({'gor': 'ga_till', 'mal': '/'}, w.ny(unik(200 + nekade))))
+                    logg.append((START, w.ny(unik(200 + nekade))))
                     brister.append('webbläsaren är omstartad på startsidan')
                 nekade += 1
                 if nekade > MAX_NEKADE:
@@ -548,6 +620,17 @@ def rapport(order, u, modell, kostnad, sekunder):
     return '\n'.join(ut + ['', '</details>'])[:30_000]
 
 
+def forhinder(binar, familjer, tak_sek, tid_s):
+    """Varför provet inte ens kan börja, eller None. Prövas före mergen med tiden för publiceringen avdragen."""
+    if not binar:
+        return 'Provaren kunde inte starta: ingen webbläsare i körningen'
+    if not familjer:
+        return 'Provaren kunde inte starta: ingen modell i en annan familj än byggarens'
+    if tid_s < MIN_TID_S or tak_sek < 1:
+        return 'Provaren kunde inte starta: för lite tid eller pengar kvar för delen'
+    return None
+
+
 def prova(order, underlag, client, familjer, url, *, binar, ua='', tak_sek=MAX_SEK, tid_s=MAX_TID_S, run_id=0,
           webblasare=Webblasare, sleep=time.sleep, now=time.monotonic):
     """Provet av en publicerad del: {'utfall': 'godkand'|'underkand'|'hinder', 'motivering', 'rapport', 'fynd', 'modell',
@@ -561,14 +644,15 @@ def prova(order, underlag, client, familjer, url, *, binar, ua='', tak_sek=MAX_S
                 'kostnad_sek': round(client.total_sek - fore, 4), 'sekunder': round(now() - borjan), **mer}
     if not fpm.ADRESS.fullmatch(url or ''):
         return ut('hinder', 'Provaren kunde inte starta: adressen är ogiltig')
-    if not binar:
-        return ut('hinder', 'Provaren kunde inte starta: ingen webbläsare i körningen')
-    if tid_s < MIN_TID_S or tak_sek < 1:
-        return ut('hinder', 'Provaren kunde inte starta: för lite tid eller pengar kvar för delen')
+    skal = forhinder(binar, familjer, tak_sek, tid_s)
+    if skal:
+        return ut('hinder', skal)
     slut, skal = borjan + min(tid_s, MAX_TID_S), []
     text = kravtext(order, underlag)
-    for i, familj in enumerate(familjer or []):
+    for i, familj in enumerate(familjer):
         w = None
+        if i and now() >= slut:
+            break
 
         def unik(n, i=i):
             return f'zp{run_id % 100000}{order["forsok"]}{i}n{n}'
@@ -624,6 +708,8 @@ LAS = r"""() => {
       return '"' + namn(e) + '" (' + typ + (e.required ? ', krävs' : '') + (e.disabled ? ', avstängt' : '') + ') = "' + v + '"' + val; }),
     knappar: lista('button, input[type=submit], input[type=button], [role=button]', e =>
       '"' + kort(e.innerText || e.value || namn(e), 80) + '"' + (e.disabled ? ' (avstängd)' : '')),
+    egna: [...new Set([...document.querySelectorAll('a[href]')].filter(e => syns(e) && e.host === location.host
+      && e.pathname !== location.pathname).map(e => e.pathname))].slice(0, 50),
     lankar: lista('a[href]', e => '"' + kort(e.innerText || namn(e), 60) + '" → ' + kort(e.getAttribute('href'), 80)),
   };
 }"""
@@ -638,6 +724,7 @@ class Session:
         self.kontext = self.sida = None
         self.unik = ''
         self.handelser = {}
+        self.egen = bas + '/'  # senaste adressen på produktens egen värd
         self.pagar = set()  # anrop från sidan som inte har fått svar
 
     def ny(self, unik):
@@ -646,6 +733,7 @@ class Session:
         self.unik = unik
         self._tom()
         self.pagar = set()
+        self.egen = self.bas + '/'
         self.kontext = self.webblasare.new_context(user_agent=self.ua or None, locale='sv-SE',
                                                    timezone_id='Europe/Stockholm', accept_downloads=False)
         # Besöksräknaren (projektmall/zeus-besok.js) följer Do Not Track: provet ska inte synas som ett besök.
@@ -677,6 +765,34 @@ class Session:
         else:
             rutt.continue_()
 
+    def _spara(self, sida):
+        """Stoppar även omdirigeringar till en annan värd. route() ser bara den första adressen, Chromes Fetch ser alla."""
+        cdp = self.kontext.new_cdp_session(sida)
+        ram = cdp.send('Page.getFrameTree')['frameTree']['frame']['id']
+
+        def pausad(h):
+            ute = h.get('frameId') == ram and urlsplit(h['request']['url']).hostname != self.vard
+            try:
+                if ute:
+                    self._notera('utlankar', h['request']['url'].split('?', 1)[0])
+                    cdp.send('Fetch.failRequest', {'requestId': h['requestId'], 'errorReason': 'BlockedByClient'})
+                else:
+                    cdp.send('Fetch.continueRequest', {'requestId': h['requestId']})
+            except Exception:  # sidan stängdes under tiden
+                pass
+        cdp.on('Fetch.requestPaused', pausad)
+        cdp.send('Fetch.enable', {'patterns': [{'urlPattern': '*', 'resourceType': 'Document'}]})
+
+    def _hemma(self):
+        """Ser till att sidan är produktens egen. Ett stoppat sidbyte lämnar webbläsarens felsida efter sig."""
+        if urlsplit(self.sida.url).hostname == self.vard:
+            self.egen = self.sida.url
+            return True
+        if self.sida.url.startswith('http'):
+            self._notera('utlankar', self.sida.url.split('?', 1)[0])
+        self.sida.goto(self.egen, wait_until='load', timeout=20_000)
+        return urlsplit(self.sida.url).hostname == self.vard
+
     def _svar(self, svar):
         if svar.status >= 400 and urlsplit(svar.url).hostname == self.vard:
             self._notera('serverfel' if svar.status >= 500 else 'nekade',
@@ -687,6 +803,7 @@ class Session:
         sida.set_default_timeout(STEG_MS)
         sida.on('pageerror', lambda e: self._notera('skriptfel', getattr(e, 'message', e)))
         sida.on('dialog', self._dialog)
+        self._spara(sida)
         self.sida = sida
 
     def _dialog(self, dialog):
@@ -698,7 +815,8 @@ class Session:
         try:
             svar = self.sida.goto(self.bas + '/', wait_until='load', timeout=20_000)
         except Exception as exc:
-            return {'ok': False, 'fel': 'sidan öppnades inte (' + type(exc).__name__ + ')', 'status': None}
+            return {'ok': False, 'fel': 'startsidan skickar vidare till en annan webbplats' if self.handelser['utlankar']
+                    else 'sidan öppnades inte (' + type(exc).__name__ + ')', 'status': None}
         self._lugn()
         return {'ok': True, 'status': svar.status if svar else None, **self._lage()}
 
@@ -718,7 +836,10 @@ class Session:
                     extra.set_default_timeout(STEG_MS)
                     extra.on('pageerror', lambda e: self._notera('skriptfel', getattr(e, 'message', e)))
                     extra.on('dialog', self._dialog)
-                else:
+                    self._spara(extra)
+                else:  # en ny flik som omdirigeras kan hinna laddas, men den används aldrig
+                    if extra.url.startswith('http'):
+                        self._notera('utlankar', extra.url.split('?', 1)[0])
                     extra.close()
 
     def _lage(self):
@@ -729,7 +850,7 @@ class Session:
             except Exception:  # sidan byttes medan den lästes
                 self.sida.wait_for_timeout(500)
         else:
-            lage = {'titel': '', 'text': '', 'falt': [], 'knappar': [], 'lankar': [], 'for_bred': False}
+            lage = {'titel': '', 'text': '', 'falt': [], 'knappar': [], 'lankar': [], 'egna': [], 'for_bred': False}
         delar = urlsplit(self.sida.url)
         return {**lage, **self.handelser, 'sokvag': delar.path + ('?' + delar.query if delar.query else '')}
 
@@ -749,12 +870,20 @@ class Session:
             return {'ok': False, 'fel': 'ingen sida är öppen'}
         fel = None
         try:
+            if not self._hemma():
+                raise RuntimeError('produktens egen sida gick inte att öppna')
             self._utfor({**s, 'mal': s['mal'].replace(UNIK, self.unik)} if 'mal' in s else s)
         except Exception as exc:
             namn = type(exc).__name__
             fel = ('hittades inte, eller gick inte att använda, inom 8 sekunder' if namn == 'TimeoutError'
                    else ' '.join(str(exc).split())[:200] or namn)
         self._lugn()
+        try:
+            if urlsplit(self.sida.url).hostname != self.vard:
+                self._hemma()
+                self._lugn()
+        except Exception as exc:
+            fel = fel or 'produktens egen sida gick inte att öppna igen (' + type(exc).__name__ + ')'
         return {'ok': fel is None, 'fel': fel, **self._lage()}
 
     def _utfor(self, s):

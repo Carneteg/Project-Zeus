@@ -61,11 +61,11 @@ En spärr i taget, och leveransen mäts efter varje.
 - **Varför:** kravprovet (435) läser filer och flödesprovet (437) gör bara de steg planeraren skrev. Ingen använde den färdiga produkten, så en del kunde godkännas utan att någon hade provkört den.
 - **När:** efter granskningen, mergen och Vercels produktionsdeploy, men före `zeus_byggorder_granskad`. Nästa del startar inte och planen blir inte klar förrän provet går igenom. 437 och leveranskvittot körs efteråt, som förut.
 - **Provet (`cloud/provare.py`):** en modell från en annan familj än byggaren styr Chrome steg för steg. Fast testlista: orderns krav, konstiga och mycket långa värden, avbrott mitt i, samma sak två gånger. Vid planens sista del prövas hela produktens krav.
-- **Koden avgör, inte modellen:** ett ja kräver att handlingarna verkligen gjordes (webbläsarens logg). Ett fel räknas bara om det har en grund (ett krav citeras ordagrant) och Zeus kan återskapa det i en ny webbläsare med samma steg.
+- **Koden avgör, inte modellen:** ett ja kräver att handlingarna verkligen gjordes (webbläsarens logg), och att sidans egna länkar har öppnats innan något räknas som ej tillämpligt. Ett fel räknas bara om det har en grund (ett krav citeras ordagrant) och Zeus kan återskapa det i en ny webbläsare med samma steg.
 - **Nej:** delen underkänns med felet och stegen i motiveringen, och `zeus_byggorder_granskad` lägger en rättning. Högst `bygge.max_rattningar` (2), alltså tre varv, sedan stopp.
-- **Provet går inte att göra** (ingen modell, ingen webbläsare, tiden eller pengarna slut): varken ja eller nej. Hindret anmäls (365). Går underlaget inte att läsa mergas inget.
+- **Provet går inte att göra** (ingen modell, ingen webbläsare, tiden eller pengarna slut): varken ja eller nej. Hindret anmäls (365). Underlag, webbläsare, modell, tid och pengar prövas före mergen; saknas något mergas inget.
 - **Fel som inte gick att återskapa** stoppar inte. De blir ett ärende (508, `bevis_saknas`).
-- **Gränser:** högst 60 svar, 12 minuter och 15 kr per prov, inom orderns högsta kostnad och jobbets tid. Bara projektets egen värd; länkar till kassan öppnas inte. E-post bara till `@example.com`. Provet räknas inte som besök.
+- **Gränser:** högst 60 svar, 12 minuter och 15 kr per prov, inom orderns högsta kostnad och jobbets tid. Sidbyten till andra värdar stoppas, även omdirigeringar till en kassa; en ny flik dit stängs utan att användas. Sidans egna anrop till andra värdar, till exempel dess databas, går fram. E-post bara till `@example.com`. Provet räknas inte som besök.
 - **Uppmätt lokalt 2026-12-26** (syntetisk bokningssida, riktig modell, inte genom Växeln): den hela sidan fick ja 3 av 3, sidan med dubbla bokningar nej 3 av 3, räknefel, krasch och nere nej 1 av 1 var. 0,47–0,77 kr och 96–185 s per prov.
 
 ### Kända begränsningar
@@ -73,4 +73,5 @@ En spärr i taget, och leveransen mäts efter varje.
 - En trasig version ligger ute tills rättningen är klar. Vercel bygger inga förhandsversioner för `zeus/p-…`-grenarna, så delen kan inte provas före publiceringen utan en ny Vercel-koppling (Tobias beslut).
 - Provaren lämnar provrader ("Zeus prov …") i produktens data, eftersom den använder den riktiga produkten.
 - Avbryts jobbet mellan mergen och provets svar är delen mergad men inte godkänd, och ordern kan byggas igen.
+- Uppstår hindret först efter mergen är delen mergad och ordern stoppad. Då finns ingen väg att bara köra om provet; delen läggs om för hand.
 - Sidor bakom inloggning provas bara så långt en ny besökare kommer.
