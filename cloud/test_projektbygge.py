@@ -132,6 +132,10 @@ class Ordern(unittest.TestCase):
         # Bara ägaren kan ge det här, eller så prövas det inte i en del (K1_SLUTFEL). 404-prov gäller bara den publika sidan.
         agaren = {'DPIA', 'S11', 'projektklass eller skuggläge', '404-prov', 'länkens ägare eller svar', 'strategi ',
                   *pp.K1_SLUTFEL}
+        handel = kalla[kalla.index('handel = fel if'):kalla.index("if kravnamn == 'erbjudande'")]
+        handelsfel = set(re.findall(r"\('([^']+)',\s*r?'", handel))
+        self.assertEqual(len(handelsfel), 4)
+        fel |= handelsfel
         text = pb.k1_md('polymorphic')
         namn = {n for n, _ in (*pb.K1_MATT, *pb.k1_paket('polymorphic'))} | {'startsida', 'standardsida', 'datakallor.json'}
         self.assertEqual({f for f in fel - agaren if f.strip() not in namn and f'`{f}`' not in text}, set())
@@ -139,12 +143,35 @@ class Ordern(unittest.TestCase):
             self.assertIn(f'`{rubrik}`', text)
         # Värdena som ordern anger är de som kontrollen läser. Ändras kontrollen ska ordertexten ändras med den.
         for uttryck in ("rad['source'] == '/(.*)'", "!= 'nosniff'", "frame-ancestors 'none'", "k['maxalder_timmar'] > 0",
-                        "b'user-agent:'", "b'<urlset'", "konfig.get('cleanUrls')", 'footer [data-avsandare]', 'antal > 3',
+                        "b'user-agent:'", "b'<urlset'", "konfig.get('cleanUrls')", 'footer [data-avsandare]', 'if antal > 3:',
+                        r'avregistrera|unsubscribe|checkout|betal', r'inaktuell|säsongsläge|\d+ (?:timmar|dagar) (?:gammal|sedan)',
+                        "p['tid'][:10] not in rad", r'köp|beställ|erbjudande|prenumerera', r'inga?|ingen|inget|saknas|inte',
                         "'meta[name=description]','link[rel=canonical]','link[rel~=icon]'",
                         "['title','image','description','url','type']", 'cm|mm|°C|kWh|öre/kWh|kr/kWh|°|m/s',
                         'badprov|mätvärde|spotpris', "meta'][2].startswith(bas + '/')", "meta'][5].startswith(bas + '/')"):
             self.assertIn(uttryck, kalla)
         self.assertIs(pp.produktionsadress, pb.produktionsadress)
+
+    def test_matvarde_enligt_ordern_klarar_kontrollen(self):
+        from datetime import datetime, timezone
+        nu = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+        kallor = [{'kalla': 'Mätkällan', 'licens': 'CC0', 'maxalder_timmar': 24, 'kallangivelse': True}]
+
+        def fel(tid, slut):
+            rad = 'Mätkällan: 18 °C vid ytan, ' + slut
+            punkt = {'kalla': 'Mätkällan', 'enhet': '°C', 'referens': 'vid ytan', 'tid': tid, 'text': rad}
+            return pb.k1.datafel(rad + ' Licens CC0', [punkt], kallor, nu)
+        self.assertEqual(fel('2026-12-26T09:00:00+01:00', '2026-12-26.'), set())
+        self.assertEqual(fel('2026-12-20T09:00:00+01:00', '2026-12-20, inaktuell.'), set())
+        for tid, slut in (('2026-12-26T09:00:00', '2026-12-26.'), ('2026-12-26T09:00:00+01:00', '26 december 2026.'),
+                          ('2026-12-20T09:00:00+01:00', '2026-12-20.'), ('2026-12-27T09:00:00+01:00', '2026-12-27.')):
+            with self.subTest(tid=tid, slut=slut):
+                self.assertEqual(fel(tid, slut), {'datafärskhet'})
+        with mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': json.dumps(
+                {'polymorphic': {'mottagare': ['https://exempel.se/anmal']}})}, clear=True):
+            text = pb.k1_md('polymorphic')
+        self.assertIn('(`https://exempel.se/anmal`)', text)
+        self.assertIn('Betallänken från verktyget `betallank` är godkänd', text)
 
     def test_en_sida_som_foljer_ordern_klarar_kontrollen(self):
         bas = pb.produktionsadress('polymorphic')
