@@ -30,9 +30,11 @@ begin
     order by b.project_id
   loop
     begin
+      -- FOR UPDATE hindrar också att nya planer eller återställningar refererar till
+      -- projektet mellan kontroll och avslut. FOR SHARE räcker inte för främmande nycklar.
       -- Lås projektet och bygget innan planen läses. Lämna upptagna rader till nästa varv.
       perform 1 from public.board_projects bp where bp.id = p and bp.status = 'aktiv'
-        and bp.phase not in ('Pausat','Avvecklat') for share skip locked;
+        and bp.phase not in ('Pausat','Avvecklat') for update skip locked;
       continue when not found or public.zeus_projekt_pausar(p) is not false;
       select b.senaste_commit into befintlig_sha from public.zeus_projektbyggen b where b.project_id = p and b.status = 'bygger'
         and b.klar_at is null for update skip locked;
@@ -43,8 +45,10 @@ begin
        where x.project_id = p and x.status = 'klar' and x.beslutad_at is not null
          and not exists (select 1 from public.zeus_byggplaner y
            where y.project_id = p and y.version > x.version)
-       for share skip locked;
+       for update skip locked;
       continue when not found;
+      continue when exists (select 1 from public.zeus_byggorder o
+        where o.plan_id = plan and public.zeus_kanvas_blockerar(o.id));
       kv := public.zeus_projektslut_kvitton_390(p, plan);
       continue when kv ->> 'slutlig_mergad_sha' is null
         or (befintlig_sha is not null and befintlig_sha <> (kv ->> 'slutlig_mergad_sha'))

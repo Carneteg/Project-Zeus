@@ -5,19 +5,22 @@ begin;
 create temp table prov520(namn text primary key, pid uuid default gen_random_uuid(), plan uuid default gen_random_uuid(),
                          tidigare uuid default gen_random_uuid(), sista uuid default gen_random_uuid()) on commit drop;
 insert into prov520(namn) values ('sen'),('uppehåll'),('överlapp'),('falskt krav'),('inget avslut'),
-  ('pausad'),('annan version'),('nyare plan'),('återställd'),('inget slutkvitto');
+  ('stoppad del'),('pausad'),('pausar'),('annan version'),('nyare plan'),('återställd'),('inget slutkvitto');
 set local session_replication_role = replica;
 update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
 insert into board_projects(id,name,thesis,status,phase,next_action)
-select pid,'Test 520 ' || pid,'Test 520',case when namn='pausad' then 'pausad' else 'aktiv' end,'Validering','Test' from prov520;
+select pid,'Test 520 ' || pid,'Återkontroll 520',case when namn='pausad' then 'pausad' else 'aktiv' end,'Validering','Test' from prov520;
+insert into zeus_projekt_paus(project_id,lage,fas_fore) select pid,'pausar','Validering' from prov520 where namn='pausar';
 insert into zeus_projektbyggen(project_id,slug,status,url,publicerad_at)
 select pid,'test-'||left(pid::text,8),'bygger','https://zeus-prov-520.vercel.app',now() from prov520;
 update zeus_projektbyggen set senaste_commit=repeat('d',40)
  where project_id in (select pid from prov520 where namn='annan version');
 insert into zeus_byggplaner(id,project_id,version,delar,total_sek,sha256,status,motivering,beslutad_at)
-select plan,pid,1,'[{},{}]',10,repeat('5',64),'klar','Test 520',now()-interval '2 days' from prov520;
+select plan,pid,1,'[{},{}]',10,repeat('5',64),'klar','Återkontroll 520',now()-interval '2 days' from prov520;
 insert into zeus_byggplaner(id,project_id,version,delar,total_sek,sha256,status,motivering,beslutad_at)
-select gen_random_uuid(),pid,2,'[{},{}]',10,repeat('6',64),'godkand','Test 520',now() from prov520 where namn='nyare plan';
+select gen_random_uuid(),pid,2,'[{},{}]',10,repeat('6',64),'godkand','Återkontroll 520',now() from prov520 where namn='nyare plan';
+insert into zeus_kanvas_kort(project_id,spar,horisont,status,plan_id,del_nr)
+select pid,'produkt','nu','stoppad',plan,1 from prov520 where namn='stoppad del';
 insert into agent_tasks(id,goal,status,styrkontrakt_version,styrkontrakt_sha256,workspace_id,claimed_at,completed_at)
 select t,'Prov 520',case when t=tidigare then 'running' else 'completed' end,1,repeat('5',64),
        (select id from zeus_workspaces where slug='zeus'),
@@ -25,7 +28,7 @@ select t,'Prov 520',case when t=tidigare then 'running' else 'completed' end,1,r
        case when t=sista then now()-interval '1 min' end
 from prov520 cross join lateral unnest(array[tidigare,sista]) t;
 insert into zeus_byggorder(id,task_id,plan_id,project_id,del_nr,titel,mal,klart_nar,sokvagar,budget_sek,status,pr_nummer,head_sha,verifierad_sha)
-select gen_random_uuid(),case when n=1 then tidigare else sista end,plan,pid,n,'Testdel '||n,'Test 520',
+select gen_random_uuid(),case when n=1 then tidigare else sista end,plan,pid,n,'Testdel '||n,'Återkontroll 520',
        array['CI är grön'],array['ett/a'],10,'godkand',n,repeat(n::text,40),repeat(n::text,40)
 from prov520 cross join generate_series(1,2) n;
 insert into zeus_projekt_besok(id,project_id,typ,sokvag,besokare) overriding system value
