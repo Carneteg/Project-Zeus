@@ -345,8 +345,9 @@ class ForenkladBryggaResor:
         p, errors = self._idag(fore=self.PLAN_JS)
         kort = self._kort(p, 'Har testpersonerna')
         self.assertEqual(kort.locator('.plan-ruta strong').all_inner_texts(), ['Plan 4', 'Plan 5'], 'den plan som gäller står först')
-        self.assertIn('Stoppar plan 4, även de 2 delar som inte är klara', kort.inner_text())
+        self.assertIn('Ersätter plan 4, även de 2 delar som inte är klara', kort.inner_text())
         self.assertIn('Plan 4 gäller fortfarande', kort.inner_text())
+        self.assertIn('Skriv i kommentaren vad som ska ändras', kort.inner_text())
         self.assertTrue(kort.locator('[data-idag-gor="ja"]').is_enabled())
         for width in (320, 390, 1280):
             p.set_viewport_size({'width': width, 'height': 900})

@@ -3106,9 +3106,10 @@ function lasAudit(){
 // Byggplanens fråga (230) lovar i databasen att Zeus väntar 7 dagar efter ett nej utan kommentar. Efter ett stoppat bygge
 // lägger Zeus då inget nytt förslag alls (367), så satsen ersätts med en som stämmer i båda fallen (Tobias 2026-12-23).
 // Bara texten på sidan byts. Alla ytor som visar vid_nej går genom den här funktionen.
+const PLAN_NEJ_KOMMENTAR='Skriv i kommentaren vad som ska ändras, så föreslår Zeus en ny inom ett dygn. Utan kommentar är det inte säkert att det kommer någon ny plan.';
 function vidNejText(v){
  return typeof v==='string'?v.replace('Med en kommentar föreslår Zeus en ny inom ett dygn, med kommentaren som underlag; utan kommentar väntar Zeus 7 dagar.',
-  'Skriv i kommentaren vad som ska ändras, så föreslår Zeus en ny inom ett dygn. Utan kommentar är det inte säkert att det kommer någon ny plan.'):v;
+  PLAN_NEJ_KOMMENTAR):v;
 }
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.
@@ -9236,10 +9237,11 @@ function styrPlanHtml(d){
  const [st,klass]=visad===galler?['Gäller nu','projekt']:STYR_PLAN_STATUS[visad.status];
  let h=topp+'<div class="rad"><b>Plan '+esc(visad.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span></div>'
   +'<p class="plan-stor">'+(visad===forslag?planAntal(delar.length,'ny del','nya delar')+', '+kr(visad.total_sek):planKlara(delar)+' av '+planAntal(delar.length,'del klar','delar klara'))+'</p>'+planStapel(delar)+planVag(visad,delar,atgard);
- const svara='<p>Svara Ja eller Nej på <a href="#idag">Idag</a>.</p>';
+ // Efter ett Ja som väntar (370, 400) är planen kvar som förslag fast frågan är besvarad.
+ const svara='<p>Svara Ja eller Nej på <a href="#idag">Idag</a>. Finns frågan inte där kan du redan ha svarat Ja, och då väntar bytet.</p>';
  if(forslag&&forslag!==visad){
   const f=planFoljd(visad,delar,forslag);
-  h+='<div class="plan-forslag"><div class="rad"><h3>Byt plan?</h3><span class="chip du">Väntar på dig</span></div>'+planJamforHtml(visad,delar,forslag)
+  h+='<div class="plan-forslag"><div class="rad"><h3>Byt plan?</h3></div>'+planJamforHtml(visad,delar,forslag)
    +'<p><b>Ja:</b> '+esc(f.ja)+'</p><p><b>Nej:</b> '+esc(f.nej)+'</p>'+svara
    +'<details class="plan-mer" id="planNya-'+esc(forslag.id)+'"><summary>Visa delarna i plan '+esc(forslag.version)+'</summary>'+planVag(forslag,planDelar(forslag,ordrar))+'</details>'
    +'<details class="plan-mer" id="planVarfor-'+esc(forslag.id)+'"><summary>Varför Zeus föreslår det</summary><p>'+esc(forslag.motivering)+'</p></details></div>';
@@ -9774,7 +9776,8 @@ function planDelar(plan,ordrar,fastnade=null){
   const x={del,ordrar:egna,order:o,lage:'kvar',text:PLAN_LAGE.kvar,fast:null};
   const satt=(lage,text=PLAN_LAGE[lage])=>Object.assign(x,{lage,text});
   if(plan.status==='klar'||o?.status==='godkand')return satt('klar');
-  if(!o)return x;
+  // En spärrad plan (418) startar inga nya delar, så en planerad order där är inte på tur.
+  if(!o||plan.status==='sparrad'&&o.status==='planerad')return x;
   if(o.status==='underkand'||o.status==='stoppad')return satt('fel',o.status==='underkand'?'Underkänd':'Stoppad');
   x.fast=fastnade?.get(o.task_id)||null;
   if(x.fast)return satt('fel');
@@ -9807,13 +9810,14 @@ function planVag(plan,delar,atgard=()=>''){
    +'<details id="planKrav-'+esc(plan.id)+'-'+esc(x.del.nr)+'"><summary>Klart när</summary><ul>'+x.del.klart_nar.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p class="dampad"><code>'+x.del.sokvagar.map(esc).join('</code> <code>')+'</code></p></details></details></li>';
  }).join('')+'</ol>';
 }
-// Vad svaret gör, efter zeus_byggplan_godkann_intern: Ja stoppar allt i den gamla planen som inte är klart och ersätter den.
+// Vad svaret gör, efter zeus_byggplan_godkann_intern: Ja ersätter den gamla planen och stoppar det som inte är klart. Bytet
+// väntar när en del byggs vid en omplanering (370) och när budgeten inte räcker (400); planläget visar inget av det i förväg.
 // Nej avslår bara förslaget. Kostnaden är Zeus beräkning, inte ett tak: omförsök kan kosta mer.
 function planFoljd(gammal,delar,ny){
  const kvar=delar.filter(x=>x.lage!=='klar'),n=ny.delar.length;
  const rest=!kvar.length?'':kvar.length===1?', även del '+kvar[0].del.nr+' som inte är klar':', även de '+kvar.length+' delar som inte är klara';
- return {ja:'Stoppar plan '+gammal.version+rest+'. Zeus bygger sedan '+planAntal(n,'ny del','nya delar')+', beräknat till '+kr(ny.total_sek)+'.',
-  nej:'Avslår förslaget. Plan '+gammal.version+' gäller fortfarande'+(kvar.length?', med '+planAntal(kvar.length,'del','delar')+' kvar':'')+'.'};
+ return {ja:'Ersätter plan '+gammal.version+rest+'. Zeus bygger sedan '+planAntal(n,'ny del','nya delar')+', beräknat till '+kr(ny.total_sek)+'. Bytet kan få vänta på en del som byggs eller på mer budget.',
+  nej:'Avslår förslaget. Plan '+gammal.version+' gäller fortfarande'+(kvar.length?', med '+planAntal(kvar.length,'del','delar')+' kvar':'')+'. '+PLAN_NEJ_KOMMENTAR};
 }
 function planRuta(plan,delar,ny){
  return '<div class="plan-ruta '+(ny?'ny':'galler')+'"><span class="chip '+(ny?'du':'projekt')+'">'+(ny?'Förslag':'Gäller nu')+'</span><strong>Plan '+esc(plan.version)+'</strong>'

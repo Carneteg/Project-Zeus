@@ -87,9 +87,10 @@ function lasAudit(){
 // Byggplanens fråga (230) lovar i databasen att Zeus väntar 7 dagar efter ett nej utan kommentar. Efter ett stoppat bygge
 // lägger Zeus då inget nytt förslag alls (367), så satsen ersätts med en som stämmer i båda fallen (Tobias 2026-12-23).
 // Bara texten på sidan byts. Alla ytor som visar vid_nej går genom den här funktionen.
+const PLAN_NEJ_KOMMENTAR='Skriv i kommentaren vad som ska ändras, så föreslår Zeus en ny inom ett dygn. Utan kommentar är det inte säkert att det kommer någon ny plan.';
 function vidNejText(v){
  return typeof v==='string'?v.replace('Med en kommentar föreslår Zeus en ny inom ett dygn, med kommentaren som underlag; utan kommentar väntar Zeus 7 dagar.',
-  'Skriv i kommentaren vad som ska ändras, så föreslår Zeus en ny inom ett dygn. Utan kommentar är det inte säkert att det kommer någon ny plan.'):v;
+  PLAN_NEJ_KOMMENTAR):v;
 }
 // Ägarbesluten i kön med typ, status, projekt och texterna vid_ja/vid_nej (zeus_agarbeslut, bara dessa kolumner).
 // Kan de inte läsas ges en tom lista: kortet visar då inga förklaringar och ingen stanna-knapp.

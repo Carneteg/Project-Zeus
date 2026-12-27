@@ -40,11 +40,13 @@ assert.equal(lagen(ordrar('byggs'), null).split('|')[1], 'nu:Läget okänt', 'ol
 assert.equal(lagen(ordrar('stoppad'), null).split('|')[1], 'fel:Stoppad');
 assert.equal(lagen([order(44, U(77), 1, 0, 'godkand')], new Map()), 'kvar:Återstår|kvar:Återstår|kvar:Återstår', 'en annan plans order räknas inte');
 
+assert.equal(ctx.delar({ ...gammal, status: 'sparrad' }, ordrar('planerad'), new Map())[1].text, 'Återstår', 'en spärrad plan startar inget');
+
 // Styrning: den godkända planen först, förslaget efter, texten hopfälld.
 let h = visa([ny, gammal], ordrar('byggs'));
 assert(h.indexOf('<b>Plan 4</b>') > 0 && h.indexOf('<b>Plan 4</b>') < h.indexOf('Byt plan?') && h.includes('Gäller nu') && h.includes('1 av 3 delar klara'));
-assert(h.includes('Stoppar plan 4, även de 2 delar som inte är klara. Zeus bygger sedan 2 nya delar, beräknat till 20 kr.'));
-assert(h.includes('Avslår förslaget. Plan 4 gäller fortfarande, med 2 delar kvar.') && h.includes('href="#idag"'));
+assert(h.includes('Ersätter plan 4, även de 2 delar som inte är klara. Zeus bygger sedan 2 nya delar, beräknat till 20 kr. Bytet kan få vänta på en del som byggs eller på mer budget.'));
+assert(h.includes('Avslår förslaget. Plan 4 gäller fortfarande, med 2 delar kvar. Skriv i kommentaren vad som ska ändras') && h.includes('href="#idag"'));
 assert(h.includes('2 försök · kostnad 6 kr · beräknat 10 kr') && h.includes('&lt;b&gt;Ny&lt;/b&gt;') && !h.includes('<b>Ny</b>'));
 for (const t of ['Motivering &lt;4&gt;', 'Byggordrar · 3']) assert(h.indexOf(t) > h.indexOf('id="planHistorik"'), t + ' är hopfällt');
 assert(!/id="planHistorik" open/.test(h) && !h.includes('data-styr-atgard'));
@@ -65,7 +67,7 @@ assert(visa([], []).includes('Ingen byggplan ännu'));
 (async () => {
   // Beslutskortet: bilden bara för ett öppet förslag ur ett läst och giltigt planläge.
   const lage = { planer: [ny, gammal], ordrar: ordrar('byggs'), kvar_sek: 50 }, b = ctx.beslut(lage, ny.id);
-  assert(b.bild.indexOf('Plan 4') < b.bild.indexOf('Plan 5') && b.foljd.ja.startsWith('Stoppar plan 4'));
+  assert(b.bild.indexOf('Plan 4') < b.bild.indexOf('Plan 5') && b.foljd.ja.startsWith('Ersätter plan 4') && b.foljd.nej.includes('Utan kommentar är det inte säkert'));
   assert.equal(ctx.beslut({ ...lage, planer: [ny] }, ny.id).foljd, null, 'utan gällande plan står frågans egna ord kvar');
   assert.equal(ctx.beslut(lage, gammal.id), null);
   assert.equal(ctx.beslut(undefined, ny.id), null);

@@ -177,10 +177,11 @@ function styrPlanHtml(d){
  const [st,klass]=visad===galler?['Gäller nu','projekt']:STYR_PLAN_STATUS[visad.status];
  let h=topp+'<div class="rad"><b>Plan '+esc(visad.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span></div>'
   +'<p class="plan-stor">'+(visad===forslag?planAntal(delar.length,'ny del','nya delar')+', '+kr(visad.total_sek):planKlara(delar)+' av '+planAntal(delar.length,'del klar','delar klara'))+'</p>'+planStapel(delar)+planVag(visad,delar,atgard);
- const svara='<p>Svara Ja eller Nej på <a href="#idag">Idag</a>.</p>';
+ // Efter ett Ja som väntar (370, 400) är planen kvar som förslag fast frågan är besvarad.
+ const svara='<p>Svara Ja eller Nej på <a href="#idag">Idag</a>. Finns frågan inte där kan du redan ha svarat Ja, och då väntar bytet.</p>';
  if(forslag&&forslag!==visad){
   const f=planFoljd(visad,delar,forslag);
-  h+='<div class="plan-forslag"><div class="rad"><h3>Byt plan?</h3><span class="chip du">Väntar på dig</span></div>'+planJamforHtml(visad,delar,forslag)
+  h+='<div class="plan-forslag"><div class="rad"><h3>Byt plan?</h3></div>'+planJamforHtml(visad,delar,forslag)
    +'<p><b>Ja:</b> '+esc(f.ja)+'</p><p><b>Nej:</b> '+esc(f.nej)+'</p>'+svara
    +'<details class="plan-mer" id="planNya-'+esc(forslag.id)+'"><summary>Visa delarna i plan '+esc(forslag.version)+'</summary>'+planVag(forslag,planDelar(forslag,ordrar))+'</details>'
    +'<details class="plan-mer" id="planVarfor-'+esc(forslag.id)+'"><summary>Varför Zeus föreslår det</summary><p>'+esc(forslag.motivering)+'</p></details></div>';

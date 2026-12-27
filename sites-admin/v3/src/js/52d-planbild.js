@@ -19,7 +19,8 @@ function planDelar(plan,ordrar,fastnade=null){
   const x={del,ordrar:egna,order:o,lage:'kvar',text:PLAN_LAGE.kvar,fast:null};
   const satt=(lage,text=PLAN_LAGE[lage])=>Object.assign(x,{lage,text});
   if(plan.status==='klar'||o?.status==='godkand')return satt('klar');
-  if(!o)return x;
+  // En spärrad plan (418) startar inga nya delar, så en planerad order där är inte på tur.
+  if(!o||plan.status==='sparrad'&&o.status==='planerad')return x;
   if(o.status==='underkand'||o.status==='stoppad')return satt('fel',o.status==='underkand'?'Underkänd':'Stoppad');
   x.fast=fastnade?.get(o.task_id)||null;
   if(x.fast)return satt('fel');
@@ -52,13 +53,14 @@ function planVag(plan,delar,atgard=()=>''){
    +'<details id="planKrav-'+esc(plan.id)+'-'+esc(x.del.nr)+'"><summary>Klart när</summary><ul>'+x.del.klart_nar.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p class="dampad"><code>'+x.del.sokvagar.map(esc).join('</code> <code>')+'</code></p></details></details></li>';
  }).join('')+'</ol>';
 }
-// Vad svaret gör, efter zeus_byggplan_godkann_intern: Ja stoppar allt i den gamla planen som inte är klart och ersätter den.
+// Vad svaret gör, efter zeus_byggplan_godkann_intern: Ja ersätter den gamla planen och stoppar det som inte är klart. Bytet
+// väntar när en del byggs vid en omplanering (370) och när budgeten inte räcker (400); planläget visar inget av det i förväg.
 // Nej avslår bara förslaget. Kostnaden är Zeus beräkning, inte ett tak: omförsök kan kosta mer.
 function planFoljd(gammal,delar,ny){
  const kvar=delar.filter(x=>x.lage!=='klar'),n=ny.delar.length;
  const rest=!kvar.length?'':kvar.length===1?', även del '+kvar[0].del.nr+' som inte är klar':', även de '+kvar.length+' delar som inte är klara';
- return {ja:'Stoppar plan '+gammal.version+rest+'. Zeus bygger sedan '+planAntal(n,'ny del','nya delar')+', beräknat till '+kr(ny.total_sek)+'.',
-  nej:'Avslår förslaget. Plan '+gammal.version+' gäller fortfarande'+(kvar.length?', med '+planAntal(kvar.length,'del','delar')+' kvar':'')+'.'};
+ return {ja:'Ersätter plan '+gammal.version+rest+'. Zeus bygger sedan '+planAntal(n,'ny del','nya delar')+', beräknat till '+kr(ny.total_sek)+'. Bytet kan få vänta på en del som byggs eller på mer budget.',
+  nej:'Avslår förslaget. Plan '+gammal.version+' gäller fortfarande'+(kvar.length?', med '+planAntal(kvar.length,'del','delar')+' kvar':'')+'. '+PLAN_NEJ_KOMMENTAR};
 }
 function planRuta(plan,delar,ny){
  return '<div class="plan-ruta '+(ny?'ny':'galler')+'"><span class="chip '+(ny?'du':'projekt')+'">'+(ny?'Förslag':'Gäller nu')+'</span><strong>Plan '+esc(plan.version)+'</strong>'
