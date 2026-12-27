@@ -1678,3 +1678,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   krävde 10 av 15 minuter, medan byggena tar 5–14. Den hoppades över utan spår
   (Pant del 11, 2026-12-26). Räkna i G0 hur ofta en ny spärr eller hjälp faktiskt körs: här visade `verktyg.klar`, som
   aldrig var två, att inget klar hade nekats. `prov_nekad` och `prov_rott` sparas inte i `zeus_forsok`; det bör läggas till.
+- Ett prov som kör kod med slutdatum måste låsa klockan och pröva båda sidor om datumet. `styrflagga_klass_test.ts` läste
+  riktig tid, så main blev röd för alla PR:er när provet av billigare modell för kritisk planering löpte ut 2026-12-27 00:00.
+  Den som lägger in ett slutdatum söker efter prov som når koden via `index.ts`, inte bara funktionens egna.
