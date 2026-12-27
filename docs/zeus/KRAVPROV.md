@@ -65,7 +65,12 @@ En spärr i taget, och leveransen mäts efter varje.
 - **När:** efter granskningen, mergen och Vercels produktionsdeploy, men före `zeus_byggorder_granskad`. Nästa del startar inte och planen blir inte klar förrän provet går igenom. 437 och leveranskvittot körs efteråt, som förut.
 - **Provet (`cloud/provare.py`):** en modell från en annan familj än byggaren styr Chrome steg för steg. Fast testlista: orderns krav, konstiga och mycket långa värden, avbrott mitt i, samma sak två gånger. Vid planens sista del prövas hela produktens krav.
 - **Koden avgör, inte modellen:** ett ja kräver att handlingarna verkligen gjordes (webbläsarens logg), och att sidans egna länkar har öppnats innan något räknas som ej tillämpligt. Ett fel räknas bara om det har en grund (ett krav citeras ordagrant) och Zeus kan återskapa det i en ny webbläsare med samma steg.
-- **Beviset ska höra ihop med grunden:** en krasch visas med serverfel eller skriptfel, en text som saknas ska stå i ordern eller vara inskriven i stegen, och en text som redan syns på startsidan bevisar bara ett brutet krav. Ett fel som inte gick att återskapa räknas inte som att momentet är provat.
+- **Beviset ska höra ihop med grunden** (`svagt_bevis`), så att det inte är sant även på en hel sida:
+  - en krasch visas med serverfel eller skriptfel
+  - en dubblett av det som skrevs in ska synas minst två gånger
+  - en text som saknas godtas bara för ett brutet krav eller tappad data, och ska vara inskickad i stegen, citerad i ordern eller, för ett krav, ett uträknat tal
+  - en text som redan syns på startsidan bevisar bara ett brutet krav, till exempel en knapp som inte gör något
+- **Nekat bevis:** modellen får veta hur felet ska visas i stället. Tar den bort felet blir det ett ärende (`bevis_saknas`). Ett fel som inte gick att återskapa räknas inte som att momentet är provat.
 - **Nej:** delen underkänns med felet och stegen i motiveringen, och `zeus_byggorder_granskad` lägger en rättning. Högst `bygge.max_rattningar` (2), alltså tre varv, sedan stopp.
 - **Provet går inte att göra** (ingen modell, ingen webbläsare, tiden eller pengarna slut): varken ja eller nej. Hindret anmäls (365). Underlag, webbläsare, modell, tid och pengar prövas före mergen; saknas något mergas inget.
 - **Fel som inte gick att återskapa** stoppar inte. De blir ett ärende (508, `bevis_saknas`).
@@ -79,5 +84,7 @@ En spärr i taget, och leveransen mäts efter varje.
 - Avbryts jobbet mellan mergen och provets svar är delen mergad men inte godkänd, och ordern kan byggas igen.
 - Uppstår hindret först efter mergen är delen mergad och ordern stoppad. Då finns ingen väg att bara köra om provet; delen läggs om för hand.
 - Varje Vercel-läge som inte är klart eller pågående räknas som att produkten inte startar. Ett fel hos Vercel eller en nådd kvot kan därför kosta ett byggförsök.
+- Tidsgränsen för ett modellsvar gäller varje paus i svaret, inte hela svaret. Ett svar som droppar in långsamt kan gå över; marginalen är fem minuter.
+- Koden kan inte avgöra om en text på sidan verkligen är fel. Citerar modellen ett krav och pekar på en text som hör hemma på sidan blir det ett falskt nej.
 - Saknar projektet Vercel-koppling upptäcks det först efter mergen.
 - Sidor bakom inloggning provas bara så långt en ny besökare kommer.

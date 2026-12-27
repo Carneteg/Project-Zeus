@@ -185,14 +185,30 @@ class Utlatandet(unittest.TestCase):
         self.assertIn('på nytt', pvm.ogrundat({**FEL, 'steg': [FYLL, BOKA, FYLL, BOKA]}, ''))
 
     def test_beviset_hor_ihop_med_grunden(self):
-        krav = pvm.kravtext(ORDER, UNDERLAG)
-        krasch = {**FEL, 'grund': 'krasch'}
-        self.assertIn('krasch', pvm.ogrundat({**krasch, 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}, krav))
-        self.assertIsNone(pvm.ogrundat({**krasch, 'bevis': {'typ': 'serverfel'}}, krav))
-        f = {**FEL, 'grund': 'krav', 'citat': 'Besökaren kan boka en tid'}
-        for text, ok in (('Tack för din bokning', False), ('ser den i listan', True), ('Zeus prov {unik}', True)):
-            fel = pvm.ogrundat({**f, 'bevis': {'typ': 'syns_inte', 'text': text}}, krav)
-            self.assertEqual(fel is None, ok, text)
+        krav = 'Besökaren kan boka en tid och ser den i listan. Sidan visar "Tack för din bokning".'
+        unik, ladda_om = 'Zeus prov {unik}', {'gor': 'ladda_om'}
+
+        def ok(grund, typ, text='', steg=(FYLL, BOKA), antal=1):
+            return pvm.svagt_bevis({'grund': grund, 'steg': list(steg), 'bevis': {'typ': typ, 'text': text, 'antal': antal}}, krav) is None
+
+        for fall in (('krasch', 'serverfel'), ('krav', 'syns', 'Boka tid'), ('krav', 'syns_inte', '1 500 kr'),
+                     ('krav', 'syns_inte', 'Tack för din bokning'), ('krav', 'syns_inte', unik),
+                     ('tappad_data', 'syns_inte', unik, (FYLL, BOKA, ladda_om)),
+                     ('tappad_data', 'syns_inte', unik, (FYLL, {'gor': 'tangent', 'mal': 'Enter'})),
+                     ('tappad_data', 'syns_inte', 'a' * 20, (LANG, BOKA)),
+                     ('dubblett', 'syns', unik, (FYLL, DUBBEL), 2), ('dubblett', 'syns', 'Summa: 400')):
+            self.assertTrue(ok(*fall), fall)
+        for fall in (('krasch', 'syns', 'Boka tid'), ('krav', 'syns_inte', 'ser den i listan'),
+                     ('krav', 'syns_inte', 'Bokningen är klar'), ('krav', 'syns_inte', 'Tack för bokning nr 3'),
+                     ('tappad_data', 'syns_inte', unik, (FYLL, ladda_om)), ('tappad_data', 'syns_inte', unik, (FYLL, AVBRYT)),
+                     ('tappad_data', 'syns_inte', '300'), ('fel_indata', 'syns_inte', unik),
+                     ('dubblett', 'syns', unik), ('dubblett', 'syns_inte', unik)):
+            self.assertFalse(ok(*fall), fall)
+
+    def test_tal_jamfors_utan_mellanrum(self):
+        b = {'typ': 'syns_inte', 'text': '1500 kr', 'antal': 1}
+        self.assertFalse(pvm.bevisat(b, {'text': 'Summa: 1\u00a0500 kr'}, 'x'))
+        self.assertTrue(pvm.bevisat(b, {'text': 'Summa: 1 400 kr'}, 'x'))
 
     def test_formen(self):
         self.assertIsNone(pvm.tolka_utlatande({'prov': rader(), 'fel': []}, '')[2])
@@ -244,6 +260,23 @@ class Provet(unittest.TestCase):
         f = {**FEL, 'grund': 'fel_indata', 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}
         u = prova(Klient(gor(*ALLT), dom([f])), Sida())
         self.assertEqual((u['utfall'], len(u['fynd'])), ('godkand', 1))
+
+    def test_dod_knapp_underkanns_och_nekat_bevis_forsvinner_inte(self):
+        order = {**ORDER, 'klart_nar': ['Besökaren fyller i pris och antal och ser rätt totalsumma']}
+        f = {**FEL, 'del': 'krav', 'grund': 'krav', 'citat': order['klart_nar'][0], 'steg': [FYLL, {**BOKA, 'mal': 'Räkna ut'}],
+             'rubrik': 'Knappen gör ingenting.'}
+
+        def utfall(*svar):
+            return pvm.prova(order, UNDERLAG, Klient(gor(*ALLT), *svar), ['openai'], URL, webblasare=Sida(),
+                             sleep=lambda s: None, binar='/chrome', run_id=77)
+        for bevis in ({'typ': 'syns_inte', 'text': '300'}, {'typ': 'syns', 'text': 'Boka tid'}):
+            self.assertEqual(utfall(dom([{**f, 'bevis': bevis}]))['utfall'], 'underkand', bevis)
+        svagt = dom([{**f, 'bevis': {'typ': 'syns_inte', 'text': 'Summan visas'}}])
+        u = utfall(svagt, dom())
+        self.assertEqual((u['utfall'], [x['typ'] for x in u['fynd']]), ('godkand', ['bevis_saknas']))
+        self.assertIn('Knappen gör ingenting', u['fynd'][0]['text'])
+        u = utfall(svagt, dom([{**f, 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}]))
+        self.assertEqual((u['utfall'], u['fynd']), ('underkand', []))
 
     def test_ett_svar_far_inte_ta_mer_tid_an_provet_har(self):
         k = Klient(gor(*ALLT), dom())
