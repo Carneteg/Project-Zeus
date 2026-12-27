@@ -1,5 +1,16 @@
 # Roller och definition av klart
 
+## Dot samordnar det operativa arbetet från 2026-12-27
+
+Tobias klistrade in Dots överlämning 2026-12-27 som svar på Claudes fråga om det är Dot som leder. Dots text står ordagrant i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8123426809) och i ägarprotokollet i Zeus-private. Ur texten: "På ägarens uppdrag håller jag ihop prioritering, överlämningar mellan Claude och Codex, väntande arbete, verifierade leveranser och rapportering till ägaren." Och: "Detta ändrar inte skrivområden, granskning, merge- eller driftansvar och beställer inget nytt bygge. Codex behåller sitt tilldelade arbete."
+
+Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
+
+- **Dot** håller ihop prioritering, turordningen till main, överlämningar mellan Claude och Codex och rapporteringen till Tobias. Turordningen skrivs i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243). Ett tekniskt stopp ska alltid ha en ansvarig och ett nästa steg.
+- **Codex och Claude** behåller sina områden, reservationer och uppdrag enligt tabellen nedan.
+- **Granskning, merge och drift** är oförändrade och följer [AGENTS.md](../../AGENTS.md). En uppgift från Dot är aldrig ägarens ja.
+- Där Dot bygger något själv gäller avsnittet om idékön nedan.
+
 ## Idékön till Codex och Dot från 2026-12-12
 
 Tobias 2026-12-12 10:32 UTC, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#idékön-till-codex-och-dot-2026-12-12): "kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Om vilka rader som går först: "ta detta" (47 och 46).

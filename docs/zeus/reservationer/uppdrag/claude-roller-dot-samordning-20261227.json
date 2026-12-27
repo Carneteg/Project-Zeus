@@ -1,0 +1,14 @@
+{
+  "id": "claude-roller-dot-samordning-20261227",
+  "vad": "Föra in i ROLLER.md att Dot samordnar det operativa arbetet (Tobias 2026-12-27).",
+  "kedjesteg": "undantag (styrfil, ägarbeslut)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt slutversion; Tobias mergar",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/ROLLER.md och egen uppdragsrad.",
+  "klart": "ROLLER.md säger vem som samordnar, utan ändrad granskning, merge eller drift.",
+  "lage": "Tobias mergar mellan två provturer på main.",
+  "gren": "claude/project-thread-s3sn5w",
+  "pr": null
+}
