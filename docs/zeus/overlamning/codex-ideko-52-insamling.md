@@ -19,8 +19,11 @@ trigger vid insättning. Hela provet rullas tillbaka.
 Ändrad klass, identitet, utfall eller testmarkering återkallar stödet.
 Försöket flyttas inte till ny klass. En ny röst kräver ett nytt försök.
 Vid insamlingsfel sparas ingen feltext. Ett missat belägg återförs inte
-automatiskt. Om återkallelse misslyckas finns 510:s läskontroll kvar
-så länge källan avviker. Transaktionsavbrott och externa avbrott gäller
+automatiskt. Om en återkallelse misslyckas sparas bara försöks-id i den privata
+tabellen zeus_lardom_sparr_518. Läsningen utesluter spärrade försök även
+om källan ändras tillbaka. Rollback verkställer spärrarna i 510 innan
+tabellen tas bort. Om även spärren misslyckas gäller bara 510:s
+läskontroll så länge källan avviker. Transaktionsavbrott och externa avbrott gäller
 fortfarande hela försöket.
 
 ## Kvar efter avstämning
@@ -47,3 +50,14 @@ Varning 23514 kom från provets avsiktliga skrivfel. Rollback och ominstallation
 med sparade rader gick igenom. Efter återställning av 518 i tom bank var
 schemat identiskt och 516-provet grönt igen. Python 211 godkända, ett
 överhoppat. Delade filer, full CI och Supabase-grenprov återstår.
+
+## Isolerat låsprov före gemensam kedja
+
+Två anslutningar mot lokal PostgreSQL 16.16 med syntetiska källtabeller
+och ersatta beroenden till 456 och 516. På 9e3074f kunde ett tidigare råd
+återkomma om ett radlås blockerade återkallelsen både när testfall sattes
+och när markeringen togs bort. Med spärren gav båda försöken 55P03 och
+ingen röst återkom. Rollback gjorde rösten inaktiv i 510. Efter
+ominstallation gav först ett nytt försök stöd igen. I insamling_518.sql
+tvingas motsvarande dubbla skrivfel med ett tillfälligt kontrollvillkor.
+Detta prov behöver köras med hela 516 efter klartecken.

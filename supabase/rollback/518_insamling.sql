@@ -2,6 +2,17 @@
 drop trigger zeus_lardom_samla_518 on public.zeus_forsok;
 drop function public.zeus_lardom_samla_518();
 drop function public.zeus_selftest_insamling_518();
+-- För över spärrarna innan 510:s ordinarie läsning återställs.
+-- Vid fel avbryts hela återställningen, inklusive borttagningen av triggern.
+do $sparr$
+begin
+  perform public.zeus_lardom_aterkalla_510(s.forsok_id) from public.zeus_lardom_sparr_518 s;
+  if exists (select from public.zeus_lardom_sparr_518 s
+             join public.zeus_lardom_belagg_510 b using (forsok_id) where b.aktiv) then
+    raise exception '518: ej verkställd spärr';
+  end if;
+end $sparr$;
+
 -- Ändra bara kända funktionskroppar. Behåll 510:s ägare och rättigheter.
 do $byt$
 declare
@@ -15,8 +26,9 @@ begin
     ('public.zeus_lardom_klass_510(text,text)', '9a60e64f57ddeb6ee3c71c45c430ba21', '8a7c7b595077c345453faec5a3d36931',
      $s$when 'ci_rod' then 'ci_verifiering'$s$, $s$when 'blockerad' then 'orderkrav'
       when 'ci_rod' then 'ci_verifiering'$s$),
-    ('public.zeus_lardom_kalla_510(bigint)', '1138591fed48c926ff5acb3e8c5be685', 'bea25c233dc71b3a2d937f907d80b16e',
-     $s$public.zeus_lardom_klass_510(f.resultat,f.felsignatur)$s$, $s$public.zeus_lardom_klass_518(f.resultat,f.felsignatur,f.sammanfattning)$s$),
+    ('public.zeus_lardom_kalla_510(bigint)', '1138591fed48c926ff5acb3e8c5be685', 'fac36ec2006bc1c96a69987b29de9e36',
+     $s$public.zeus_lardom_klass_510(f.resultat,f.felsignatur)$s$, $s$case when not exists (select from public.zeus_lardom_sparr_518 s where s.forsok_id=f.id)
+              then public.zeus_lardom_klass_518(f.resultat,f.felsignatur,f.sammanfattning) end$s$),
     ('public.zeus_lardom_regel_510(text)', '080782535764df11a257da3d10abe774', '880898c8b2005f9e7e6ab202a3ad63d9',
      $s$select case p_kod$s$, $s$select case p_kod
     when 'orderkrav' then 'Kontrollera före beställning att varje krav kan uppfyllas inom orderns sökvägar och klarar de låsta kravproven.'
@@ -44,6 +56,7 @@ begin
     end if;
   end loop;
 end $byt$;
+drop table public.zeus_lardom_sparr_518;
 drop function public.zeus_lardom_klass_518(text,text,text);
 
 -- Bevara befintliga koder och möjligheten att återkalla dem. Återställd

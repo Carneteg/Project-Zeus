@@ -173,10 +173,26 @@ begin
     raise exception using errcode='ZX518';
   exception when sqlstate 'ZX518' then null;
   end;
+
+  -- Tvinga två skrivfel i följd utan att behöva en andra psql-session.
+  -- Den här extra CI-rösten ska förbli spärrad även efter rollback.
+  f3 := zeus_forsok_logga(btask,'{"resultat":"fel","fel":"CI är röd"}');
+  alter table public.zeus_lardom_belagg_510 add constraint prov518_aterkalla check (aktiv) not valid;
+  update zeus_forsok set testfall=true where id=f3;
+  update zeus_forsok set testfall=false where id=f3;
+  alter table public.zeus_lardom_belagg_510 drop constraint prov518_aterkalla;
+  if not exists (select from zeus_lardom_belagg_510 where forsok_id=f3 and aktiv)
+     or not exists (select from zeus_lardom_sparr_518 where forsok_id=f3)
+     or exists (select from zeus_lardom_kalla_510(f3))
+     or exists (select from zeus_lardom_stod_510() where kod='ci_verifiering') then
+    raise exception '518: källan återkom efter misslyckad återkallelse';
+  end if;
 end $prov$;
 
 -- Kontrollera båda riktningarna med såväl aktiva som återkallade rader.
-create temporary table sparat518 on commit drop as table public.zeus_lardom_belagg_510;
+create temporary table sparat518 on commit drop as
+  select b.forsok_id,b.kod,b.aktiv and s.forsok_id is null as aktiv
+    from public.zeus_lardom_belagg_510 b left join public.zeus_lardom_sparr_518 s using(forsok_id);
 \ir ../../supabase/rollback/518_insamling.sql
 do $$
 begin

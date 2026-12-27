@@ -9,6 +9,11 @@ returns text language sql immutable set search_path = pg_catalog, public, pg_tem
 $kod$;
 revoke all on function public.zeus_lardom_klass_518(text,text,text) from public, anon, authenticated, service_role;
 
+-- Endast vid misslyckad återkallelse. Separat lås från 510, ingen projekttext.
+create table public.zeus_lardom_sparr_518 (forsok_id bigint primary key);
+alter table public.zeus_lardom_sparr_518 enable row level security;
+revoke all on public.zeus_lardom_sparr_518 from public, anon, authenticated, service_role;
+
 alter table public.zeus_lardom_belagg_510
   drop constraint zeus_lardom_belagg_510_kod_check,
   add constraint zeus_lardom_belagg_510_kod_check
@@ -27,8 +32,9 @@ begin
     ('public.zeus_lardom_klass_510(text,text)', '9a60e64f57ddeb6ee3c71c45c430ba21', '8a7c7b595077c345453faec5a3d36931',
      $s$when 'ci_rod' then 'ci_verifiering'$s$, $s$when 'blockerad' then 'orderkrav'
       when 'ci_rod' then 'ci_verifiering'$s$),
-    ('public.zeus_lardom_kalla_510(bigint)', '1138591fed48c926ff5acb3e8c5be685', 'bea25c233dc71b3a2d937f907d80b16e',
-     $s$public.zeus_lardom_klass_510(f.resultat,f.felsignatur)$s$, $s$public.zeus_lardom_klass_518(f.resultat,f.felsignatur,f.sammanfattning)$s$),
+    ('public.zeus_lardom_kalla_510(bigint)', '1138591fed48c926ff5acb3e8c5be685', 'fac36ec2006bc1c96a69987b29de9e36',
+     $s$public.zeus_lardom_klass_510(f.resultat,f.felsignatur)$s$, $s$case when not exists (select from public.zeus_lardom_sparr_518 s where s.forsok_id=f.id)
+              then public.zeus_lardom_klass_518(f.resultat,f.felsignatur,f.sammanfattning) end$s$),
     ('public.zeus_lardom_regel_510(text)', '080782535764df11a257da3d10abe774', '880898c8b2005f9e7e6ab202a3ad63d9',
      $s$select case p_kod$s$, $s$select case p_kod
     when 'orderkrav' then 'Kontrollera före beställning att varje krav kan uppfyllas inom orderns sökvägar och klarar de låsta kravproven.'
@@ -77,7 +83,14 @@ begin
         is distinct from public.zeus_lardom_klass_518(new.resultat,new.felsignatur,new.sammanfattning) then
     -- En ändrad källa får inte återanvända tidigare stöd, ens om den ändras tillbaka.
     -- 510 behåller nyckeln även efter återkallelse. Ingen ny röst vid omklassning.
-    perform public.zeus_lardom_aterkalla_510(old.id);
+    begin
+      perform public.zeus_lardom_aterkalla_510(old.id);
+    exception when others then
+      -- En låst rad får inte återfå stöd när källan ändras tillbaka.
+      insert into public.zeus_lardom_sparr_518(forsok_id) values(old.id)
+        on conflict (forsok_id) do nothing;
+      raise warning '518: separat spärr för återkallelse (%)', sqlstate;
+    end;
   end if;
   return null;
 exception when others then
@@ -107,7 +120,10 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $prov$
     select from unnest(array['anon','authenticated','service_role']) r
     cross join unnest(array['public.zeus_lardom_klass_518(text,text,text)','public.zeus_lardom_samla_518()','public.zeus_selftest_insamling_518()']) f
     where has_function_privilege(r,f,'EXECUTE')
-  ) and not (select prosecdef from pg_proc where oid='public.zeus_lardom_samla_518()'::regprocedure), 'intern'
+       or has_table_privilege(r,'public.zeus_lardom_sparr_518','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+       or has_any_column_privilege(r,'public.zeus_lardom_sparr_518','SELECT,INSERT,UPDATE,REFERENCES')
+  ) and (select relrowsecurity from pg_class where oid='public.zeus_lardom_sparr_518'::regclass)
+    and not (select prosecdef from pg_proc where oid='public.zeus_lardom_samla_518()'::regprocedure), 'intern'
 $prov$;
 revoke all on function public.zeus_selftest_insamling_518() from public, anon, authenticated, service_role;
 
