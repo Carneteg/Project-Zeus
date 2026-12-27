@@ -35,3 +35,15 @@ fortfarande hela försöket.
    på exakt slutversion. Det syntetiska provet ersätter inte autonomt A/B.
 3. Claude tar ett gemensamt isolerat grenprov och drift efter merge och
    Tobias nya ja för exakta filer. Ingen driftbeställning här.
+
+## Lokalt gemensamt prov 27 december
+
+På 20385bd krävde zeus_forsok_systemfel_check tolv hextecken efter
+system_ci: och provet använde en hel UUID. Rättat enbart i fixturen.
+På isolerad PG16 med Supabase-stubbar och 504 installerad kördes 516 och
+518 tillsammans. 510, 516 och 518 gav 15/15. Provet via zeus_forsok_logga
+klarade även omklassning vid insättning, orderkrav, K1 och återkallelse.
+Varning 23514 kom från provets avsiktliga skrivfel. Rollback och ominstallation
+med sparade rader gick igenom. Efter återställning av 518 i tom bank var
+schemat identiskt och 516-provet grönt igen. Python 211 godkända, ett
+överhoppat. Delade filer, full CI och Supabase-grenprov återstår.

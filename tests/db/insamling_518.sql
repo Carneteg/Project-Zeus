@@ -135,7 +135,7 @@ begin
   -- 261:s riktiga BEFORE INSERT-trigger får första ordet.
   begin
     insert into zeus_arende(klass,kalla,signatur,rubrik,beskrivning,nasta_atgard,status,project_id)
-      values('incident','system_ci','system_ci:' || gen_random_uuid(),'Prov 518',
+      values('incident','system_ci','system_ci:' || left(replace(gen_random_uuid()::text,'-',''),12),'Prov 518',
              'CI-fel vid insättning.','Kontrollera CI.','oppen',a) returning id into t;
     insert into zeus_utredning_hall(order_id,arende_id,typ,fran_status,task_id)
       values(ao,t,'system_ci','byggs',atask);
