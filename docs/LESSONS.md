@@ -1684,3 +1684,14 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Fråga ägaren om prisrader innan den sista delen byggs, inte efter. Publiceringskontrollen prövas en gång, vid delens inläggning, och
   kan inte göras om. Rader som ägaren har godkänt står som sha256 i `scripts/godkanda_loften.json`, så att ingen behöver skriva
   över hemligheten ZEUS_STRATEGIER_JSON, som inte går att läsa (Pant plan 12).
+- Ett krav på hela produkten får inte prövas på varje del. Publiceringskontrollen läser hela sajten när en del läggs in, och
+  projektslutet krävde fullt kvitto för alla delar. Delar före kontaktsidan och robots kunde då aldrig bli klara, och det
+  märktes först när den sista delen byggdes. Följ ett nytt krav hela vägen till projektslutet med en plan på flera delar (517).
+- Kör de självtest som läser en funktions källa innan du ändrar funktionen. 409 och 439 vaktar 400:s självtest med md5, och
+  400 vaktar 388. En liten ändring i 388 gjorde därför tre andra självtest röda. En ny funktion som triggern anropar räckte (517).
+- "Saknas" i leveranskvittot betyder både att provet inte kördes och att det föll. Innan en brist får ersättas av något senare:
+  kontrollera att det senare provet innehöll samma krav (517, granskningsrunda 2). Jämför krav typ för typ: fler sidor är ett
+  starkare krav för "sidan svarar" men ett svagare för "formuläret finns på någon av sidorna" (runda 3).
+- Prov av en trigger på leveranskvittot ska följa molnets ordning: kvittot blir klart medan uppdraget fortfarande är `running`, och
+  `completed_at` sätts efteråt. Provet satte tiden först, så en jämförelse med null syntes inte. Projektbygget hade då stått kvar
+  som "bygger" för alltid, eftersom triggern bara körs en gång (517, runda 4).
