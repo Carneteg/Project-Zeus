@@ -8,9 +8,9 @@
   "status": "oppen",
   "skrivomrade": "supabase/functions/vaxel/core.ts, index.ts och prov, migration 520",
   "klart": "520 i drift, Växeln publicerad och ett riktigt planeringsanrop på Fable avläst i zeus_vaxel_log.",
-  "beroenden": "Mergas efter 517 (#1827)",
+  "beroenden": "517 (#1827) är inne",
   "kraver_tobias": "Drift-ja för 520",
-  "lage": "PR 1831, väntar på granskning och #1827",
+  "lage": "PR 1831, slutgranskning och databaskedja pågår",
   "gren": "claude/project-thread-i7rcix",
   "pr": 1831
 }
