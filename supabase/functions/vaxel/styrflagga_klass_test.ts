@@ -31,7 +31,8 @@ type Utfall = { status: number; body: Record<string, unknown>; modeller: string[
 /** Första modellen (med kvitto, alltså rankad först) svarar `forsta`; den andra godkänner med ett giltigt JSON-block. */
 async function kor(handler: (req: Request) => Promise<Response>, klass: string, forsta: string,
                    kraverJson = false, pant?: { events: any[]; gates: number; gammal: boolean; planering?: boolean },
-                   forstaStopp = "end_turn", planeringspris = pant?.planering === true): Promise<Utfall> {
+                   forstaStopp = "end_turn", planeringspris = pant?.planering === true,
+                   svarFor: Record<string, () => Response> = {}): Promise<Utfall> {
   const keyEpoch = new Date(Date.now() - 3_600_000).toISOString();
   const modeller: string[] = [];
   const rader: Record<string, unknown>[] = [];
@@ -42,6 +43,7 @@ async function kor(handler: (req: Request) => Promise<Response>, klass: string, 
     if (address === "https://api.anthropic.com/v1/messages") {
       const model = JSON.parse(String(init.body)).model as string;
       modeller.push(model);
+      if (svarFor[model]) return svarFor[model]();
       const text = model === "claude-flagga" ? forsta : "Godkänt.\n```json\n{\"godkand\": true}\n```";
       return Response.json({ content: [{ type: "text", text }], stop_reason: model === "claude-flagga" ? forstaStopp : "end_turn",
         usage: { input_tokens: 10, output_tokens: 5 } });
@@ -182,6 +184,38 @@ Deno.test("kritisk skriva med pris för planeringsmodellen: Fable anropas, och e
   assert.equal(vanlig.status, 200, JSON.stringify(vanlig));
   assert(!vanlig.modeller.includes(PLANERINGSMODELL.model));
   assert(!vanlig.rader.some(x => x.model === PLANERINGSMODELL.model), "Fable är ingen kandidat i vanlig skriva");
+});
+
+Deno.test("planeringsmodellen avböjer eller nekar anropet: toppklassen svarar, och raden är aldrig klar", async (t) => {
+  const handler = await hanterare();
+  const nekat = (status: number) => () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "nekat" } }, { status });
+  const fall: [string, () => Response, number, RegExp][] = [
+    // 10 in à 10 kr och 5 ut à 30 kr per miljon tokens = 0,00025 kr, avrundat uppåt till 0,0003.
+    ["refusal", () => Response.json({ content: [], stop_reason: "refusal", usage: { input_tokens: 10, output_tokens: 5 } }), 0.0003, /avböjde/],
+    ["400", nekat(400), 0, /400/],
+    ["404", nekat(404), 0, /404/],
+    ["422", nekat(422), 0, /422/],
+  ];
+  for (const [namn, svar, kostnad, fel] of fall) {
+    await t.step(namn, async () => {
+      const u = await kor(handler, "skriva", "", false, { events: [], gates: 0, gammal: false, planering: true },
+        "end_turn", true, { [PLANERINGSMODELL.model]: svar });
+      assert.equal(u.status, 200, JSON.stringify(u.body));
+      assert.equal(u.modeller[0], PLANERINGSMODELL.model);
+      assert.equal(u.modeller.length, 2, "exakt en reserv");
+      assert.equal(u.body.model, u.modeller[1]);
+      assert.notEqual(u.body.model, PLANERINGSMODELL.model);
+      const rad = u.rader.find((r) => r.model === PLANERINGSMODELL.model && r.status !== "hoppad")!;
+      assert.equal(rad.status, "fel");
+      assert.equal(rad.kostnad_sek, kostnad);
+      assert.match(String(rad.fel), fel);
+    });
+  }
+  await t.step("en annan Anthropicmodell som nekar med 400 byts inte, som förut", async () => {
+    const u = await kor(handler, "skriva", "", false, undefined, "end_turn", true, { "claude-flagga": nekat(400) });
+    assert.equal(u.status, 502, JSON.stringify(u.body));
+    assert.deepEqual(u.modeller, ["claude-flagga"]);
+  });
 });
 
 // 18/12: Haikus förbedömning av rökprovets nattmarkör klipptes vid max_tokens direkt efter markören

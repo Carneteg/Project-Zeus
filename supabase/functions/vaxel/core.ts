@@ -530,11 +530,18 @@ export function kritiskSkriva(a: { klass: string; kritisk?: boolean }): boolean 
   return a.klass === "skriva" && a.kritisk === true;
 }
 
+/** Är vägen planeringsmodellen i skriva? Då ska toppklassen ta över även när modellen avböjer (stop_reason refusal i ett
+ *  HTTP 200) eller nekar anropet (HTTP 400, 404 eller 422, till exempel om kontot saknar modellens krav på datalagring).
+ *  Annars stannar planen varje gång, eftersom omförsöket går till samma modell. Andra Anthropicvägar är oförändrade. */
+export function planeringsvag(klass: string, r: Pick<Route, "provider" | "model">): boolean {
+  return klass === "skriva" && r.provider === PLANERINGSMODELL.provider && r.model === PLANERINGSMODELL.model;
+}
+
 /** Kontrollprovet efter ett fel får gälla en väg i klassens routning eller planeringsmodellen i skriva (samma regel som
  *  zeus_modellanslutning_prov_tillaten, 519). Annars kunde ett enda fel stänga planeringsmodellen för gott. */
 export function kontrollprovTillaten(klass: string, r: Pick<Route, "provider" | "model">, routes: Route[]): boolean {
   return routes.some((x) => x.provider === r.provider && x.model === r.model) ||
-    klass === "skriva" && r.provider === PLANERINGSMODELL.provider && r.model === PLANERINGSMODELL.model;
+    planeringsvag(klass, r);
 }
 
 /** 20/12 (Tobias beslutskort "Ja, bygg rättningen"): rättningen av ett underkänt produktförslag (433) går till
