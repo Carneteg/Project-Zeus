@@ -1,4 +1,4 @@
-"""519: planeringen går till Fable. Beteendet prövas i X7 (tests/db/planering_fable_519.sql) och i Växelns Deno-prov."""
+"""520: planeringen går till Fable. Beteendet prövas i X7 (tests/db/planering_fable_520.sql) och i Växelns Deno-prov."""
 import hashlib
 import re
 import unittest
@@ -8,8 +8,8 @@ from scripts import migrationsstatus
 from tests.db import x7_lage
 
 ROOT = Path(__file__).resolve().parents[1]
-MIG = ROOT / "supabase/migrations/519_planering_med_fable.sql"
-ATER = ROOT / "supabase/rollback/519_planering_med_fable.sql"
+MIG = ROOT / "supabase/migrations/520_planering_med_fable.sql"
+ATER = ROOT / "supabase/rollback/520_planering_med_fable.sql"
 
 
 class PlaneringFable519(unittest.TestCase):
@@ -34,8 +34,8 @@ class PlaneringFable519(unittest.TestCase):
     def test_ordning_och_summor(self):
         order = [Path(p).name[:3] for p in x7_lage.ordning(str(ROOT))]
         for krav in ("273", "363", "428", "516"):
-            self.assertLess(order.index(krav), order.index("519"))
-        text = migrationsstatus.las(ROOT)["driftordning"]["519"]
+            self.assertLess(order.index(krav), order.index("520"))
+        text = migrationsstatus.las(ROOT)["driftordning"]["520"]
         for p in (MIG, ATER):
             self.assertIn(hashlib.sha256(p.read_bytes()).hexdigest(), text)
 

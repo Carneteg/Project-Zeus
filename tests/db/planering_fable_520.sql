@@ -1,4 +1,4 @@
--- 519 på den driftlika basen (X7): installerad ska självtestet vara 5/5 och varje försvagad källa ska fällas av det.
+-- 520 på den driftlika basen (X7): installerad ska självtestet vara 5/5 och varje försvagad källa ska fällas av det.
 -- Allt rullas tillbaka.
 \set ON_ERROR_STOP on
 begin;
@@ -8,8 +8,8 @@ declare
   kalla text;
   n int;
 begin
-  select count(*) filter (where ok) into n from zeus_selftest_planering_fable_519();
-  if n <> 5 then raise exception '519: självtest %/5', n; end if;
+  select count(*) filter (where ok) into n from zeus_selftest_planering_fable_520();
+  if n <> 5 then raise exception '520: självtest %/5', n; end if;
   for r in select * from (values
     ('zeus_kritisk_kvar(text)', $s$ in ('claude-opus-5-5', 'claude-fable-5-2')$s$, $s$ = 'claude-opus-5-5'$s$, '2.'),
     ('zeus_kritisk_kvar_bygg(text)', $s$ in ('claude-opus-5-5', 'claude-fable-5-2')$s$, $s$ = 'claude-opus-5-5'$s$, '2.'),
@@ -17,10 +17,10 @@ begin
     ('zeus_modellanslutning_prov_tillaten(uuid)', $s$'claude-fable-5-2'$s$, $s$'claude-annan'$s$, '4.')
   ) x(fn, gammal, ny, del) loop
     kalla := pg_get_functiondef(r.fn::regprocedure);
-    if position(r.gammal in kalla) = 0 then raise exception '519: mutationen träffar inte %', r.fn; end if;
+    if position(r.gammal in kalla) = 0 then raise exception '520: mutationen träffar inte %', r.fn; end if;
     execute replace(kalla, r.gammal, r.ny);
-    if not exists (select 1 from zeus_selftest_planering_fable_519() where not ok and test like r.del || '%') then
-      raise exception '519: självtestet fångar inte mutationen i %', r.fn;
+    if not exists (select 1 from zeus_selftest_planering_fable_520() where not ok and test like r.del || '%') then
+      raise exception '520: självtestet fångar inte mutationen i %', r.fn;
     end if;
     execute kalla;
   end loop;

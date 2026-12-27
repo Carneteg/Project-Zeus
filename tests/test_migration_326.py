@@ -106,7 +106,7 @@ class Migration326(unittest.TestCase):
         self.assertEqual(re.findall(r"(?im)^revoke .*$", MIG), [
             "revoke all on zeus_fable_borttag_326 from public, anon, authenticated, service_role;",
             "revoke all on function zeus_selftest_fable_koda_stor_326() from public, anon, authenticated, service_role;"])
-        # Inget modell-id för Fable i Edge-koden utom i kommentarer, prov och raden PLANERINGSMODELL (519, 2026-12-27).
+        # Inget modell-id för Fable i Edge-koden utom i kommentarer, prov och raden PLANERINGSMODELL (520, 2026-12-27).
         planering = 'export const PLANERINGSMODELL = { provider: "anthropic", model: "claude-fable-5-2" } as const;'
         for f in (ROOT / "supabase/functions").rglob("*.ts"):
             if f.name.endswith("_test.ts"):

@@ -167,7 +167,7 @@ Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp
   const result = await kor(handler, "skriva", "", false, pant);
   assert.equal(result.status, 200, JSON.stringify(result));
   // Toppvägarna har fast plats, så den andra vägen svarar när den första nekas. Planeringsmodellen saknar pris här
-  // (läget före 519) och hoppas över utan att stoppa anropet.
+  // (läget före 520) och hoppas över utan att stoppa anropet.
   assert.deepEqual(result.modeller, ["claude-godkand"]);
   assert(result.rader.some(x => x.model === PLANERINGSMODELL.model && x.status === "hoppad"), JSON.stringify(result.rader));
   assert(pant.events.some(e => e.event_type === "modellval" &&

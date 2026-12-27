@@ -415,8 +415,8 @@ def main():
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
-            if number == 519:
-                # The daily budget pots from 363 and 428 are absent here. Covered by X7 (tests/db/planering_fable_519.sql).
+            if number == 520:
+                # The daily budget pots from 363 and 428 are absent here. Covered by X7 (tests/db/planering_fable_520.sql).
                 continue
             if number == 516:
                 # The planning checks from 506 and the bank from 510 are absent here. Covered by X7.

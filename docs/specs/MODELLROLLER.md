@@ -53,7 +53,7 @@ samma dag: "alla modeller kan hantera polymorphic".
    `supabase/functions/_shared/uppdrag.ts`.
    Undantag (Tobias 2026-12-27): kritisk planering (byggplan, omplanering, projektledare) går till Claude Fable 5.2, som
    står i `PLANERINGSMODELL` i `supabase/functions/vaxel/core.ts` och inte i `zeus_routing`, så att inget annat arbete kan
-   välja den. Toppklassen är reserv. Priset i `zeus_model_prices` (519) slår på och av modellen, och kostnaden räknas i
+   välja den. Toppklassen är reserv. Priset i `zeus_model_prices` (520) slår på och av modellen, och kostnaden räknas i
    dygnspottarna `kritisk.bygg_kr_per_dygn` och `kritisk.kr_per_dygn`.
 
 ## 2. DeepSeek (V4.1 Flash) — billig arbetare för stora volymer

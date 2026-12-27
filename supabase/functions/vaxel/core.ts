@@ -523,7 +523,7 @@ export function useTopp(req: Pick<VaxelRequest, "kritisk" | "underkannanden">, t
 /** Tobias 2026-12-27 ("Nej, Zeus skall använda Fable!"): kritisk planering (klass skriva, kritisk: byggplan, omplanering
  *  och projektledare) går till den här modellen först, även vid omförsök. Toppklassen är reserv i fast ordning.
  *  Modellen står inte i zeus_routing, så att inget annat arbete kan välja den. Utan aktivt pris i databasen (före
- *  migration 519, eller när priset stängs av) hoppas den över och toppklassen svarar. Utredningar är låsta av databasen. */
+ *  migration 520, eller när priset stängs av) hoppas den över och toppklassen svarar. Utredningar är låsta av databasen. */
 export const PLANERINGSMODELL = { provider: "anthropic", model: "claude-fable-5-2" } as const;
 
 export function kritiskSkriva(a: { klass: string; kritisk?: boolean }): boolean {
@@ -538,7 +538,7 @@ export function planeringsvag(klass: string, r: Pick<Route, "provider" | "model"
 }
 
 /** Kontrollprovet efter ett fel får gälla en väg i klassens routning eller planeringsmodellen i skriva (samma regel som
- *  zeus_modellanslutning_prov_tillaten, 519). Annars kunde ett enda fel stänga planeringsmodellen för gott. */
+ *  zeus_modellanslutning_prov_tillaten, 520). Annars kunde ett enda fel stänga planeringsmodellen för gott. */
 export function kontrollprovTillaten(klass: string, r: Pick<Route, "provider" | "model">, routes: Route[]): boolean {
   return routes.some((x) => x.provider === r.provider && x.model === r.model) ||
     planeringsvag(klass, r);

@@ -6,10 +6,10 @@
   "granskare": "fristående underagent Claude",
   "reserv": "codex",
   "status": "oppen",
-  "skrivomrade": "supabase/functions/vaxel/core.ts, index.ts och prov, migration 519",
-  "klart": "519 i drift, Växeln publicerad och ett riktigt planeringsanrop på Fable avläst i zeus_vaxel_log.",
+  "skrivomrade": "supabase/functions/vaxel/core.ts, index.ts och prov, migration 520",
+  "klart": "520 i drift, Växeln publicerad och ett riktigt planeringsanrop på Fable avläst i zeus_vaxel_log.",
   "beroenden": "Mergas efter 517 (#1827)",
-  "kraver_tobias": "Drift-ja för 519",
+  "kraver_tobias": "Drift-ja för 520",
   "lage": "PR 1831, väntar på granskning och #1827",
   "gren": "claude/project-thread-i7rcix",
   "pr": 1831
