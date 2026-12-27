@@ -6,8 +6,8 @@ Tobias klistrade in Dots överlämning 2026-12-27 som svar på Claudes fråga om
 
 Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
 
-- **Dot** håller ihop prioritering, turordningen till main, överlämningar mellan Claude och Codex och rapporteringen till Tobias. Turordningen skrivs i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243). Ett tekniskt stopp ska alltid ha en ansvarig och ett nästa steg.
-- **Codex och Claude** behåller sina områden, reservationer och uppdrag enligt tabellen nedan.
+- **Dot** håller ihop prioritering, överlämningar mellan Claude och Codex, väntande arbete och rapporteringen till Tobias. Ett tekniskt stopp ska alltid ha en ansvarig och ett nästa steg.
+- **Codex** behåller teknisk planering, kö och reservationsfil. **Claude** behåller databas, felsökning och drift. Reservationer och uppdrag enligt tabellen nedan ändras inte.
 - **Granskning, merge och drift** är oförändrade och följer [AGENTS.md](../../AGENTS.md). En uppgift från Dot är aldrig ägarens ja.
 - Där Dot bygger något själv gäller avsnittet om idékön nedan.
 
