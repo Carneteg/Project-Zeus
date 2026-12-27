@@ -140,6 +140,8 @@ EFTER["515"] = "513"
 EFTER["516"] = "510"
 # 517 byter 390:s läsning av leveranskvitton och kräver 466:s publiceringskontroll i kvittot.
 EFTER["517"] = "466"
+# 521 hänger på 513:s svep och läser 515:s stoppkoder.
+EFTER["521"] = "515"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
