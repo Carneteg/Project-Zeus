@@ -212,6 +212,12 @@ class Utlatandet(unittest.TestCase):
                      ('dubblett', 'syns', unik), ('dubblett', 'syns_inte', unik)):
             self.assertFalse(ok(*fall), fall)
 
+    def test_citattecken_i_ordern(self):
+        f = {'grund': 'krav', 'steg': [BOKA], 'bevis': {'typ': 'syns_inte', 'text': 'Tack', 'antal': 1}}
+        for a, b in ('""', '\u201d\u201d', '\u201c\u201d', '\xbb\xbb', '\xab\xbb'):
+            self.assertIsNone(pvm.svagt_bevis(f, f'Sidan visar {a}Tack{b} efteråt.'))
+        self.assertIsNotNone(pvm.svagt_bevis(f, 'Sidan visar Tack efteråt.'))
+
     def test_tal_jamfors_utan_mellanrum(self):
         b = {'typ': 'syns_inte', 'text': '1500 kr', 'antal': 1}
         self.assertFalse(pvm.bevisat(b, {'text': 'Summa: 1\u00a0500 kr'}, 'x'))

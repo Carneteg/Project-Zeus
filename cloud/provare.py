@@ -72,6 +72,7 @@ BEVIS = ('syns', 'syns_inte', 'serverfel', 'skriptfel')
 UNIK = '{unik}'
 START = {'gor': 'ga_till', 'mal': '/', 'start': True}  # loggens rad när en ny webbläsare öppnar startsidan
 EPOST = re.compile(r'[^\s@]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)', re.I)
+CITAT = r'["\u201c\u201d\xbb\xab](.+?)["\u201c\u201d\xbb\xab]'  # citattecken som koder, så att filen går att läsa som cp1252
 TAL = re.compile(r'\D{0,3}\d[\d\s.,:]*[^\W\d]{0,3}[.%]?')  # ett uträknat resultat: 300, 1 500 kr, 12,5 %
 SOKVAG = re.compile(r'^/(?!/)[^\s\\]{0,500}$')
 
@@ -334,7 +335,7 @@ def svagt_bevis(f, kraven):
             return None
     if grund == 'krav' and TAL.fullmatch(text):
         return None
-    if any(text in _platt(c) for c in re.findall(r'["”“»«](.+?)["”“»«]', kraven)):
+    if any(text in _platt(c) for c in re.findall(CITAT, kraven)):
         return None
     if any(text in v for v in varden):
         return ('stegen skickar aldrig in det ifyllda, så det är inte sparat. Skicka in det med klicka eller Enter efter fyll_i, '
@@ -655,7 +656,7 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now, svaga)
                     # Ett fel som inte gick att återskapa visar inte att delen är provad: handlingarna krävs då som för ett ja.
                     oprovat = [] if bekraftade else saknade_handlingar(
                         logg, [{**p, 'resultat': 'gick'} if p['resultat'] == 'fel' else p for p in prov])
-                    if bekraftade or not obekraftade or nekade >= MAX_NEKADE and not oprovat:
+                    if bekraftade or not obekraftade or (nekade >= MAX_NEKADE and not oprovat):
                         return {'prov': prov, 'fel': bekraftade,
                                 'obekraftade': obekraftade if bekraftade else list(svaga.values()), 'logg': logg, 'varv': varv}
                     brister = oprovat + [f"felet \"{o['rubrik']}\" kunde inte återskapas: {o['varfor']}. Rätta stegen eller beviset, "
