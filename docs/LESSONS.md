@@ -1627,6 +1627,24 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   när inget larm väntade eller dygnets två platser är slut. 403 är fel ringnyckel, 503 att en hemlighet saknas eller att
   mottagaradressen har fel form, och 502 att mejltjänsten eller databasen svarade med fel.
 
+## 2026-12-26: provarloopen (514)
+- En modell som letar fel hittar fel även i en hel produkt. Första rundan underkände den hela sidan 3 av 3 gånger (två
+  avsiktliga bokningar kallades dubblett). Prova alltid mot en hel produkt flera gånger, inte bara mot trasiga, och låt
+  koden kräva grund, ordagrant citat och återskapade steg.
+- Playwrights `networkidle` är redan uppfyllt efter första laddningen, så "Sparar…" lästes som slutläge. Räkna egna
+  pågående anrop i stället.
+- Vercel bygger inte förhandsversioner för grenar som Zeus app pushar (BLOCKED). Räkna inte med en förhandsadress.
+- Växelns idempotensnyckel är uppdrag, klass och löpnummer. Två roller med samma klass i samma körning behöver skilda
+  löpnummer, annars får den andra rollen den förstas svar.
+- 481:s startgrind stoppar även rättningsordrar i databasprov med påhittade projekt. Stäng av triggern i provets transaktion.
+- Playwrights `route()` ser bara den första adressen. En 303 till en annan värd gick igenom spärren tills Chromes egen Fetch
+  (CDP) användes. Prova alltid omdirigeringar, inte bara direkta länkar (granskningen av #1807).
+- Ett prov som är rött även på main lokalt är inte därmed harmlöst. `test_nightly_isolation` kräver Docker och kan därför
+  aldrig bli grönt i molnmiljön, men på GitHub visade det ett verkligt fel: en ny migration vars krav saknas i provets gamla
+  bas ska listas med skäl i `docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py`.
+- Listan över undantag finns på två ställen: även `tests/db/selftest.sh`. 514 saknades där, och databaskedjan hade fallit först
+  vid inläggningen, eftersom kedjan bara körs med etiketten.
+
 ## 2026-12-26: krav som en annan del av planen bygger
 - Byggaren och granskaren såg en order, inte planen. "Inga annonser utan inbjudan" (annonserna byggs i nästa del) blev därför ett
   sakfel, och byggaren stoppade i rättningen eftersom filerna inte fick ändras. Ordern visar nu planens övriga delar.
