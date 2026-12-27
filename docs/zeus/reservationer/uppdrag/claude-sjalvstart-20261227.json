@@ -6,7 +6,7 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/521_sjalvstart.sql, supabase/rollback/521_sjalvstart.sql, supabase/migrations/vantar/521.json, tests/db/sjalvstart_521.sql, tests/test_migration_521.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS.md",
+  "skrivomrade": "supabase/migrations/521_sjalvstart.sql, supabase/rollback/521_sjalvstart.sql, supabase/migrations/vantar/521.json, tests/db/sjalvstart_521.sql, tests/db/sjalvstart_samtidigt_521.sh, tests/test_migration_521.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja.",
   "beroenden": "513 och 515 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256. Undantag från frysningen givet 2026-12-26.",

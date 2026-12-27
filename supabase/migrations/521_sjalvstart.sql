@@ -50,7 +50,7 @@ begin
   end if;
   foreach f in array string_to_array(substr(p_utfall, 21), ' | ') loop
     -- Byggjournalen heter olika i varje försök.
-    select array_agg(distinct regexp_replace(m[1], '^docs/zeus/builds/.*', 'docs/zeus/builds')) into p
+    select array_agg(distinct regexp_replace(regexp_replace(m[1], '^\./', ''), '^docs/zeus/builds/.*', 'docs/zeus/builds')) into p
       from regexp_matches(split_part(f, ': ', 1), '([][A-Za-z0-9_.@/-]*[A-Za-z0-9_\]-]\.[a-z][a-z0-9]{0,4})(?![A-Za-z0-9])', 'g') m;
     if p is null then
       return null;
@@ -74,13 +74,13 @@ begin
   if o.status = 'stoppad' then
     v_stopp := o.uppdaterad_at;
   elsif o.status = 'planerad' then
-    select t.completed_at into v_stopp from agent_tasks t where t.id = o.task_id and t.status = 'failed' and t.i_felko;
+    select coalesce(t.felko_at, t.completed_at) into v_stopp from agent_tasks t where t.id = o.task_id and t.status = 'failed' and t.i_felko;
   end if;
   if v_stopp is null then
     return null;
   end if;
   select i.pr_nummer into v_pr from zeus_ingrepp i
-   where i.order_id = o.id and i.pr_nummer is not null and i.skapad_at > v_stopp order by i.skapad_at desc, i.id limit 1;
+   where i.order_id = o.id and i.pr_nummer is not null and lower(i.repo) = 'carneteg/project-zeus' and i.skapad_at > v_stopp order by i.skapad_at desc, i.id limit 1;
   if v_pr is not null then
     return jsonb_build_object('skal', 'rattat', 'pr', v_pr);
   end if;
@@ -127,8 +127,10 @@ begin
   if not exists (select 1 from zeus_byggplaner pl where pl.id = o.plan_id and pl.status = 'godkand') then
     return 'Planen gäller inte längre.';
   end if;
-  if exists (select 1 from zeus_byggplaner pl where pl.project_id = o.project_id and pl.status = 'forslag') then
-    return 'Ett planförslag väntar på ägaren.';
+  if exists (select 1 from zeus_byggplaner pl where pl.project_id = o.project_id and pl.status = 'forslag')
+     or exists (select 1 from agent_tasks t where t.goal like '[TEXTLÄGE] [BYGGPLAN ' || o.project_id || ']%'
+                  and t.status in ('pending', 'claimed', 'running', 'waiting_approval')) then
+    return 'En ny plan skrivs eller väntar på ägaren.';
   end if;
   if not exists (select 1 from board_projects bp where bp.id = o.project_id and bp.status = 'aktiv'
                    and bp.phase not in ('Pausat', 'Avvecklat') and not zeus_projekt_pausar(bp.id)) then
@@ -141,18 +143,24 @@ begin
                and b.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), zeus_omstart_bunt_513(o.plan_id, o.del_nr))) then
     return 'Ägaren har svarat på frågan om delen; svaret gäller.';
   end if;
-  if o.utfall like 'Ägaren %' or exists (select 1 from agent_events e where e.task_id = o.task_id and e.event_type = 'felko_avfarda') then
+  -- Zeus skriver samma händelse när uppdraget lämnar felkön av tekniska skäl (365, 424); bara ägarens gäller här.
+  if o.utfall like 'Ägaren %' or exists (select 1 from agent_events e where e.task_id = o.task_id and e.event_type = 'felko_avfarda'
+                                           and e.data ->> 'aktor' like 'ägaren%') then
     return 'Ägaren har stoppat eller avfärdat delen.';
   end if;
   v_fel := concat_ws(' ', o.utfall, (select concat_ws(' ', t.error, t.felko_orsak) from agent_tasks t where t.id = o.task_id and t.status = 'failed'));
-  if zeus_felsignatur(v_fel) in ('skyddsregel', 'kostnadstak', 'budget') or zeus_felklass_472(v_fel) = 'styrflagga' then
+  -- Orden prövas direkt: zeus_felsignatur och zeus_felklass_472 ger bara den första av flera klasser.
+  if v_fel ~* '(skyddsregeln|governance_escalation|\[GOVERNANCE_FLAG\]|stoppad vid kostnadstak|budget_sp|budget tog slut)' then
     return 'Stoppet gäller en skyddsregel, en styrflagga eller pengar; det avgör ägaren.';
   end if;
   if exists (select 1 from zeus_moln_korningar k where k.task_id = o.task_id and k.status in ('begard', 'startad')) then
     return 'En körning pågår.';
   end if;
-  -- Verkliga pengar: delens budget eller det dyraste försöket hittills, det som är störst.
+  -- Verkliga pengar: delens budget eller det dyraste försöket hittills, det som är störst. Ordrar som ännu inte har fått ett
+  -- uppdrag räknas in, annars kan två delar startas på pengar som räcker till en.
   if coalesce(zeus_projekt_bygg_budget(o.project_id) - zeus_projekt_forbrukat(o.project_id) - zeus_projekt_reserverat(o.project_id)
+              - (select coalesce(sum(y.budget_sek), 0) from zeus_byggorder y
+                  where y.project_id = o.project_id and y.status = 'planerad' and y.task_id is null)
               < (select greatest(o.budget_sek, max(x.kostnad_sek)) from zeus_byggorder x where x.plan_id = o.plan_id and x.del_nr = o.del_nr), true) then
     return 'Projektets byggbudget räcker inte till ett försök till.';
   end if;
@@ -183,12 +191,20 @@ declare
   o zeus_byggorder;
   s jsonb;
   v_ny uuid;
+  v_kort uuid;
 begin
   perform zeus_byggorder_budget_las(p_order);
   select * into o from zeus_byggorder where id = p_order for update;
-  -- Kortet låses före prövningen: ett svar från ägaren i samma stund går före.
-  perform 1 from zeus_agarbeslut b where b.status = 'vantar'
-     and b.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), zeus_omstart_bunt_513(o.plan_id, o.del_nr)) for update;
+  -- Ett svar från ägaren i samma stund går före. Svaret låser kortet först och budgeten sedan, här är det tvärtom; därför
+  -- väntar Zeus aldrig på kortet utan avstår till nästa svep.
+  select b.id into v_kort from zeus_agarbeslut b where b.status = 'vantar'
+     and b.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), zeus_omstart_bunt_513(o.plan_id, o.del_nr)) limit 1;
+  if v_kort is not null then
+    perform 1 from zeus_agarbeslut b where b.id = v_kort and b.status = 'vantar' for update skip locked;
+    if not found then
+      return false;
+    end if;
+  end if;
   if zeus_sjalvstart_hinder_521(o.id) is not null then
     return false;
   end if;
@@ -225,7 +241,7 @@ begin
   end if;
   update zeus_agarbeslut b set status = 'inaktuell', verkstalld_at = now(),
          resultat = 'Klart: Zeus startade om delen själv, en gång. Frågan är avslutad.'
-   where b.status = 'vantar' and b.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), zeus_omstart_bunt_513(o.plan_id, o.del_nr));
+   where b.id = v_kort and b.status = 'vantar';
   insert into agent_events (task_id, event_type, data)
   values (o.task_id, 'sjalvstart_521', s || jsonb_build_object('order', o.id, 'ny', v_ny, 'project_id', o.project_id,
           'plan', o.plan_id, 'del_nr', o.del_nr, 'budget_sek', o.budget_sek));

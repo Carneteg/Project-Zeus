@@ -60,20 +60,31 @@ create function pg_temp.kort(p text) returns zeus_agarbeslut language sql as $f$
   select b from zeus_agarbeslut b join o521 x on x.project_id = b.project_id where x.lage = p and b.status = 'vantar' $f$;
 create function pg_temp.rattat(p text, p_pr int) returns void language sql as $f$
   select zeus_ingrepp_registrera('claude', p_pr, 'Carneteg/Project-Zeus', null, (pg_temp.sist(p)).id, 'Prov 521: rättat i Zeus.') $f$;
--- En stoppad körning i felkön: ordern är planerad och uppdraget har fallit.
-create function pg_temp.felko(p text, p_fel text) returns void language plpgsql as $f$
-declare t uuid; o zeus_byggorder;
+-- Orderns uppdrag körs och faller, genom de riktiga triggrarna: felkön, och för byggarens stopp 424.
+create function pg_temp.faller(p text, p_fel text) returns void language plpgsql as $f$
+declare t uuid; o zeus_byggorder := pg_temp.sist(p);
 begin
-  perform pg_temp.del521(p, 'Prov 521: första.', 'Prov 521: andra.', 'Granskaren: Sakfel: a.js: fel.');
-  o := pg_temp.sist(p);
   perform set_config('session_replication_role', 'replica', true);
-  insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ, status, i_felko, error, felko_orsak, completed_at, budget_sek, cost_sek, styrkontrakt_version, styrkontrakt_sha256)
-  select '[BYGGORDER ' || o.id || '] Prov 521.', (select id from zeus_workspaces where slug = 'projekt'), o.project_id, 'bygg', 'failed', true, p_fel,
-          'Felet går inte att lösa genom att köra igen.', now() - interval '1 hour', 10, 2, a.version, a.sha256
+  insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ, status, forsok, budget_sek, cost_sek, styrkontrakt_version, styrkontrakt_sha256)
+  select '[BYGGORDER ' || o.id || '] Prov 521.', (select id from zeus_workspaces where slug = 'projekt'), o.project_id, 'bygg', 'running', 9, 10, 2, a.version, a.sha256
     from zeus_styrkontrakt_aktiv() a returning id into t;
   update zeus_byggorder set status = 'planerad', utfall = null, task_id = t where id = o.id;
   update zeus_agarbeslut set status = 'inaktuell' where project_id = o.project_id;
+  delete from agent_events where data ->> 'order' = o.id::text;
   perform set_config('session_replication_role', 'origin', true);
+  update agent_tasks set status = 'failed', error = p_fel, completed_at = now() where id = t;
+  perform set_config('session_replication_role', 'replica', true);
+  update agent_tasks set completed_at = now() - interval '1 hour', felko_at = now() - interval '1 hour' where id = t;
+  update zeus_byggorder set uppdaterad_at = now() - interval '1 hour' where id = o.id;
+  perform set_config('session_replication_role', 'origin', true);
+end $f$;
+create function pg_temp.felko(p text, p_fel text) returns void language plpgsql as $f$
+begin
+  perform pg_temp.del521(p, 'Prov 521: första.', 'Prov 521: andra.', 'Granskaren: Sakfel: a.js: fel.');
+  perform pg_temp.faller(p, p_fel);
+  if not exists (select 1 from agent_tasks t where t.id = (pg_temp.sist(p)).task_id and t.status = 'failed' and t.i_felko) then
+    raise exception '521: uppdraget hamnade inte i felkön';
+  end if;
 end $f$;
 create function pg_temp.startad(p text) returns boolean language sql as $f$
   select exists (select 1 from agent_events e join o521 x on x.plan_id::text = e.data ->> 'plan' where x.lage = p and e.event_type = 'sjalvstart_521') $f$;
@@ -109,7 +120,14 @@ select pg_temp.del521('del1_f4',  -- ett nytt fel efter att de gamla är rättad
 select pg_temp.del521('del2',  -- går inte att bygga förrän ordern är rättad i Zeus (PR 1808)
   'Granskaren: Sakfel: api/inbjudan.js, api/_session.js, api/_roller.js och docs/zeus/builds/58385f20-3a8f-44a9-8beb-fe3fb53bf80d.md: inget annonsflöde.',
   'CI är röd: enhetstesterna faller.',
-  'Byggaren stoppade (424): Kriteriet går inte att uppfylla inom orderns sökvägar.');
+  'CI är röd: enhetstesterna faller.');
+select pg_temp.faller('del2', 'Bygget stoppades: ordern går inte att bygga: Kriteriet går inte att uppfylla inom orderns sökvägar.');
+do $$ begin
+  if (pg_temp.sist('del2')).utfall not like 'Byggaren stoppade (424): %' or not exists (select 1 from agent_events e
+       where e.task_id = (pg_temp.sist('del2')).task_id and e.event_type = 'felko_avfarda' and e.data ->> 'aktor' = 'zeus') then
+    raise exception '521: del 2 gick inte genom 424: %', to_jsonb(pg_temp.sist('del2'));
+  end if;
+end $$;
 select pg_temp.felko('del3', 'Bygget stoppades: GitHub svarade inte före start (tillfälligt fel)');  -- PR 1812
 select pg_temp.del521('del9', 'Granskaren: Sakfel: index.html och de tre nya HTML-sidorna: routning saknas.',
   'K1 stoppar publicering. målytor', 'K1 stoppar publicering. målytor');  -- PR 1811
@@ -184,6 +202,16 @@ begin
   end loop;
 end $$;
 
+-- Ägarens avfärdande i felkön gäller, också när orsaken rättas.
+select pg_temp.felko('avfard', 'Bygget stoppades: kravprov: orderns krav går inte igenom: K1.');
+insert into agent_events (task_id, event_type, data) values ((pg_temp.sist('avfard')).task_id, 'felko_avfarda', jsonb_build_object('aktor', zeus_owner_actor()));
+select pg_temp.rattat('avfard', 9);
+do $$ begin
+  if zeus_sjalvstart_hinder_521((pg_temp.sist('avfard')).id) is distinct from 'Ägaren har stoppat eller avfärdat delen.' then
+    raise exception '521: ägarens avfärdande gäller inte';
+  end if;
+end $$;
+
 -- Varje gräns för sig: hindret stoppar omstarten, och utan det går den igenom.
 select pg_temp.del521('grans', 'Granskaren: Sakfel: a.js: fel.', 'Granskaren: Sakfel: a.js: fel.', 'Granskaren: Sakfel: b.js: fel.');
 create function pg_temp.grans(p_sql text, p_hinder text) returns void language plpgsql as $f$
@@ -210,7 +238,8 @@ select pg_temp.grans($q$update zeus_installningar set varde = 'true' where nycke
   pg_temp.grans($q$select pg_temp.natt(true)$q$, 'Inget startas 03:00%'),
   pg_temp.grans($q$select set_config('zeus.rokprov_prov_projekt', :projekt, true)$q$, 'Rökprovets%'),
   pg_temp.grans($q$update zeus_byggplaner set status = 'ersatt' where id = :plan$q$, 'Planen gäller inte%'),
-  pg_temp.grans($q$insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering) select project_id, 2, delar, total_sek, repeat('6', 64), 'forslag', motivering from zeus_byggplaner where id = :plan$q$, 'Ett planförslag%'),
+  pg_temp.grans($q$insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering) select project_id, 2, delar, total_sek, repeat('6', 64), 'forslag', motivering from zeus_byggplaner where id = :plan$q$, 'En ny plan%'),
+  pg_temp.grans($q$insert into agent_tasks (goal, workspace_id, status, styrkontrakt_version, styrkontrakt_sha256) select '[TEXTLÄGE] [BYGGPLAN ' || :projekt || '] Prov 521.', (select id from zeus_workspaces where slug = 'zeus'), 'running', a.version, a.sha256 from zeus_styrkontrakt_aktiv() a$q$, 'En ny plan%'),
   pg_temp.grans($q$update board_projects set phase = 'Pausat' where id = :projekt$q$, 'Projektet är inte aktivt%'),
   pg_temp.grans($q$update zeus_agarbeslut set svar = 'nej', status = 'verkstalld' where project_id = :projekt and status = 'vantar'$q$, 'Ägaren har svarat%'),
   pg_temp.grans($q$update zeus_agarbeslut set svar = 'ja', status = 'misslyckad' where project_id = :projekt and status = 'vantar'$q$, 'Ägaren har svarat%'),
@@ -224,6 +253,9 @@ select pg_temp.grans($q$update zeus_installningar set varde = 'true' where nycke
   pg_temp.grans($q$update zeus_byggorder set utfall = 'K1 stoppar publicering. DPIA, målytor' where id = :order$q$, 'En omstart skulle ge samma stopp%'),
   pg_temp.grans($q$update zeus_byggorder set utfall = 'Granskaren: Sakfel: summan är fel.' where plan_id = :plan and forsok = 0$q$, 'En omstart skulle ge samma stopp%'),
   pg_temp.grans($q$update zeus_byggorder set utfall = 'Granskaren: Sakfel: b.js: Skyddsregeln stoppade.' where id = :order$q$, 'Stoppet gäller en skyddsregel%'),
+  pg_temp.grans($q$select pg_temp.rattat('grans', 9); update zeus_byggorder set utfall = 'governance_escalation: [GOVERNANCE_FLAG] Tar bort verifieringen av betalningar.' where id = :order$q$, 'Stoppet gäller en skyddsregel%'),
+  pg_temp.grans($q$select zeus_ingrepp_registrera('claude', 9, 'zeus-projekt/prov', null, :order, 'Prov 521: i projektets repo.'); update zeus_byggorder set utfall = 'CI är röd: enhetstesterna faller.' where id = :order$q$, 'En omstart skulle ge samma stopp%'),
+  pg_temp.grans($q$insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek) select plan_id, project_id, 2, titel, mal, klart_nar, array['ett/b'], 95 from zeus_byggorder where id = :order$q$, 'Projektets byggbudget%'),
   pg_temp.grans($q$insert into agent_events (event_type, data) values ('omstart_513', jsonb_build_object('plan', :plan, 'del_nr', 1))$q$, 'Delen har redan startats om%');
 
 -- Går omstarten inte att göra står delen och kortet orörda, och efter tre fel slutar Zeus försöka.
