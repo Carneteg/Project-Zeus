@@ -29,6 +29,9 @@ SAKNAS = (0, b'', {})
 # projektets datakallor.json. Listan ligger här och inte i projektets repo, eftersom byggaren själv skriver
 # datakallor.json och annars kunde godkänna vilken extern länk som helst. Ny rad kräver granskad PR.
 KALLANKAR = {'elpriskollen': {'https://www.elprisetjustnu.se/': 'Elpriset just nu.se'}}
+# Textrader om pris, geografi, data eller ägande som ägaren har godkänt, per projekt: ämne -> radernas sha256.
+LOFTESAMNEN = ('pengar', 'geografi', 'data', 'agande')
+GODKANDA_LOFTEN = Path(__file__).resolve().parent / 'godkanda_loften.json'
 
 
 def hamta(url):
@@ -176,6 +179,7 @@ def innehall(sida, krav, bas, las, kallor=()):
     def godkand(amne, rad):
         # Prisraden för ett erbjudande som Zeus eget verktyg har sparat behöver inte stå i ägarens löfteslista.
         return rad in krav.get('loften', {}).get(amne, []) or (
+            lofteskvitto(rad) in (krav.get('godkanda_loften') or {}).get(amne, [])) or (
             amne == 'pengar' and eget_pris(rad, krav.get('egna_priser', [])))
     for amne, monster in (('pengar',r'\b(?:gratis|kostnadsfri|sparar|tjänar|\d+\s*(?:kr|sek|kronor))\b'),
                            ('geografi',r'\b(?:hela Sverige|rikstäckande|i hela landet|världen över)\b'),
@@ -388,7 +392,22 @@ def strategi(slug):
         grund.update(json.loads(os.environ['ZEUS_STRATEGIER_JSON']).get(slug, {}))
     if mapp:
         grund.update(json.loads((Path(mapp)/(slug+'.json')).read_text()))
-    return grund | {'kallankar': KALLANKAR.get(slug, {})}
+    return grund | {'kallankar': KALLANKAR.get(slug, {}), 'godkanda_loften': godkanda_loften(slug)}
+
+
+def lofteskvitto(rad):
+    return hashlib.sha256(rad.encode()).hexdigest()
+
+
+def godkanda_loften(slug):
+    """Rader som ägaren har godkänt genom att merga PR:en som lägger in dem. Repot är publikt, så filen bär bara
+    radens sha256. Ändras ett enda tecken i raden på sidan gäller godkännandet inte längre."""
+    amnen = json.loads(GODKANDA_LOFTEN.read_text(encoding='utf-8')).get(slug, {})
+    if not isinstance(amnen, dict) or not all(
+            amne in LOFTESAMNEN and isinstance(rader, list)
+            and all(isinstance(x, str) and re.fullmatch('[0-9a-f]{64}', x) for x in rader) for amne, rader in amnen.items()):
+        raise ValueError('scripts/godkanda_loften.json har en ogiltig post för ' + slug)
+    return amnen
 
 
 def egna_erbjudanden(klient, projekt):

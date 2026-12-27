@@ -1681,3 +1681,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Ett prov som kör kod med slutdatum måste låsa klockan och pröva båda sidor om datumet. `styrflagga_klass_test.ts` läste
   riktig tid, så main blev röd för alla PR:er när provet av billigare modell för kritisk planering löpte ut 2026-12-27 00:00.
   Den som lägger in ett slutdatum söker efter prov som når koden via `index.ts`, inte bara funktionens egna.
+- Fråga ägaren om prisrader innan den sista delen byggs, inte efter. Publiceringskontrollen prövas en gång, vid delens inläggning, och
+  kan inte göras om. Rader som ägaren har godkänt står som sha256 i `scripts/godkanda_loften.json`, så att ingen behöver skriva
+  över hemligheten ZEUS_STRATEGIER_JSON, som inte går att läsa (Pant plan 12).

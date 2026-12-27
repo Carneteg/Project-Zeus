@@ -763,7 +763,7 @@ K1_PAKETFEL = frozenset({
 K1_SIDBUNDNA = ('säkerhetsheaders', 'avsändare', 'metadata', 'canonical eller delningsbild',
                 'favicon eller delningsbild')
 K1_TALS = K1_PAKETFEL | {f'{namn} {stig}' for namn in K1_SIDBUNDNA for stig in k1.SIDOR}
-# Ägarens löfteslista (ZEUS_STRATEGIER_JSON: loften och lankar) prövas vid projektslutet, inte i varje del
+# Ägarens löfteslista (ZEUS_STRATEGIER_JSON: loften och lankar, och scripts/godkanda_loften.json) prövas vid projektslutet, inte i varje del
 # (Tobias 2026-12-22). Listan godkänner exakta textrader, och en produkt som skriver nya rader i varje del
 # (Elpriskollen Pro) stoppades annars i varje del. Projektslutet (projektslut_prov) och kvittot kräver dem fortfarande.
 K1_SLUTFEL = frozenset({'strategi pengar', 'strategi geografi', 'strategi data', 'strategi agande', 'extern länk'})
