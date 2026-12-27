@@ -10,7 +10,7 @@
   "klart": "519 i drift, Växeln publicerad och ett riktigt planeringsanrop på Fable avläst i zeus_vaxel_log.",
   "beroenden": "Mergas efter 517 (#1827)",
   "kraver_tobias": "Drift-ja för 519",
-  "lage": "Under arbete",
+  "lage": "PR 1831, väntar på granskning och #1827",
   "gren": "claude/project-thread-i7rcix",
-  "pr": null
+  "pr": 1831
 }
