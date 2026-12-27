@@ -1463,6 +1463,13 @@
       "sql_sha256": "7aa523b2030d49aad5b4bf76d20fb99ca29acfa085201467f9aad0da681ec5f8",
       "rollback_sha256": "30a7ad3e74cb931a0ad08dd6c015719b237841f4db74483acc3428bd686d9635"
     },
+    "520": {
+      "datum": "2026-12-27",
+      "citat": "Ja, samma ja gäller 520",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-27 12:17 UTC, på frågan \"Gäller ditt ja till Fable även efter nummerbytet?\", efter \"Ja, slå på när grönt\" 08:44 UTC för samma ändring som 519. 520 lägger in priset för Claude Fable 5.2 och räknar modellen i de befintliga dygnspottarna med oförändrade belopp. PR #1831, head e83f6c0c7430cc2a888a30f9c1567f6380c3f8ca, squash-merge 58fe25cbd6ec4eb3041b20d482b90b14890c5da7, fristående GODKÄNN 8119059924 på exakt head, grön obligatorisk CI med databaskedjan (körning 52100765829). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "253c4735bb51aa5c8ee9468b9278da2a8108e9f0be0544f3b9982b55fa2f8795",
+      "rollback_sha256": "97f4e470beffde57bcc4c289002011e5704112c5697e77c5649d64647ee24a62"
+    },
     "517": {
       "datum": "2026-12-27",
       "citat": "Ja, när allt är grönt",
