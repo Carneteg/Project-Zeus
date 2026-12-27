@@ -10,7 +10,7 @@
   "klart": "Ändringen är publicerad och kontrollerad i produktion.",
   "beroenden": "Väntar på Pants slutleverans #1827 och på #1821, som ändrar samma filer.",
   "kraver_tobias": "Nej.",
-  "gren": "claude/project-thread-s1azh5",
-  "pr": null,
-  "lage": "Byggd lokalt. PR öppnas när #1821 är inne."
+  "gren": "plan-bild",
+  "pr": 1828,
+  "lage": "Byggd, väntar på #1827 och #1821, därefter granskning."
 }
