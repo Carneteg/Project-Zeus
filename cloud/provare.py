@@ -636,7 +636,7 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now, svaga)
                 bekraftade, obekraftade = [], []
                 if not brister:
                     for f in fel:
-                        nyckel = json.dumps([f['steg'], f['bevis']], sort_keys=True)
+                        nyckel = json.dumps([f['grund'], f['steg'], f['bevis']], sort_keys=True)
                         try:
                             if nyckel not in provat:
                                 provat[nyckel] = (*aterskapa(w, f, unik(100 + len(provat)), slut, now), f)

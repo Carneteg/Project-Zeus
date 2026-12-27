@@ -86,5 +86,6 @@ En spärr i taget, och leveransen mäts efter varje.
 - Varje Vercel-läge som inte är klart eller pågående räknas som att produkten inte startar. Ett fel hos Vercel eller en nådd kvot kan därför kosta ett byggförsök.
 - Tidsgränsen för ett modellsvar gäller varje paus i svaret, inte hela svaret. Ett svar som droppar in långsamt kan gå över; marginalen är fem minuter.
 - Koden kan inte avgöra om en text på sidan verkligen är fel. Citerar modellen ett krav och pekar på en text som hör hemma på sidan blir det ett falskt nej.
+- Varje klick efter en ifyllning räknas som inskickning, även ett val av tid. Avbryts sedan den riktiga inskickningen kan en hel sida få nej för tappad data.
 - Saknar projektet Vercel-koppling upptäcks det först efter mergen.
 - Sidor bakom inloggning provas bara så långt en ny besökare kommer.

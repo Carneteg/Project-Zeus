@@ -299,6 +299,13 @@ class Provet(unittest.TestCase):
         u = prova(Klient(gor(*ALLT), *[dom([svagt])] * 4, gor(*ALLT), dom()), Sida(), ('openai', 'google'))
         self.assertEqual((u['utfall'], u['modell'], len(u['fynd'])), ('godkand', 'google/m', 1))
 
+    def test_ny_grund_provas_om(self):
+        sida = Sida()
+        sida.gor = lambda s: {**LAGE, 'text': 'Boka tid'}
+        f = {**FEL, 'del': 'krav', 'grund': 'tappad_data', 'steg': [FYLL, BOKA], 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}
+        ny = {**f, 'grund': 'krav', 'citat': 'Besökaren kan boka en tid'}
+        self.assertEqual(prova(Klient(gor(*ALLT), dom([f]), dom([ny])), sida)['utfall'], 'underkand')
+
     def test_ett_svar_far_inte_ta_mer_tid_an_provet_har(self):
         k = Klient(gor(*ALLT), dom())
         prova(k, Sida(), tid_s=200)
