@@ -184,6 +184,16 @@ class Utlatandet(unittest.TestCase):
     def test_tva_avsiktliga_inskickningar_ar_ingen_dubblett(self):
         self.assertIn('på nytt', pvm.ogrundat({**FEL, 'steg': [FYLL, BOKA, FYLL, BOKA]}, ''))
 
+    def test_beviset_hor_ihop_med_grunden(self):
+        krav = pvm.kravtext(ORDER, UNDERLAG)
+        krasch = {**FEL, 'grund': 'krasch'}
+        self.assertIn('krasch', pvm.ogrundat({**krasch, 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}, krav))
+        self.assertIsNone(pvm.ogrundat({**krasch, 'bevis': {'typ': 'serverfel'}}, krav))
+        f = {**FEL, 'grund': 'krav', 'citat': 'Besökaren kan boka en tid'}
+        for text, ok in (('Tack för din bokning', False), ('ser den i listan', True), ('Zeus prov {unik}', True)):
+            fel = pvm.ogrundat({**f, 'bevis': {'typ': 'syns_inte', 'text': text}}, krav)
+            self.assertEqual(fel is None, ok, text)
+
     def test_formen(self):
         self.assertIsNone(pvm.tolka_utlatande({'prov': rader(), 'fel': []}, '')[2])
         for inp in (None, {'prov': rader()[:3], 'fel': []}, {'prov': rader(krav='fel'), 'fel': []},
@@ -222,6 +232,23 @@ class Provet(unittest.TestCase):
         u = prova(Klient(gor(*ALLT), dom([FEL])), Sida(dubbel=True, bara_forst=True))
         self.assertEqual(u['utfall'], 'godkand')
         self.assertEqual([f['typ'] for f in u['fynd']], ['bevis_saknas'])
+
+    def test_pahittade_fel_ersatter_inte_handlingarna(self):
+        fel = [{**FEL, 'del': d, 'grund': 'fel_indata', 'bevis': {'typ': 'syns', 'text': 'Finns inte'}}
+               for d in ('konstiga_varden', 'avbrott', 'tva_ganger')]
+        u = prova(Klient(gor(FYLL), dom(fel)), Sida())
+        self.assertEqual(u['utfall'], 'hinder')
+        self.assertIn('inget värde på minst', u['motivering'])
+
+    def test_text_som_redan_star_pa_startsidan_bevisar_inget(self):
+        f = {**FEL, 'grund': 'fel_indata', 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}
+        u = prova(Klient(gor(*ALLT), dom([f])), Sida())
+        self.assertEqual((u['utfall'], len(u['fynd'])), ('godkand', 1))
+
+    def test_ett_svar_far_inte_ta_mer_tid_an_provet_har(self):
+        k = Klient(gor(*ALLT), dom())
+        prova(k, Sida(), tid_s=200)
+        self.assertTrue(10 <= k.svarstid_s <= 200)
 
     def test_godkant_utan_handlingar_nekas_tills_de_gjorts(self):
         k = Klient(dom(), gor(*ALLT), dom())

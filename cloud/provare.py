@@ -287,6 +287,16 @@ def ogrundat(f, kraven):
                 return ('stegen fyller i uppgifterna på nytt efter en inskickning, och då är två poster rätt. Visa dubbletten '
                         'med en enda ifyllning, eller ta bort felet')
             inskickat = inskickat or s.get('gor') in ('klicka', 'avbryt', 'tangent')
+    bevis = f.get('bevis') if isinstance(f.get('bevis'), dict) else {}
+    if f['grund'] == 'krasch' and bevis.get('typ') not in ('serverfel', 'skriptfel'):
+        return 'grund krasch visas med bevis serverfel eller skriptfel. Välj en annan grund, eller ta bort felet'
+    if bevis.get('typ') == 'syns_inte':
+        # En text som saknas är bara ett fel när ordern nämner den eller när stegen själva har skrivit in den.
+        text = _platt(bevis.get('text') or '')
+        inskrivet = [_platt(s['varde']) for s in f['steg'] if s.get('gor') == 'fyll_i']
+        if text and text not in _platt(kraven) and not any(text in v for v in inskrivet):
+            return ('texten i beviset syns_inte står varken i ordern eller i det som stegen fyller i. Visa i stället med syns '
+                    'det felaktiga som sidan visar, eller ta bort felet')
     return None
 
 
@@ -457,6 +467,8 @@ def aterskapa(w, fel, unik, slut=float('inf'), now=time.monotonic):
     svar = w.ny(unik)
     if not svar.get('ok'):
         return False, 'startsidan öppnades inte: ' + str(svar.get('fel'))
+    if fel['steg'] and fel['grund'] != 'krav' and fel['bevis']['typ'] == 'syns' and bevisat(fel['bevis'], svar, unik):
+        return False, 'texten i beviset syns redan på startsidan, innan stegen har gjorts'
     server, skript = list(svar.get('serverfel') or []), list(svar.get('skriptfel') or [])
     for n, s in enumerate(fel['steg'], 1):
         if now() >= slut:
@@ -539,6 +551,7 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
         if varv == MAX_VARV - 4:
             messages[-1]['content'].append({'type': 'text', 'text': 'Du har fem svar kvar. Lämna utlatande nu.'})
         _korta(messages)
+        client.svarstid_s = max(10, min(300, slut - now()))  # ett långsamt svar får inte ta leveranskvittots tid
         svar = client.create(system=SYSTEM, messages=messages, tools=TOOLS, tool_choice={'type': 'auto'},
                              max_tokens=MAX_TOKENS, las_familjer=[familj])
         content = [b for b in svar['content'] if isinstance(b, dict)]
@@ -590,9 +603,12 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
                                 'hande': f'Inget svar på {ANROP_S} sekunder. Först sågs: {f["rubrik"]}'[:400]})
                         syns, varfor, f = provat[nyckel]
                         (bekraftade if syns else obekraftade).append(f if syns else {**f, 'varfor': varfor})
-                    if bekraftade or not obekraftade or nekade >= MAX_NEKADE:
+                    # Ett fel som inte gick att återskapa visar inte att delen är provad: handlingarna krävs då som för ett ja.
+                    oprovat = [] if bekraftade else saknade_handlingar(
+                        logg, [{**p, 'resultat': 'gick'} if p['resultat'] == 'fel' else p for p in prov])
+                    if bekraftade or not obekraftade or nekade >= MAX_NEKADE and not oprovat:
                         return {'prov': prov, 'fel': bekraftade, 'obekraftade': obekraftade, 'logg': logg, 'varv': varv}
-                    brister = [f"felet \"{o['rubrik']}\" kunde inte återskapas: {o['varfor']}. Rätta stegen eller beviset, "
+                    brister = oprovat + [f"felet \"{o['rubrik']}\" kunde inte återskapas: {o['varfor']}. Rätta stegen eller beviset, "
                                'eller ta bort felet om det inte var ett fel' for o in obekraftade]
                     logg.append((START, w.ny(unik(200 + nekade))))
                     brister.append('webbläsaren är omstartad på startsidan')
