@@ -1,0 +1,16 @@
+{
+  "id": "codex-aterkontroll-slutrelease-522",
+  "vad": "Återkontroll av aktiva byggen som efter ett sent avslut fått slutrelease enligt 517 men står kvar i bygger.",
+  "kedjesteg": "K4: rättning av fastnad leverans",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/522_aterkontroll.sql, supabase/rollback/522_aterkontroll.sql, supabase/migrations/vantar/522.json, tests/db/aterkontroll_522.sql, tests/test_migration_522.py",
+  "klart": "Efter separat granskning, full kedja och drift: ett enda avslut även efter avbrott, endast på godkänd slutrelease.",
+  "beroenden": "517 i drift (#1833). Delade provfiler inväntar samordning enligt #1540, inklusive 519, #1807, 518 och 521.",
+  "kraver_tobias": "Nytt versionsbundet drift-ja efter omnumrering; inget drift-ja för 522 registrerat.",
+  "gren": "codex/520-aterkontroll-slutrelease",
+  "lage": "Isolerad bygggren. Tobias godkände omnumrering efter att #1831 upptagit 520. Återanvänder 0488797e540f96109dbda45010a519a22df2ab07 genom mekaniskt byte 520→522. Tidigare 12 fall och fristående GODKÄNN avser enbart ursprunglig isolerad version. Väntar på samordning av X7/G0, ny slutgranskning och full CI. Inget drift-ja.",
+  "pr": null
+}

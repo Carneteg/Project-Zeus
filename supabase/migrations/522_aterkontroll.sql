@@ -1,16 +1,16 @@
--- 520: Ett sent avslut ändrar inte kvittots status. Därför väcks inte 388 igen.
+-- 522: Ett sent avslut ändrar inte kvittots status. Därför väcks inte 388 igen.
 -- Kräver 517. Läs från databasen vid varje varv, också efter omstart.
 -- Ingen kö i minnet, inga nya kvitton och inget nytt bygge. Avslutet görs bara av 517.
--- Återställning: supabase/rollback/520_aterkontroll.sql. Prov: tests/db/aterkontroll_520.sql.
-do $fore520$
+-- Återställning: supabase/rollback/522_aterkontroll.sql. Prov: tests/db/aterkontroll_522.sql.
+do $fore522$
 begin
   if to_regprocedure('public.zeus_projektbygge_slutrelease_517(uuid)') is null
      or to_regprocedure('public.zeus_projektslut_kvitton_390(uuid,uuid)') is null then
-    raise exception '520 kräver slutrelease 517';
+    raise exception '522 kräver slutrelease 517';
   end if;
-end $fore520$;
+end $fore522$;
 
-create function public.zeus_aterkontroll_520() returns integer
+create function public.zeus_aterkontroll_522() returns integer
 language plpgsql security definer set search_path = public, pg_temp as $svep$
 declare
   p uuid;
@@ -74,41 +74,41 @@ begin
       end if;
     exception when others then
       -- Rulla tillbaka bara detta projekt. Logga aldrig innehåll eller exceptionstext.
-      raise warning '520: projekt %, SQLSTATE %', p, sqlstate;
+      raise warning '522: projekt %, SQLSTATE %', p, sqlstate;
     end;
   end loop;
   return antal;
 end $svep$;
-revoke all on function public.zeus_aterkontroll_520() from public, anon, authenticated, service_role;
+revoke all on function public.zeus_aterkontroll_522() from public, anon, authenticated, service_role;
 
-do $jobb520$
+do $jobb522$
 begin
   if to_regclass('cron.job') is not null then
     if to_regprocedure('cron.schedule(text,text,text)') is null or to_regprocedure('cron.unschedule(text)') is null then
-      raise exception '520: kan inte registrera och återställa jobbet';
+      raise exception '522: kan inte registrera och återställa jobbet';
     end if;
-    if exists (select 1 from cron.job where jobname = 'zeus-aterkontroll-520') then
-      raise exception '520: jobbnamnet upptaget';
+    if exists (select 1 from cron.job where jobname = 'zeus-aterkontroll-522') then
+      raise exception '522: jobbnamnet upptaget';
     end if;
-    perform cron.schedule('zeus-aterkontroll-520', '*/10 * * * *', 'select public.zeus_aterkontroll_520()');
+    perform cron.schedule('zeus-aterkontroll-522', '*/10 * * * *', 'select public.zeus_aterkontroll_522()');
   elsif exists (select 1 from pg_extension where extname = 'pg_cron') then
-    raise exception '520: oväntad pg_cron';
+    raise exception '522: oväntad pg_cron';
   end if;
-end $jobb520$;
+end $jobb522$;
 
-create function public.zeus_selftest_aterkontroll_520()
+create function public.zeus_selftest_aterkontroll_522()
 returns table(test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public, pg_temp as $prov$
 begin
   return query select '517 finns', to_regprocedure('public.zeus_projektbygge_slutrelease_517(uuid)') is not null, null::text;
   return query select 'ingen API-roll', not exists (
     select 1 from unnest(array['anon','authenticated','service_role']) r
-    where has_function_privilege(r, 'public.zeus_aterkontroll_520()', 'EXECUTE')
-       or has_function_privilege(r, 'public.zeus_selftest_aterkontroll_520()', 'EXECUTE')), null::text;
+    where has_function_privilege(r, 'public.zeus_aterkontroll_522()', 'EXECUTE')
+       or has_function_privilege(r, 'public.zeus_selftest_aterkontroll_522()', 'EXECUTE')), null::text;
   if to_regclass('cron.job') is not null then
     return query select 'aktivt jobb', count(*) = 1, null::text from cron.job
-      where jobname = 'zeus-aterkontroll-520' and active and schedule = '*/10 * * * *'
-        and command = 'select public.zeus_aterkontroll_520()' and database = current_database();
+      where jobname = 'zeus-aterkontroll-522' and active and schedule = '*/10 * * * *'
+        and command = 'select public.zeus_aterkontroll_522()' and database = current_database();
   end if;
 end $prov$;
-revoke all on function public.zeus_selftest_aterkontroll_520() from public, anon, authenticated, service_role;
+revoke all on function public.zeus_selftest_aterkontroll_522() from public, anon, authenticated, service_role;
