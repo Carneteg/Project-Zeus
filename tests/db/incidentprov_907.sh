@@ -84,7 +84,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/515_*|*/517_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
+  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/515_*|*/517_*|*/520_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -131,6 +131,15 @@ $Q -1 -d "$DB" -f "$a516" || fel "Återställning 516"
 $Q -1 -d "$DB" -f "$m516" || fel "Ominstallation 516"
 $Q -d "$DB" -f "$DIR/slutrelease_517.sql" || fel "Slutreleasen 517"
 mig "$DB" "$REPO"/supabase/migrations/517_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '517 gick inte att köra i basen'; }
+# 520 lägger planeringen på Fable och räknar den i 428:s pottar.
+m520="$REPO/supabase/migrations/520_planering_med_fable.sql"
+a520="$REPO/supabase/rollback/520_planering_med_fable.sql"
+pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d' >"$TMP/fore520"
+$Q -1 -d "$DB" -f "$m520" || fel "Installation 520"
+$Q -d "$DB" -f "$DIR/planering_fable_520.sql" || fel "Planering med Fable 520"
+$Q -1 -d "$DB" -f "$a520" || fel "Återställning 520"
+pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d' | cmp -s - "$TMP/fore520" || fel "520: återställningen gav inte före-läget"
+$Q -1 -d "$DB" -f "$m520" || fel "Ominstallation 520"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

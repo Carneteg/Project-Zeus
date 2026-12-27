@@ -1,14 +1,14 @@
-"""Prov 2026-12-12: ett omförsök av kritisk planering skickar underkannanden >= 1 till Växeln.
+"""Ett omförsök av kritisk planering skickar underkannanden >= 1 till Växeln.
 
-Växeln (supabase/functions/vaxel/core.ts, kritiskSkrivaProv) prövar då toppklassen direkt i stället för skriva-klassens
-förstahandsmodell. Ett vanligt kritiskt mål skickar inget underkännande, och ett befintligt antal skrivs aldrig över.
+Växeln (supabase/functions/vaxel/core.ts, PLANERINGSMODELL) använder Fable både vid första försöket och vid omförsök. Ett
+vanligt kritiskt mål skickar inget underkännande, och ett befintligt antal skrivs aldrig över.
 """
 import unittest
 
 from tests.test_kritisk_planering_363 import BYGGPLAN, TASK, WS, Fabrik, worker
 
 
-class OmforsokTillToppklassen(Fabrik):
+class OmforsokSkickarUnderkannande(Fabrik):
     def test_test_fabrikens_egna_prov_ar_arvda(self):
         self.assertTrue(hasattr(self, "test_kritiskt_mal_far_kontrollen_och_taket_galler"))
 

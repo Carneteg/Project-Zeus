@@ -1695,3 +1695,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Prov av en trigger på leveranskvittot ska följa molnets ordning: kvittot blir klart medan uppdraget fortfarande är `running`, och
   `completed_at` sätts efteråt. Provet satte tiden först, så en jämförelse med null syntes inte. Projektbygget hade då stått kvar
   som "bygger" för alltid, eftersom triggern bara körs en gång (517, runda 4).
+
+## 2026-12-27: en modell som inte står i routningen kan inte provas igen
+- Ett enda fel från leverantören stänger modellens anslutning, och kontrollprovet som öppnar den igen kräver en rad i
+  `zeus_routing`. En modell som väljs i Växelns kod måste därför godtas i `zeus_modellanslutning_prov_tillaten` och i Växelns egen
+  kontroll av provet. Annars går arbetet tyst över till reserven för gott.
+- Dygnspottarna räknar namngivna modeller. Byts modellen för kritisk planering ska pottarna och spärren få den nya modellen i
+  samma ändring, annars går kostnaden utanför taket.

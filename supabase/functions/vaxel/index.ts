@@ -49,7 +49,7 @@ import {
   avvisatOversattAnrop, kaskadSkip, serviceRoleCaller, settingInt, shouldFallBack,
   GOVERNANCE_SHA256, GOVERNANCE_VERSION, avklipptStyrflagga, governanceFlag, injectGovernance, type PrisSnapshot, filterLasFamiljer, planRoutes, researchAvrakning,
   anropKraverJsonBlock, contentText, struktureratSvarBeslut,
-  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck, kritiskSkrivaProv, kritiskSkrivaToppar, kritiskSkrivaFastPlats, forslagOmtagFastPlats,
+  type ResearchUsage, hoppOrsakKod, type Skipped, toOpenAIChat, toOpenAIResponses, needsOpenAIResponses, type Usage, useTopp, validateRequest, type VaxelRequest, webSearchCheck, kritiskSkriva, kritiskSkrivaToppar, kontrollprovTillaten, planeringsvag, forslagOmtagFastPlats,
   estimateInputTokens, lasStorRoutes, LAS_STOR_LEVERANTOR, STOR_KONTEXT_STANDARD, stortKontextKlass,
 } from "./core.ts";
 import { assess, evidence, rank, SELECTION_VERSION, freshCapability, timestampMicros, PROVBANK_REASON, UNVERIFIED_REASON, ingenModellText, styrflaggaEskalerar, type Assessment } from "./selection.ts";
@@ -315,17 +315,15 @@ Deno.serve(async (req: Request) => {
     const routing = (klass: string) =>
       db(`zeus_routing?klass=eq.${encodeURIComponent(klass)}&select=ordning,provider,model,verktyg&order=ordning`) as Promise<Route[]>;
     const routes = await routing(r.klass);
-    if (recoveryProbe && !routes.some(x => x.provider === recoveryProbe!.provider && x.model === recoveryProbe!.model)) {
+    if (recoveryProbe && !kontrollprovTillaten(r.klass, recoveryProbe, routes)) {
       await abortUnsentProbe("route_removed_before_transport");
       return json(409, errorBody("ingen_modell", "kontrollprovets modell ingår inte längre i arbetsrollens tillåtna väg", trace));
     }
-    // Prov 2026-12-12: kritisk planering prövar skriva-klassens förstahandsmodell före toppklassen (core.ts).
-    // Ett omförsök (arbetaren skickar underkannanden >= 1, också efter ett nekat planförslag) går direkt till toppklassen.
+    // Kritisk planering går till planeringsmodellen (Fable) först och har toppklassen som reserv (core.ts).
     const toppRoutes = topp
-      ? kritiskSkrivaToppar(await routing("topp"), routes, {
-          kritiskSkriva: kritiskSkrivaFastPlats({klass:r.klass, kritisk:r.kritisk, nu:new Date()}) ||
-            forslagOmtagFastPlats({klass:r.klass, forslag_omtag:r.forslag_omtag, topp}),
-          prov: kritiskSkrivaProv({klass:r.klass, kritisk:r.kritisk, omforsok:(r.underkannanden ?? 0) >= 1, nu:new Date()}),
+      ? kritiskSkrivaToppar(await routing("topp"), {
+          planering: kritiskSkriva({klass:r.klass, kritisk:r.kritisk}),
+          fastPlats: forslagOmtagFastPlats({klass:r.klass, forslag_omtag:r.forslag_omtag, topp}),
         })
       : [];
     const now = encodeURIComponent(new Date().toISOString());
@@ -870,6 +868,8 @@ Deno.serve(async (req: Request) => {
           // försöket är bokfört ovan som fel för 0 kr med HTTP-koden. Anthropics eget format och las-stor ger
           // leverantor_fel som förut.
           if (!lasStor && avvisatOversattAnrop(status, openai)) continue;
+          // Planeringsmodellen (kritisk skriva): toppklassen tar över även när den nekar anropet i Anthropics eget format.
+          if (planeringsvag(r.klass, route) && (status === 400 || status === 404 || status === 422)) continue;
           if (lastProviderFailure) {
             const refusal = providerFailureReply(lastProviderFailure, lastError, trace, anropId, hoppade);
             return json(refusal.status, refusal.body);
@@ -1008,6 +1008,20 @@ Deno.serve(async (req: Request) => {
         phase = "accounting";
         kandAvrakning = `beräknad kostnad ${cost.toFixed(4)} kr, tokens in ${(usage.input_tokens ?? 0) +
           (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)}, ut ${usage.output_tokens ?? 0}`;
+        // Planeringsmodellen avböjde (HTTP 200, stop_reason refusal): inget svar att lämna vidare. Bokförs som fel med
+        // verklig kostnad och egen orsak, aldrig som klar, och toppklassen prövas. Kontrollprov bedöms nedan som förut.
+        if (svar.stop_reason === "refusal" && planeringsvag(r.klass, route) && !recoveryProbe) {
+          lastError = `${route.model}: modellen avböjde (stop_reason refusal)`;
+          await finish(anropId, {
+            status: "fel", kostnad_sek: cost, latency_ms: Date.now() - started,
+            tokens_in: (usage.input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0),
+            tokens_out: usage.output_tokens ?? 0,
+            fel: lastError,
+            ...accountingFields,
+          });
+          rejectCandidate(route, "modellen_avbojde");
+          continue;
+        }
         const flag = governanceFlag(svar.content);
         // 18/12 och 19/12: ett svar som klipptes vid max_tokens innan modellen hann skriva ett belägg är ingen
         // prövbar flagga. I en textklass utan eskaleringskrav bokförs det som ett formfel med egen orsak (utan
