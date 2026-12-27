@@ -12,10 +12,10 @@ const setup=({status='godkand',project='aktiv',version=true,confirm=true,error=n
   sb:{rpc:async(rpc,args)=>{calls.push([rpc,{...args}]);return {data:{plan_id:id,project_id:pid,status:'sparrad',redan_sparrad:false,ordrar_planerade:1,ordrar_pagar:0,not:'not',...reply},error};}},
   esc:s=>String(s),kr:s=>String(s),tid:s=>String(s),tabell:()=>'',toast:()=>{},confirm:q=>{confirms.push(q);return confirm;},$:()=>null,
   aktuellRutt:{id:view},valtProjekt:pid,refreshes});
- for(const f of ['05-schema.js','52a-styrning.js','52b-styrning-vy.js','52c-styrning-skriv.js'])vm.runInContext(readJs(f),c);
+ for(const f of ['05-schema.js','52a-styrning.js','52b-styrning-vy.js','52c-styrning-skriv.js','52d-planbild.js'])vm.runInContext(readJs(f),c);
  const utv=source('sites-admin/v3/src/js/46-zeus-utveckling.js').match(/function utvKontraktExtra[\s\S]*?const utvGiltig=.*?;\n/)[0];vm.runInContext(utv,c);
  const p={id,status,version:1,total_sek:440,sha256:'a'.repeat(64),created_at:'2026-12-05',motivering:'syntetiskt',delar:[]};
- c.testData={pid,projekt:{data:{id:pid,status:project,name:'Lokal pantinsamling'}},version:{data:version},plan:{data:{planer:plans||[p],ordrar:[],kvar_sek:500}}};
+ c.testData={pid,projekt:{data:{id:pid,status:project,name:'Lokal pantinsamling'}},version:{data:version},plan:{data:{planer:plans||[p],ordrar:[],kvar_sek:500}},uppdrag:{data:{rader:[]}},felko:{data:[]},forlopp:{data:null},infra:{data:null}};
  vm.runInContext("styrData=testData;vyStyrning=async pid=>refreshes.push(pid);styrRita=async()=>{}",c);
  return {c,calls,confirms,refreshes,listeners,html:()=>vm.runInContext('styrPlanHtml(styrData)',c)};
 };

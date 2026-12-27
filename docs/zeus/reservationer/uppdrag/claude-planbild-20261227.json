@@ -1,0 +1,16 @@
+{
+  "id": "claude-planbild-20261227",
+  "vad": "Byggplanen visas som en bild på Styrning: delarna i ordning med klar, pågår, står still och återstår. Den plan som gäller står alltid först, och ett förslag visas bredvid med vad Ja och Nej gör, även på beslutskortet på Idag. Tobias 2026-12-27: 'Ja, bygg så' på skissen.",
+  "kedjesteg": "undantag: ägarens beställning, bara gränssnitt",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/52b-styrning-vy.js, sites-admin/v3/src/js/52d-planbild.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/66a-idag-beslut.js, sites-admin/v3/src/css/02-komponenter.css, sites-admin/v3/src/css/02b-planbild.css, sites-admin/v3/src/layout.html, sites-admin/v3/index.html, sites-admin/test-v3-planbild.cjs, sites-admin/test-v3-plan-sparr.cjs, sites-admin/test-v3-styrning.cjs, tests/test_forenklad_brygga.py",
+  "klart": "Ändringen är publicerad och kontrollerad i produktion.",
+  "beroenden": "Väntar på Pants slutleverans #1827 och på #1821, som ändrar samma filer.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-s1azh5",
+  "pr": null,
+  "lage": "Byggd lokalt. PR öppnas när #1821 är inne."
+}

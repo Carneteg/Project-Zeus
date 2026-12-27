@@ -213,7 +213,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(fl.includes('value="Betalning"') && fl.includes('Bygg &lt;Stripe&gt;') && fl.includes('value="Blogg" checked'), 'scope: det som saknas och det som redan är utanför');
   assert(sektion(h, 'styrMal').includes('3 / 10 betalda köp') && sektion(h, 'styrMal').includes('verifierat via Stripe'), 'målet med mätvärde');
   const pl = sektion(h, 'styrPlan');
-  assert(pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('href="#idag"') && pl.includes('Kassan först &lt;viktigt&gt;') && pl.includes('Kassan v1') && pl.includes('Tidigare versioner (1)'), 'byggplanen och ordrarna');
+  assert(pl.includes('<b>Plan 2</b>') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('href="#idag"') && pl.includes('Kassan först &lt;viktigt&gt;') && pl.includes('Kassan v1') && pl.includes('Tidigare versioner (1)'), 'byggplanen och ordrarna');
   const st = sektion(h, 'styrSteg');
   assert(st.includes('1 steg väntar på ditt godkännande') && st.includes('data-styr-atgard="godkann" data-steg="' + S1 + '" data-styr-projekt="' + P + '"') && st.includes('data-styr-atgard="period" data-steg="' + S4 + '" data-period="2"'), 'förslag och nästa period');
   assert(sektion(h, 'styrForlopp').includes('data-styr-form="hoj" data-styr-projekt="' + P + '"'), 'budgetformuläret bär projektet det ritades för');
@@ -551,7 +551,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     const sparrad = { ...plan().planer[1], id: U(33), version: 1, status: 'sparrad', motivering: 'Spärrade planen' };
     let sida = setup(bas(), { planSvar: { ...plan(), planer: [plan().planer[0], sparrad], ordrar: [{ ...plan().ordrar[0], plan_id: U(33), status: 'planerad' }] } });
     await sida.ctx.vy(P); let pl = sektion(sida.h(), 'styrPlan');
-    assert(!pl.includes('role="alert"') && pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('Tidigare versioner (1)') && pl.includes('Version 1 · Spärrad av ägaren, bygger inget'), 'spärrad plan + nytt förslag: historiken läses och förslaget visas');
+    assert(!pl.includes('role="alert"') && pl.includes('<b>Plan 2</b>') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('Tidigare versioner (1)') && pl.includes('Version 1 · Spärrad av ägaren, bygger inget'), 'spärrad plan + nytt förslag: historiken läses och förslaget visas');
     assert(!/<button|data-styr-form/.test(pl), 'ingen handlingsknapp i byggplanen');
     // Bara den spärrade planen: den visas som spärrad, utan ja-hänvisning och utan knapp.
     sida = setup(bas(), { planSvar: { ...plan(), planer: [sparrad], ordrar: [] } });
@@ -615,5 +615,6 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     assert.deepEqual(Object.keys(JSON.parse(read('../contracts/rpc/zeus_matmal_466.args.schema.json')).properties.p_kontrakt.properties), PUNKTER, 'mätkontraktets sju nycklar');
   }
   await require('./test-v3-plan-sparr.cjs');
+  require('./test-v3-planbild.cjs');
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

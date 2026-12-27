@@ -155,27 +155,39 @@ function styrPlanSparrKandidat(d){
 function styrPlanSparrHtml(d){
  const p=styrPlanSparrKandidat(d);
  if(!p)return '';
- return '<details><summary>Spärra godkänd byggplan</summary>'
+ return '<details class="plan-mer"><summary>Spärra godkänd byggplan</summary>'
   +'<form class="formular styr-form" data-styr-form="plansparr" data-styr-projekt="'+esc(d.pid)+'" data-styr-plan="'+esc(p.id)+'" data-version="'+esc(p.version)+'">'
   +'<p>Version '+esc(p.version)+' · '+kr(p.total_sek)+'. Inga nya delar startar från den här planen. Pågående delar avbryts inte. Projektet förblir aktivt.</p>'
   +'<label>Varför spärras planen? <input name="orsak" minlength="3" maxlength="500" required></label>'
   +'<button type="submit" class="farlig"'+styrAv()+'>Spärra planen</button></form></details>';
 }
+// Den plan som gäller ritas alltid först (52d); ett förslag visas efter den, så att det inte läses som planen.
 function styrPlanHtml(d){
- if(d.plan.fel)return styrOkand('Byggplan och byggordrar',d.plan.fel+'; planen är okänd, inte tom','styrPlan');
- const {planer,ordrar,kvar_sek}=d.plan.data,aktuell=planer.find(p=>p.status==='forslag')||planer.find(p=>p.status==='godkand')||planer[0];
- let h='<section class="kort" id="styrPlan"><h2>Byggplan och byggordrar</h2><p class="dampad">Zeus föreslår planen i delar; du godkänner den en gång. Därefter ger Zeus en order i taget inom budgeten. Kvar av byggbudgeten: <span class="num">'+kr(kvar_sek)+'</span>.</p>';
- h+=styrForstaForsokHtml(ordrar)+styrPlanSparrHtml(d);
- if(!aktuell)return h+'<p class="dampad">Ingen byggplan ännu. Zeus föreslår en plan när projektet planeras.</p></section>';
- const [st,klass]=STYR_PLAN_STATUS[aktuell.status];
- h+='<div class="rad"><b>Version '+esc(aktuell.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span><span class="dampad">Total <span class="num">'+kr(aktuell.total_sek)+'</span> · '+esc(tid(aktuell.created_at))+'</span></div><p>'+esc(aktuell.motivering)+'</p>'
-  +(aktuell.status==='forslag'?'<p class="styr-not" role="status">Planen godkänns med ditt ja på <a href="#idag">Idag</a>. Ett ja gäller exakt den här versionen ('+esc(aktuell.sha256.slice(0,12))+'…).</p>':'')
-  +'<ol class="styr-delar">'+aktuell.delar.map(x=>'<li><b>'+esc(x.titel)+'</b> <span class="dampad num">'+kr(x.uppskattad_sek)+'</span><br>'+esc(x.mal)+'<details><summary>Klart när och sökvägar</summary><ul>'+x.klart_nar.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p class="dampad"><code>'+x.sokvagar.map(esc).join('</code> <code>')+'</code></p></details></li>').join('')+'</ol>';
- const aldre=planer.filter(p=>p!==aktuell);
- if(aldre.length)h+='<details><summary>Tidigare versioner ('+aldre.length+')</summary><ul>'+aldre.map(p=>'<li>Version '+esc(p.version)+' · '+esc(STYR_PLAN_STATUS[p.status][0])+' · '+kr(p.total_sek)+'</li>').join('')+'</ul></details>';
- h+='<h3>Byggordrar · '+ordrar.length+'</h3>'+(ordrar.length?tabell('Byggordrar',['Del','Order','Status','Budget','Kostnad','Utfall'],[...ordrar].reverse().map(o=>{const [t,k]=STYR_ORDER_STATUS[o.status];return [esc(o.del_nr)+(o.forsok?' · rättning '+esc(o.forsok):''),esc(o.titel),'<span class="chip '+k+'">'+esc(t)+'</span>','<span class="num">'+kr(o.budget_sek)+'</span>','<span class="num">'+kr(o.kostnad_sek)+'</span>',esc(o.utfall||'–')];}))
+ if(d.plan.fel)return styrOkand('Byggplan',d.plan.fel+'; planen är okänd, inte tom','styrPlan');
+ const {planer,ordrar,kvar_sek}=d.plan.data,forslag=planer.find(p=>p.status==='forslag'),galler=planer.find(p=>p.status==='godkand');
+ const visad=galler||forslag||planer[0],topp='<section class="kort" id="styrPlan"><h2>Byggplan</h2>';
+ const historik=styrForstaForsokHtml(ordrar)+'<h3>Byggordrar · '+ordrar.length+'</h3>'+(ordrar.length?tabell('Byggordrar',['Del','Order','Status','Budget','Kostnad','Utfall'],[...ordrar].reverse().map(o=>{const [t,k]=STYR_ORDER_STATUS[o.status];return [esc(o.del_nr)+(o.forsok?' · rättning '+esc(o.forsok):''),esc(o.titel),'<span class="chip '+k+'">'+esc(t)+'</span>','<span class="num">'+kr(o.budget_sek)+'</span>','<span class="num">'+kr(o.kostnad_sek)+'</span>',esc(o.utfall||'–')];}))
   :'<p class="dampad">Inga ordrar ännu. Den första ordern ges när planen är godkänd.</p>');
- return h+'</section>';
+ const mer=h=>'<details class="plan-mer" id="planHistorik"><summary>Kostnad, alla försök och Zeus motivering</summary><p>Kvar av byggbudgeten: <span class="num">'+kr(kvar_sek)+'</span>.</p>'+h+historik+'</details>'+styrPlanSparrHtml(d)+'</section>';
+ if(!visad)return topp+'<p class="dampad">Ingen byggplan ännu. Zeus föreslår en plan när projektet planeras.</p>'+mer('');
+ const lista=styrFastnade(d),delar=planDelar(visad,ordrar,lista&&new Map(lista.map(x=>[x.t.id,x])));
+ const saknarRepo=!d.forlopp.fel&&!d.infra.fel&&styrSaknarRepo(d.forlopp.data,d.infra.data);
+ // Samma Kör igen som under Fastnade uppdrag. Behöver uppdraget mer budget eller ett repo först sköts det där.
+ const atgard=x=>!x.fast?'':saknarRepo||styrBudgetStopp(x.fast.t,x.fast.f)?'<p>Åtgärda det under Fastnade uppdrag på den här sidan.</p>':'<div class="rad">'+styrKnapp('korigen','Kör igen',' data-task="'+esc(x.fast.t.id)+'"','primar')+'</div>';
+ const [st,klass]=visad===galler?['Gäller nu','projekt']:STYR_PLAN_STATUS[visad.status];
+ let h=topp+'<div class="rad"><b>Plan '+esc(visad.version)+'</b><span class="chip '+klass+'">'+esc(st)+'</span></div>'
+  +'<p class="plan-stor">'+(visad===forslag?planAntal(delar.length,'ny del','nya delar')+', '+kr(visad.total_sek):planKlara(delar)+' av '+planAntal(delar.length,'del klar','delar klara'))+'</p>'+planStapel(delar)+planVag(visad,delar,atgard);
+ const svara='<p>Svara Ja eller Nej på <a href="#idag">Idag</a>.</p>';
+ if(forslag&&forslag!==visad){
+  const f=planFoljd(visad,delar,forslag);
+  h+='<div class="plan-forslag"><div class="rad"><h3>Byt plan?</h3><span class="chip du">Väntar på dig</span></div>'+planJamforHtml(visad,delar,forslag)
+   +'<p><b>Ja:</b> '+esc(f.ja)+'</p><p><b>Nej:</b> '+esc(f.nej)+'</p>'+svara
+   +'<details class="plan-mer" id="planNya-'+esc(forslag.id)+'"><summary>Visa delarna i plan '+esc(forslag.version)+'</summary>'+planVag(forslag,planDelar(forslag,ordrar))+'</details>'
+   +'<details class="plan-mer" id="planVarfor-'+esc(forslag.id)+'"><summary>Varför Zeus föreslår det</summary><p>'+esc(forslag.motivering)+'</p></details></div>';
+ }else if(forslag)h+=svara;
+ const aldre=planer.filter(p=>p!==visad&&p!==forslag);
+ return h+mer('<h3>Zeus motivering till plan '+esc(visad.version)+'</h3><p>'+esc(visad.motivering)+'</p>'
+  +(aldre.length?'<details id="planAldre"><summary>Tidigare versioner ('+aldre.length+')</summary><ul>'+aldre.map(p=>'<li>Version '+esc(p.version)+' · '+esc(STYR_PLAN_STATUS[p.status][0])+' · '+kr(p.total_sek)+'</li>').join('')+'</ul></details>':''));
 }
 
 // ---- leveranssteg (17) ----
