@@ -11,5 +11,6 @@
   "beroenden": "517 (#1827) först. Delade provfiler inväntar samordning.",
   "kraver_tobias": "Separat beslut före drift.",
   "gren": "codex/520-aterkontroll-slutrelease",
-  "lage": "Isolerad rättning av följdfelet i #1827. Ingen ändring av 517 eller av kvitton."
+  "lage": "Isolerad rättning av följdfelet i #1827. Ingen ändring av 517 eller av kvitton.",
+  "pr": null
 }
