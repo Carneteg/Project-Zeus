@@ -64,7 +64,7 @@ test('synthetic relevant capability must return exact nonce and correct tool',()
   assert.equal(probeStopp('tool_use'),'tool_use');assert.equal(probeStopp('hemlig prompttext'),'annat');assert.equal(probeStopp(null),'inget');
 });
 for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','locked-already-unavailable','locked-uncertain','other-operation-uncertain','standalone-uncertain','gate-unavailable','gate-read-failed','pause-before-reserve','pause-before-transport',
-  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','probe-reservation-refused','probe-low-cap','probe-class-inactive','report-failed']) {
+  'transport-unknown','server-uncertain','refusal-with-usage','probe-success','probe-thinking-success','probe-bad-request','probe-wrong-output','probe-consume-replay','probe-wrong-id','probe-refusal','probe-operation-blocked','probe-operation-uncertain','probe-disabled','probe-route-removed','probe-route-removed-late','probe-reservation-refused','probe-low-cap','probe-class-inactive','probe-planering-avbojer','report-failed']) {
   test(`actual Edge recovery: ${scenario}`,async()=>{
     const probe=scenario.startsWith('probe'),locked=scenario.startsWith('locked');let providerCalls=0,gates=0,consumes=0;const rows=[],reports=[],completed=[],sent=[],transfers=[],aborted=[];
     globalThis.fetch=async(url,init={})=>{
@@ -78,10 +78,11 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
         if(scenario==='probe-bad-request')return Response.json({type:'error',error:{type:'invalid_request_error',message:'tool_choice: type "tool" and "any" are not supported for this model.'}},{status:400});
         if((['quota-fallback','credit-fallback','fallback-unverified','locked-quota-fallback','report-failed'].includes(scenario)&&providerCalls===1)||scenario==='probe-refusal')return Response.json({error:{type:'rate_limit'}},{status:scenario==='credit-fallback'?402:429,headers:{'Retry-After':'120'}});
         const text=scenario==='probe-wrong-output'?'Not the nonce':probe?`RECOVERY_OK:${id}`:'OK';
+        if(scenario==='probe-planering-avbojer')return Response.json({content:[],stop_reason:'refusal',usage:{input_tokens:10,output_tokens:3}});
         if(b.model==='second-model')return Response.json({choices:[{message:{content:text},finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:3}});
         return Response.json({content:[...(scenario==='probe-thinking-success'?[{type:'thinking',thinking:''}]:[]),{type:'text',text}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:3}});
       }
-      if(path==='zeus_modellanslutning_prov_las')return Response.json({...claim,probe_id:scenario==='probe-wrong-id'?'wrong':id});
+      if(path==='zeus_modellanslutning_prov_las')return Response.json({...claim,...(scenario==='probe-planering-avbojer'?{model:'claude-fable-5-2'}:{}),probe_id:scenario==='probe-wrong-id'?'wrong':id});
       if(path==='zeus_modellanslutning_kandidat')return Response.json({allowed:scenario!=='fallback-unverified'});
       if(path==='zeus_modellanslutning_opgate')return Response.json({allowed:!['locked-uncertain','standalone-uncertain','probe-operation-blocked','probe-operation-uncertain'].includes(scenario)});
       if(path==='zeus_modellanslutning_avbryt'){aborted.push(b);return Response.json({unsent:scenario!=='probe-operation-uncertain'});}
@@ -108,7 +109,7 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
         zeus_klasser:[{max_tokens_tak:scenario==='probe-low-cap'?96:1000,aktiv:scenario!=='probe-class-inactive'}],zeus_model_locks:[],zeus_secrets:SYNTHETIC_ROUTING_KEYS,
         zeus_byggorder:locked?[{status:'byggs',bygg_leverantor:'anthropic',bygg_modell:'test-model'}]:[],zeus_utredning:[],
         zeus_routing:scenario==='probe-route-removed'?[]:[{ordning:1,provider:'anthropic',model:'test-model'},{ordning:2,provider:'mistral',model:'second-model'}],
-        zeus_model_prices_idag:[{provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30},{provider:'mistral',model:'second-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30}],
+        zeus_model_prices_idag:[{provider:'anthropic',model:'claude-fable-5-2',tier:'topp',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30},{provider:'anthropic',model:'test-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30},{provider:'mistral',model:'second-model',tier:'standard',aktiv:true,sek_per_mtok_in:10,sek_per_mtok_out:30}],
         zeus_providers:[{id:'anthropic'},{id:'mistral'}],zeus_edge_read_secret_bunden:'synthetic'};
       assert.ok(path in data,path);return Response.json(data[path]);
     };
@@ -154,6 +155,10 @@ for (const scenario of ['quota-fallback','credit-fallback','fallback-unverified'
       const formrader=loggat.filter(x=>x.includes('kontrollprov'));
       if(scenario==='probe-wrong-output'){assert.equal(formrader.length,1);assert.equal(JSON.parse(formrader[0]).form,'text');assert.equal(JSON.parse(formrader[0]).stop_reason,'end_turn');assert.ok(!formrader[0].includes('Not the nonce'));}
       else assert.equal(formrader.length,0);
+    } else if(scenario==='probe-planering-avbojer'){
+      // Planeringsmodellen avböjer kontrollprovet: provet avslutas en gång som underkänt och ingen reserv anropas.
+      assert.equal(providerCalls,1,body);assert.equal(sent[0].model,'claude-fable-5-2');
+      assert.equal(completed.length,1);assert.equal(completed[0].p_capability_ok,false);assert.equal(aborted.length,0);
     } else if(scenario==='probe-refusal'||scenario==='probe-bad-request'){
       // Varje avvisat prov avslutas exakt en gång med bokfört fel (0 kr), även ett oklassat 400; ingen annan väg prövas.
       assert.equal(providerCalls,1);assert.equal(completed.length,1);assert.equal(completed[0].p_capability_ok,false);assert.notEqual(res.status,200);

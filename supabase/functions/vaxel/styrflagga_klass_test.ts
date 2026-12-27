@@ -211,6 +211,14 @@ Deno.test("planeringsmodellen avböjer eller nekar anropet: toppklassen svarar, 
       assert.match(String(rad.fel), fel);
     });
   }
+  for (const klass of ["granska", "skriva"]) {
+    await t.step(`${klass}: en annan modell som avböjer byts inte, som förut`, async () => {
+      const u = await kor(handler, klass, "", false, undefined, "refusal", true);
+      assert.equal(u.status, 200, JSON.stringify(u.body));
+      assert.deepEqual(u.modeller, ["claude-flagga"]);
+      assert.equal(u.body.stop_reason, "refusal");
+    });
+  }
   await t.step("en annan Anthropicmodell som nekar med 400 byts inte, som förut", async () => {
     const u = await kor(handler, "skriva", "", false, undefined, "end_turn", true, { "claude-flagga": nekat(400) });
     assert.equal(u.status, 502, JSON.stringify(u.body));
