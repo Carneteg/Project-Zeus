@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 510 och 516. Automatisk insamling (#1540) för nya försök. Kör i transaktion, självtest select * from public.zeus_selftest_insamling_518() 3/3. Gemensamt grenprov med 516, X7, ACL och Advisors före och efter. Separat versionsbundet drift-ja. Återställ i transaktion med supabase/rollback/518_insamling.sql före 516. Belägg i 510 kvarstår. Sha256 migration a7d4d2f0d5b8b613a9fc9a5873a4be0700c3ff2a89766fa25b6c3adc7bb205f4, återställning 7b0139abd0c5290fa0e687b556789ec27ebfac0084f7e7fc283ed4c15c94bd5e."
+}
