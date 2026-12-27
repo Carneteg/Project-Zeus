@@ -11,6 +11,6 @@
   "beroenden": "513 och 515 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256. Undantag från frysningen givet 2026-12-26.",
   "gren": "claude/project-thread-2cheh9",
-  "pr": null,
+  "pr": 1834,
   "lage": "Byggd och testad lokalt 2026-12-27."
 }
