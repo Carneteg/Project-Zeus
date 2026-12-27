@@ -2,12 +2,12 @@
 
 ## Dot samordnar det operativa arbetet från 2026-12-27
 
-Tobias klistrade in Dots överlämning 2026-12-27 som svar på Claudes fråga om det är Dot som leder. Dots text står ordagrant i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8123426809) och i ägarprotokollet i Zeus-private. Ur texten: "På ägarens uppdrag håller jag ihop prioritering, överlämningar mellan Claude och Codex, väntande arbete, verifierade leveranser och rapportering till ägaren." Och: "Detta ändrar inte skrivområden, granskning, merge- eller driftansvar och beställer inget nytt bygge. Codex behåller sitt tilldelade arbete."
+Tobias klistrade in Dots överlämning 2026-12-27 som svar på Claudes fråga om det är Dot som leder. Dots text står ordagrant i [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8123426809) och i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/51344da18916baaaccffbca1559546dc9c7ed197/docs/zeus/AGARBESLUT.md) ([Zeus-private #39](https://github.com/Carneteg/Zeus-private/pull/39), merge `51344da1`). Ur texten: "På ägarens uppdrag håller jag ihop prioritering, överlämningar mellan Claude och Codex, väntande arbete, verifierade leveranser och rapportering till ägaren." Och: "Detta ändrar inte skrivområden, granskning, merge- eller driftansvar och beställer inget nytt bygge. Codex behåller sitt tilldelade arbete."
 
 Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
 
 - **Dot** håller ihop prioritering, överlämningar mellan Claude och Codex, väntande arbete och rapporteringen till Tobias. Ett tekniskt stopp ska alltid ha en ansvarig och ett nästa steg.
-- **Codex** behåller teknisk planering, kö och reservationsfil. **Claude** behåller databas, felsökning och drift. Reservationer och uppdrag enligt tabellen nedan ändras inte.
+- **Codex** behåller teknisk planering, kö och reservationsfil. **Claude** behåller databas, felsökning och drift. Reservationer och uppdrag, och tabellen under "Gällande bemanning från 2026-12-01", ändras inte.
 - **Granskning, merge och drift** är oförändrade och följer [AGENTS.md](../../AGENTS.md). En uppgift från Dot är aldrig ägarens ja.
 - Där Dot bygger något själv gäller avsnittet om idékön nedan.
 
