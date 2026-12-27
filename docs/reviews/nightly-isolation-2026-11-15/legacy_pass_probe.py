@@ -415,6 +415,12 @@ def main():
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
+            if number == 520:
+                # The daily budget pots from 363 and 428 are absent here. Covered by X7 (tests/db/planering_fable_520.sql).
+                continue
+            if number == 516:
+                # The planning checks from 506 and the bank from 510 are absent here. Covered by X7.
+                continue
             if number == 510:
                 # Requires 456; its dedicated PG16 tests run after 456 in rolltexter_452.sh.
                 continue
@@ -512,6 +518,10 @@ def main():
             if number == 515:
                 # 515 (the owner restarts a part stopped by the publishing check) edits functions from 508 and 513, which
                 # are absent here. It is tested on an X7 production-shaped base (tests/db/omstart_k1_515.sql).
+                continue
+            if number == 517:
+                # 517 (the last release of a plan carries the delivery) replaces 390's receipt reader, which is absent
+                # here. It is tested on an X7 production-shaped base (tests/db/slutrelease_517.sql).
                 continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and

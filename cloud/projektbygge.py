@@ -65,7 +65,10 @@ JOURNAL = 'docs/zeus/BYGGJOURNAL.md'
 MAX_JOURNAL = 24_000        # tecken av journalen som skickas med ordern (slutet behålls)
 JOURNAL_NEKAD = 2           # klar utan uppdaterad journal innan bygget stoppas
 PROV_NEKAD = 3              # H2: gånger klar nekas för röda prov; sedan går klar igenom och CI/435 dömer som förut
-PROV_TIDSMARGINAL = 2 * KOMMANDO_TID  # H2: proven körs bara när minst så mycket av byggets tid återstår
+# H2: proven körs när minst så mycket av byggets tid återstår, och minst dubbla tiden de tog förra gången. Förut var
+# marginalen 600 s av byggets 900 s: ett klar efter fem minuter prövades aldrig, och röda kravprov stoppade ordern utan att
+# byggaren fick veta det (Pant del 11, 2026-12-26).
+PROV_TIDSMARGINAL = 120
 # Fast med digest: en flyttad tagg får inte ändra vad som kör orderns kod.
 IMAGE = 'node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da'
 INSTALL = ('npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund')
@@ -211,7 +214,7 @@ def produktionsadress(slug):
 def k1_paket(slug):
     """Resten av det som kan stoppa en del i K1 och som byggaren kan påverka, under K1:s egna felnamn, med projektets
     adress och ägarens avsändare. Kraven prövas i scripts/publiceringsgrind.py; ändras de där ändras de här.
-    Utelämnat: det som bara ägaren kan ge (DPIA, S11, projektklass, godkända löften och externa länkar)."""
+    Utelämnat: det som bara ägaren kan ge (DPIA, S11, projektklass, nya löften och externa länkar)."""
     bas = produktionsadress(slug)
     try:
         strategi = k1.strategi(slug)
@@ -220,7 +223,11 @@ def k1_paket(slug):
     avsandare, mottagare = strategi.get('avsandare'), strategi.get('mottagare')
     mottagare = [m for m in mottagare if isinstance(m, str)] if isinstance(mottagare, list) else []
     sidor = ', '.join(f'`{stig}`' for stig in k1.SIDOR)
-    return (
+    godkanda = ((('godkända prisrader', 'ägaren har godkänt sidornas rader om pris, gratis, kronor och vad som sparas, ordagrant. '
+                                        'Ändra dem inte och lägg inte till nya sådana rader på de här sidorna, om inte Klart när '
+                                        'uttryckligen kräver det'),)
+                if (strategi.get('godkanda_loften') or {}).get('pengar') else ())
+    return godkanda + (
         ('standardsidor', f'{sidor} finns och har olika text. `vercel.json` har `"cleanUrls": true`, så att /om visar om.html, '
                           'och `.vercelignore` släpper ut sidorna, robots.txt, sitemap.xml och datakallor.json'),
         ('säkerhetsheaders', '`vercel.json` har en post med `"source": "/(.*)"` som sätter '
@@ -958,6 +965,7 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                  + '\nBörja med att läsa repot.'}]
     paminnelser = avklippta = journal_nekad = prov_nekad = 0
     prov_rott = nekad_klar = None
+    prov_tid = 0  # H2: så lång tid tog proven senast
     verktyg = {}
     varning = None
 
@@ -1042,13 +1050,15 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                     return stopp(False, None, f'byggaren uppdaterade inte byggjournalen {journal}', varv, client, verktyg)
                 text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {journal} '
                            '(vad som byggdes, filer, beslut, hur det provas, vad nästa del behöver veta), anropa sedan klar'), None
-            elif s and provkontroll is not None and prov_nekad < PROV_NEKAD and slut - now() >= PROV_TIDSMARGINAL:
+            elif s and provkontroll is not None and prov_nekad < PROV_NEKAD and slut - now() >= max(PROV_TIDSMARGINAL, 2 * prov_tid):
+                prov_start = now()
                 try:
                     fel = provkontroll()
                 except Exception as e:  # H2 får aldrig fälla bygget; CI och 435 dömer efteråt som förut
                     if getattr(e, 'avbryter_bygget', False):
                         raise  # ett avbrott (projektpr.Avbruten) sväljs aldrig
                     fel, prov_rott = None, f'provkontrollen fallerade ({type(e).__name__})'
+                prov_tid = now() - prov_start
                 if fel:
                     prov_nekad += 1
                     prov_rott = str(fel)[:300]

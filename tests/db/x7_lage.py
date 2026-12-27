@@ -136,8 +136,14 @@ EFTER["508"] = "506"
 EFTER["513"] = "508"
 # 515 byter funktioner från 508 och 513. Den kräver inte 514.
 EFTER["515"] = "513"
-# 514 installeras efter 515, som redan är i drift.
-EFTER["514"] = "515"
+# 510 följer 506 i den ordnade basen. 516 behöver båda.
+EFTER["516"] = "510"
+# 517 byter 390:s läsning av leveranskvitton och kräver 466:s publiceringskontroll i kvittot.
+EFTER["517"] = "466"
+# 520 byter källor från 273, 363 och 428 och läggs sist.
+EFTER["520"] = "516"
+# 514 läggs sist: 515–517 och 520 är före den i driftordningen.
+EFTER["514"] = "520"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

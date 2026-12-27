@@ -332,6 +332,39 @@ class ForenkladBryggaResor:
         self.assertTrue(kort.locator('textarea').is_visible())
         self.assertFalse(errors, errors)
 
+    # Byggplanen som bild (Tobias 2026-12-27): en plan som gäller och ett förslag. Påhittade delar.
+    PLAN_JS = """() => { const D=window.__ckD,U=window.__ckU,P=U(9),T=new Date().toISOString();
+      const del=(nr,titel)=>({nr,titel,mal:'Målet med '+titel,klart_nar:['Kravet är uppfyllt'],sokvagar:['src/'+nr],uppskattad_sek:10});
+      const plan=(n,version,status,titlar)=>({id:U(n),version,status,delar:titlar.map((t,i)=>del(i+1,t)),total_sek:titlar.length*10,sha256:'a'.repeat(64),motivering:'Lång motivering',created_at:T,beslutad_at:null});
+      const order=(n,nr,status)=>({id:U(n),plan_id:U(971),del_nr:nr,forsok:0,titel:'Order '+nr,status,budget_sek:10,kostnad_sek:3,utfall:null,task_id:U(n+5),created_at:T});
+      const planer=[plan(972,5,'forslag',['Ny startsida','Ny meny']),plan(971,4,'godkand',['Startsida: rubrik, text och bild','Formulär för intresseanmälan från besökare','Kontaktsida'])];
+      window.__ckRpcSvar.zeus_byggplan_lage=()=>window.__planFel?{data:null,error:{message:'nej'}}:{data:{planer,ordrar:[order(973,1,'godkand'),order(974,2,'byggs')],kvar_sek:50},error:null};
+      Object.assign(D.zeus_agarbeslut[0],{byggplan_id:U(972),project_id:P}); }"""
+
+    def test_idag_byggplan_som_bild(self):
+        p, errors = self._idag(fore=self.PLAN_JS)
+        kort = self._kort(p, 'Har testpersonerna')
+        self.assertEqual(kort.locator('.plan-ruta strong').all_inner_texts(), ['Plan 4', 'Plan 5'], 'den plan som gäller står först')
+        self.assertIn('Ersätter plan 4, även de 2 delar som inte är klara', kort.inner_text())
+        self.assertIn('Plan 4 gäller fortfarande', kort.inner_text())
+        self.assertIn('Skriv i kommentaren vad som ska ändras', kort.inner_text())
+        self.assertTrue(kort.locator('[data-idag-gor="ja"]').is_enabled())
+        for width in (320, 390, 1280):
+            p.set_viewport_size({'width': width, 'height': 900})
+            self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), width + 1)
+        pid = p.evaluate('window.__ckU(9)')
+        p.evaluate("h=>{location.hash=h}", f'#projekt/{pid}/styrning')
+        p.wait_for_selector('#styrPlan .plan-vag')
+        for width in (320, 390, 1280):
+            p.set_viewport_size({'width': width, 'height': 900})
+            self.assertLessEqual(p.evaluate("document.querySelector('#styrPlan').scrollWidth-document.querySelector('#styrPlan').clientWidth"), 1)
+        # Går planläget inte att läsa visas kortet som förut, med frågans egna ord.
+        p, errors2 = self._idag(fore="()=>{(" + self.PLAN_JS + ")();window.__planFel=true}")
+        kort = self._kort(p, 'Har testpersonerna')
+        self.assertEqual(kort.locator('.plan-ruta').count(), 0)
+        self.assertIn('Testet är gjort. Zeus går vidare.', kort.inner_text())
+        self.assertFalse(errors + errors2, errors + errors2)
+
     def test_idag_svar_sparas_fore_utloggning(self):
         p, errors = self._idag()
         self._kort(p, 'Har testpersonerna').locator('[data-idag-gor="ja"]').click()

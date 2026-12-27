@@ -192,7 +192,7 @@ function pfRadHtml(p,d){
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
-  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(nu.uppdrag.goal||'uppdrag utan beskrivning')+'</small>':'')+(p.keep_alive_reason&&!arArkiverad(p)?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
+  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(uppdragTitel(nu.uppdrag.goal))+'</small>':'')+(p.keep_alive_reason&&!arArkiverad(p)?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
 }
 // Mission Control (O9, F4): mätkort och en rad per projekt med pulsprick i fasfärg, fas-etikett och
@@ -321,7 +321,7 @@ function bkLage(t){
  return 'nasta';
 }
 function bkPosterFor(p,uppdrag){
- const poster=uppdrag.filter(t=>t.board_project_id===p.id).map(t=>({lage:bkLage(t),titel:t.goal||t.title||'Namnlöst uppdrag',ansvarig:t.source||t.agent||'Ej registrerad',kostnad:t.cost_sek,bevis:'Databasuppdrag '+(String(t.id).length>12?String(t.id).slice(0,8)+'…':String(t.id)),datum:t.updated_at||t.created_at}))
+ const poster=uppdrag.filter(t=>t.board_project_id===p.id).map(t=>({lage:bkLage(t),titel:t.goal?uppdragTitel(t.goal):t.title||'Namnlöst uppdrag',ansvarig:t.source||t.agent||'Ej registrerad',kostnad:t.cost_sek,bevis:'Databasuppdrag '+(String(t.id).length>12?String(t.id).slice(0,8)+'…':String(t.id)),datum:t.updated_at||t.created_at}))
   .sort((a,b)=>new Date(b.datum||0)-new Date(a.datum||0));
  if(!poster.some(x=>x.lage==='pagar'||x.lage==='nasta')&&p.next_action)poster.push({lage:'nasta',titel:p.next_action,ansvarig:'Zeus plan',kostnad:null,bevis:'Projektets nästa steg',datum:p.updated_at||p.created_at});
  return poster;

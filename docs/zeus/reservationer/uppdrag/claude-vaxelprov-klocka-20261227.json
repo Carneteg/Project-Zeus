@@ -1,0 +1,16 @@
+{
+  "id": "claude-vaxelprov-klocka-20261227",
+  "vad": "Växelns prov låser klockan. Ett prov läste riktig tid och gjorde main röd när modellprovet löpte ut 2026-12-27 00:00.",
+  "kedjesteg": "undantag: rött på main",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "supabase/functions/vaxel/styrflagga_klass_test.ts, docs/LESSONS.md",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1825,
+  "lage": "Mergad 2026-12-27 (10533d83) efter GODKÄNN på d8d712d1."
+}

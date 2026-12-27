@@ -641,6 +641,41 @@ class Byggaren(unittest.TestCase):
         self.assertTrue(u['klar'])
         self.assertEqual(anrop, [])
 
+    def test_h2_sent_klar_provas_och_kan_rattas(self):
+        # Pant del 11 (2026-12-26): klar efter 7–13 av 15 minuter prövades aldrig, och röda kravprov stoppade ordern.
+        klocka = [0]
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        utfall = ['kravprov: orderns krav går inte igenom: K1', None]
+
+        def prova():
+            klocka[0] += 10
+            return utfall.pop(0)
+
+        def nu():
+            return klocka[0]
+        create = v.create
+
+        def langsam(**kw):
+            klocka[0] = max(klocka[0], 700)
+            return create(**kw)
+        v.create = langsam
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=900, now=nu, provkontroll=prova)
+        self.assertTrue(u['klar'])
+        self.assertEqual((u['prov_nekad'], utfall), (1, []))
+
+    def test_h2_langsamma_prov_kors_inte_om_nar_tiden_inte_racker(self):
+        # En långsam provkörning får inte upprepas tills molnjobbets tidsgräns fäller bygget.
+        klocka, anrop = [0], []
+
+        def prova():
+            klocka[0] += 400  # 500 s återstår: längre än en omgång men kortare än två
+            anrop.append(1)
+            return 'npm test: slutkod None'
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=900, now=lambda: klocka[0], provkontroll=prova)
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), 1)
+
     def test_h2_npm_prov_tal_trasig_package_json(self):
         sb = lambda root, cmd, **kw: self.fail('ska inte köras')
         for innehall in ('{"scripts": "node --test"}', '{"scripts": ["a"]}', '[1]', '{', '"x"'):

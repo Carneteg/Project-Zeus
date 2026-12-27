@@ -1692,3 +1692,31 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Växelns nyckel byggs av uppdrag, klass, anropsnummer och körning. Byter ett steg till samma klass som ett annat steg i
   samma körning krockar nycklarna, och det senare steget nekas. Pröva sådana byten med en falsk Växel som nekar använda
   nycklar; prov direkt mot leverantören visar inte felet (#1820, granskningsrunda 4).
+- En återkoppling som kräver att en viss tid återstår måste jämföras med hur länge bygget brukar ta. Kravprovens förhandskoll
+  krävde 10 av 15 minuter, medan byggena tar 5–14. Den hoppades över utan spår
+  (Pant del 11, 2026-12-26). Räkna i G0 hur ofta en ny spärr eller hjälp faktiskt körs: här visade `verktyg.klar`, som
+  aldrig var två, att inget klar hade nekats. `prov_nekad` och `prov_rott` sparas inte i `zeus_forsok`; det bör läggas till.
+- Ett prov som kör kod med slutdatum måste låsa klockan och pröva båda sidor om datumet. `styrflagga_klass_test.ts` läste
+  riktig tid, så main blev röd för alla PR:er när provet av billigare modell för kritisk planering löpte ut 2026-12-27 00:00.
+  Den som lägger in ett slutdatum söker efter prov som når koden via `index.ts`, inte bara funktionens egna.
+- Fråga ägaren om prisrader innan den sista delen byggs, inte efter. Publiceringskontrollen prövas en gång, vid delens inläggning, och
+  kan inte göras om. Rader som ägaren har godkänt står som sha256 i `scripts/godkanda_loften.json`, så att ingen behöver skriva
+  över hemligheten ZEUS_STRATEGIER_JSON, som inte går att läsa (Pant plan 12).
+- Ett krav på hela produkten får inte prövas på varje del. Publiceringskontrollen läser hela sajten när en del läggs in, och
+  projektslutet krävde fullt kvitto för alla delar. Delar före kontaktsidan och robots kunde då aldrig bli klara, och det
+  märktes först när den sista delen byggdes. Följ ett nytt krav hela vägen till projektslutet med en plan på flera delar (517).
+- Kör de självtest som läser en funktions källa innan du ändrar funktionen. 409 och 439 vaktar 400:s självtest med md5, och
+  400 vaktar 388. En liten ändring i 388 gjorde därför tre andra självtest röda. En ny funktion som triggern anropar räckte (517).
+- "Saknas" i leveranskvittot betyder både att provet inte kördes och att det föll. Innan en brist får ersättas av något senare:
+  kontrollera att det senare provet innehöll samma krav (517, granskningsrunda 2). Jämför krav typ för typ: fler sidor är ett
+  starkare krav för "sidan svarar" men ett svagare för "formuläret finns på någon av sidorna" (runda 3).
+- Prov av en trigger på leveranskvittot ska följa molnets ordning: kvittot blir klart medan uppdraget fortfarande är `running`, och
+  `completed_at` sätts efteråt. Provet satte tiden först, så en jämförelse med null syntes inte. Projektbygget hade då stått kvar
+  som "bygger" för alltid, eftersom triggern bara körs en gång (517, runda 4).
+
+## 2026-12-27: en modell som inte står i routningen kan inte provas igen
+- Ett enda fel från leverantören stänger modellens anslutning, och kontrollprovet som öppnar den igen kräver en rad i
+  `zeus_routing`. En modell som väljs i Växelns kod måste därför godtas i `zeus_modellanslutning_prov_tillaten` och i Växelns egen
+  kontroll av provet. Annars går arbetet tyst över till reserven för gott.
+- Dygnspottarna räknar namngivna modeller. Byts modellen för kritisk planering ska pottarna och spärren få den nya modellen i
+  samma ändring, annars går kostnaden utanför taket.
