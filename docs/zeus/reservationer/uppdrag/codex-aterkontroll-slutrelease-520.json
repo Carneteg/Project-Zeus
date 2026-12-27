@@ -11,6 +11,6 @@
   "beroenden": "517 (#1827) först. Delade provfiler inväntar samordning.",
   "kraver_tobias": "Separat beslut före drift.",
   "gren": "codex/520-aterkontroll-slutrelease",
-  "lage": "Isolerad rättning av följdfelet i #1827. Ingen ändring av 517 eller av kvitton.",
+  "lage": "Isolerad bygggren. Prov med syntetiska projekt och 517:s läsare, triggerändring och avslutsfunktion från b917f769 på lokal PG19 med reducerat schema och schemastubb. Väntar på 517 och samordning av X7/G0 före PR och full CI. Inget drift-ja.",
   "pr": null
 }
