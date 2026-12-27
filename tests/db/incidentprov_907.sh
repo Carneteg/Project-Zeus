@@ -62,6 +62,7 @@ for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
   grep -q "^supabase/migrations/$m.sql\$" "$TMP/ordning" || fel "basen saknar $m"
 done
 while read -r f; do
+  case "$f" in */519_nattprov.sql) continue ;; esac
   # 474 ligger redan i basen. Behåll ordinarie kedja med 456 och pröva
   # också 464 utan 456 både före och efter 472–473 i en kastbar kopia.
   case "$f" in
@@ -129,6 +130,7 @@ $Q -1 -d "$DB" -f "$m516" || fel "Installation 516"
 $Q -d "$DB" -f "$DIR/planeringsrad_516.sql" || fel "Planeringsråd 516"
 $Q -1 -d "$DB" -f "$a516" || fel "Återställning 516"
 $Q -1 -d "$DB" -f "$m516" || fel "Ominstallation 516"
+$Q -d "$DB" -f "$DIR/nattprov_519.sql" || fel "Nattprov 519"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 
