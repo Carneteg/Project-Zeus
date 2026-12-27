@@ -1684,3 +1684,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Fråga ägaren om prisrader innan den sista delen byggs, inte efter. Publiceringskontrollen prövas en gång, vid delens inläggning, och
   kan inte göras om. Rader som ägaren har godkänt står som sha256 i `scripts/godkanda_loften.json`, så att ingen behöver skriva
   över hemligheten ZEUS_STRATEGIER_JSON, som inte går att läsa (Pant plan 12).
+
+## 2026-12-27: en modell som inte står i routningen kan inte provas igen
+- Ett enda fel från leverantören stänger modellens anslutning, och kontrollprovet som öppnar den igen kräver en rad i
+  `zeus_routing`. En modell som väljs i Växelns kod måste därför godtas i `zeus_modellanslutning_prov_tillaten` och i Växelns egen
+  kontroll av provet. Annars går arbetet tyst över till reserven för gott.
+- Dygnspottarna räknar namngivna modeller. Byts modellen för kritisk planering ska pottarna och spärren få den nya modellen i
+  samma ändring, annars går kostnaden utanför taket.

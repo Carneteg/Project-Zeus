@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { STYRFLAGGA_ESKALERAR, styrflaggaEskalerar } from "./selection.ts";
-import { avklipptStyrflagga, KRITISK_SKRIVA_PROV_TILL } from "./core.ts";
+import { avklipptStyrflagga, PLANERINGSMODELL } from "./core.ts";
 
 // Granskningens rättning (G0-körning 2): en styrflagga i granska, koda-liten eller koda-stor eskalerar direkt (409),
 // så att nästa kandidats godkännande aldrig ersätter flaggan (tyst godkännande). En textklass prövar nästa kandidat.
@@ -30,8 +30,8 @@ type Utfall = { status: number; body: Record<string, unknown>; modeller: string[
 
 /** Första modellen (med kvitto, alltså rankad först) svarar `forsta`; den andra godkänner med ett giltigt JSON-block. */
 async function kor(handler: (req: Request) => Promise<Response>, klass: string, forsta: string,
-                   kraverJson = false, pant?: { events: any[]; gates: number; gammal: boolean },
-                   forstaStopp = "end_turn"): Promise<Utfall> {
+                   kraverJson = false, pant?: { events: any[]; gates: number; gammal: boolean; planering?: boolean },
+                   forstaStopp = "end_turn", planeringspris = pant?.planering === true): Promise<Utfall> {
   const keyEpoch = new Date(Date.now() - 3_600_000).toISOString();
   const modeller: string[] = [];
   const rader: Record<string, unknown>[] = [];
@@ -96,7 +96,7 @@ async function kor(handler: (req: Request) => Promise<Response>, klass: string, 
       zeus_klasser: [{ max_tokens_tak: 1000, aktiv: true }],
       zeus_routing: models.map((model, i) => ({ ordning: i + 1, provider: "anthropic", model })),
       zeus_model_locks: [], zeus_utredning: [], zeus_byggorder: [],
-      zeus_model_prices_idag: models.map((model) => ({ provider: "anthropic", model, aktiv: true,
+      zeus_model_prices_idag: [...models, ...(planeringspris ? [PLANERINGSMODELL.model] : [])].map((model) => ({ provider: "anthropic", model, aktiv: true,
         sek_per_mtok_in: 10, sek_per_mtok_out: 30 })),
       zeus_providers: [{ id: "anthropic" }],
       zeus_secrets: [{ id: "b1550000-0000-4000-8000-000000000001", kind: "anthropic", status: "ok",
@@ -156,36 +156,32 @@ Deno.test("styrflagga: granska och kodning eskalerar direkt, en textklass pröva
   }
 });
 
-/** Låser klockan under ett prov. Utan den byter modellvalet svar den dag ett tidsbegränsat prov löper ut. */
-async function medKlocka<T>(nu: number, gor: () => Promise<T>): Promise<T> {
-  const Riktig = globalThis.Date;
-  globalThis.Date = class extends Riktig {
-    // deno-lint-ignore no-explicit-any
-    constructor(...a: any[]) { super(...((a.length ? a : [nu]) as [number])); }
-    static override now() { return nu; }
-  } as DateConstructor;
-  try { return await gor(); } finally { globalThis.Date = Riktig; }
-}
-
-Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp två med recovery", async (t) => {
+Deno.test("Pant: sju nekade reserver med gamla grinden, kritisk skriva når topp två med recovery", async () => {
   const handler = await hanterare();
-  const slut = Date.parse(KRITISK_SKRIVA_PROV_TILL);
-  // Under provet 12–26/12 har toppvägarna fast plats, så den andra vägen svarar. Efter slutdatum gäller
-  // rangordningen, och vilken reserv som helst får svara, men aldrig den nekade förstamodellen.
-  for (const [nar, nu, fast] of [["under provet", slut - 60_000, true], ["efter provet", slut, false]] as const) {
-    await t.step(nar, () => medKlocka(nu, async () => {
-      const old = await kor(handler, "skriva", "", false, {events:[], gates:0, gammal:true});
-      assert.equal(old.status, 409, JSON.stringify(old));
-      assert.equal(old.rader.filter(x => x.fel === "policy").length, 7);
-      const pant = {events:[] as any[], gates:0, gammal:false};
-      const result = await kor(handler, "skriva", "", false, pant);
-      assert.equal(result.status, 200, JSON.stringify(result));
-      if (fast) assert.deepEqual(result.modeller, ["claude-godkand"]);
-      else assert(result.modeller.length === 1 && result.modeller[0] !== "claude-flagga", JSON.stringify(result.modeller));
-      assert(pant.events.some(e => e.event_type === "modellval" &&
-        e.data.hoppade?.[0]?.orsak === "anslutningen väntar på kontrollprov eller avstämning"));
-    }));
-  }
+  const old = await kor(handler, "skriva", "", false, {events:[], gates:0, gammal:true});
+  assert.equal(old.status, 409, JSON.stringify(old));
+  assert.equal(old.rader.filter(x => x.fel === "policy" && x.model !== PLANERINGSMODELL.model).length, 7);
+  const pant = {events:[] as any[], gates:0, gammal:false};
+  const result = await kor(handler, "skriva", "", false, pant);
+  assert.equal(result.status, 200, JSON.stringify(result));
+  // Toppvägarna har fast plats, så den andra vägen svarar när den första nekas. Planeringsmodellen saknar pris här
+  // (läget före 519) och hoppas över utan att stoppa anropet.
+  assert.deepEqual(result.modeller, ["claude-godkand"]);
+  assert(result.rader.some(x => x.model === PLANERINGSMODELL.model && x.status === "hoppad"), JSON.stringify(result.rader));
+  assert(pant.events.some(e => e.event_type === "modellval" &&
+    e.data.hoppade?.some((h: any) => h.orsak === "anslutningen väntar på kontrollprov eller avstämning")));
+});
+
+Deno.test("kritisk skriva med pris för planeringsmodellen: Fable anropas, och en vanlig skriva gör det aldrig", async () => {
+  const handler = await hanterare();
+  const pant = {events:[] as any[], gates:0, gammal:false, planering:true};
+  const kritisk = await kor(handler, "skriva", "", false, pant);
+  assert.equal(kritisk.status, 200, JSON.stringify(kritisk));
+  assert.deepEqual(kritisk.modeller, [PLANERINGSMODELL.model]);
+  const vanlig = await kor(handler, "skriva", "Klart.", false, undefined, "end_turn", true);
+  assert.equal(vanlig.status, 200, JSON.stringify(vanlig));
+  assert(!vanlig.modeller.includes(PLANERINGSMODELL.model));
+  assert(!vanlig.rader.some(x => x.model === PLANERINGSMODELL.model), "Fable är ingen kandidat i vanlig skriva");
 });
 
 // 18/12: Haikus förbedömning av rökprovets nattmarkör klipptes vid max_tokens direkt efter markören

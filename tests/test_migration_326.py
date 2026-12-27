@@ -107,10 +107,10 @@ class Migration326(unittest.TestCase):
         self.assertEqual(re.findall(r"(?im)^revoke .*$", MIG), [
             "revoke all on zeus_fable_borttag_326 from public, anon, authenticated, service_role;",
             "revoke all on function zeus_selftest_fable_koda_stor_326() from public, anon, authenticated, service_role;"])
-        # Växeln behöver ingen ändring: inget modell-id i Edge-koden utom kommentaren i recovery.ts.
+        # Fable 5.1 står inte i Edge-koden utom i kommentarer. Fable 5.2 får stå där: den planerar sedan 2026-12-27 (519).
         for f in (ROOT / "supabase/functions").rglob("*.ts"):
             for rad in f.read_text(encoding="utf-8").splitlines():
-                if FABLE in rad.lower() or "fable" in rad.lower():
+                if FABLE in rad.lower():
                     self.assertTrue(rad.strip().startswith("//"), "%s: %s" % (f, rad))
 
     def test_sjalvtestet(self):
