@@ -196,11 +196,18 @@ class Utlatandet(unittest.TestCase):
                      ('tappad_data', 'syns_inte', unik, (FYLL, BOKA, ladda_om)),
                      ('tappad_data', 'syns_inte', unik, (FYLL, {'gor': 'tangent', 'mal': 'Enter'})),
                      ('tappad_data', 'syns_inte', 'a' * 20, (LANG, BOKA)),
+                     ('tappad_data', 'syns_inte', unik, (FYLL, ladda_om, FYLL, BOKA)),
                      ('dubblett', 'syns', unik, (FYLL, DUBBEL), 2), ('dubblett', 'syns', 'Summa: 400')):
             self.assertTrue(ok(*fall), fall)
         for fall in (('krasch', 'syns', 'Boka tid'), ('krav', 'syns_inte', 'ser den i listan'),
                      ('krav', 'syns_inte', 'Bokningen är klar'), ('krav', 'syns_inte', 'Tack för bokning nr 3'),
                      ('tappad_data', 'syns_inte', unik, (FYLL, ladda_om)), ('tappad_data', 'syns_inte', unik, (FYLL, AVBRYT)),
+                     ('tappad_data', 'syns_inte', unik, (FYLL, ladda_om, BOKA)),
+                     ('tappad_data', 'syns_inte', unik, (FYLL, AVBRYT, BOKA)),
+                     ('tappad_data', 'syns_inte', unik, (FYLL, {'gor': 'ga_till', 'mal': '/'}, BOKA)),
+                     ('dubblett', 'syns', 'Zeus prov'), ('dubblett', 'syns', 'Namn: ' + unik),
+                     ('dubblett', 'syns', 'Zeus prov', (FYLL, DUBBEL), 2),
+                     ('dubblett', 'syns', unik, (FYLL, {**FYLL, 'mal': 'Hälsning'}, BOKA), 2),
                      ('tappad_data', 'syns_inte', '300'), ('fel_indata', 'syns_inte', unik),
                      ('dubblett', 'syns', unik), ('dubblett', 'syns_inte', unik)):
             self.assertFalse(ok(*fall), fall)
@@ -277,6 +284,20 @@ class Provet(unittest.TestCase):
         self.assertIn('Knappen gör ingenting', u['fynd'][0]['text'])
         u = utfall(svagt, dom([{**f, 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}]))
         self.assertEqual((u['utfall'], u['fynd']), ('underkand', []))
+
+    def test_nekade_fel_foljs_upp_hur_de_an_forsvinner(self):
+        tom = Sida()
+        tom.gor = lambda s: {**LAGE, 'text': 'Boka tid'}
+        kvar = {**FEL, 'grund': 'tappad_data', 'steg': [FYLL, BOKA], 'bevis': {'typ': 'syns', 'text': 'Boka tid'}}
+        antal = {**FEL, 'bevis': {'typ': 'syns', 'text': 'Zeus prov', 'antal': 2}}
+        svagt = {**kvar, 'bevis': {'typ': 'syns_inte', 'text': 'Bokningen är klar'}}
+        citat = {**kvar, 'grund': 'krav', 'citat': 'Sidan ska spara bokningen'}
+        for fel, sida in ((kvar, tom), (citat, tom), (antal, Sida(dubbel=True)), (svagt, tom)):
+            u = prova(Klient(gor(*ALLT), dom([fel]), dom()), sida)
+            self.assertEqual((u['utfall'], len(u['fynd'])), ('godkand', 1), fel)
+        # Den första familjen står fast vid ett svagt bevis, nästa ser inget fel.
+        u = prova(Klient(gor(*ALLT), *[dom([svagt])] * 4, gor(*ALLT), dom()), Sida(), ('openai', 'google'))
+        self.assertEqual((u['utfall'], u['modell'], len(u['fynd'])), ('godkand', 'google/m', 1))
 
     def test_ett_svar_far_inte_ta_mer_tid_an_provet_har(self):
         k = Klient(gor(*ALLT), dom())
