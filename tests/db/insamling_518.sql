@@ -131,5 +131,69 @@ begin
     raise exception '518: återaktivering eller dubblett';
   end if;
   perform pg_temp.prova516(a,grund,null);
+
+  -- 261:s riktiga BEFORE INSERT-trigger får första ordet.
+  begin
+    insert into zeus_arende(klass,kalla,signatur,rubrik,beskrivning,nasta_atgard,status,project_id)
+      values('incident','system_ci','system_ci:' || gen_random_uuid(),'Prov 518',
+             'CI-fel vid insättning.','Kontrollera CI.','oppen',a) returning id into t;
+    insert into zeus_utredning_hall(order_id,arende_id,typ,fran_status,task_id)
+      values(ao,t,'system_ci','byggs',atask);
+    f1 := zeus_forsok_logga(atask,'{"resultat":"fel","fel":"CI är röd"}');
+    if not exists (select from zeus_forsok f join zeus_lardom_belagg_510 x on x.forsok_id=f.id
+                    where f.id=f1 and f.felsignatur_fore='ci_rod' and f.felsignatur='system_ci'
+                      and x.aktiv and x.kod='ci_infrastruktur') then
+      raise exception '518: systemfel redan vid insättning';
+    end if;
+    raise exception using errcode='ZX518';
+  exception when sqlstate 'ZX518' then null;
+  end;
+
+  perform zeus_forsok_logga(atask,'{"resultat":"fel","fel":"Bygget stoppades: GitHub svarade inte","sammanfattning":"K1 stoppar publicering. prov"}');
+  perform zeus_forsok_logga(atask,'{"resultat":"underkand","fel":"annat","sammanfattning":"privat K1 stoppar publicering. prov"}');
+  if exists (select from zeus_lardom_belagg_510 where aktiv) then raise exception '518: för bred matchning'; end if;
+
+  foreach tk in array array[atask,btask] loop
+    f1 := zeus_forsok_logga(tk,'{"resultat":"fel","fel":"Ordern går inte att bygga"}');
+    f2 := zeus_forsok_logga(tk,'{"resultat":"underkand","fel":"K1 stoppar publicering. målytor","sammanfattning":"K1 stoppar publicering. privat-518"}');
+    if not exists (select from zeus_lardom_belagg_510 where forsok_id=f1 and aktiv and kod='orderkrav')
+       or not exists (select from zeus_lardom_belagg_510 where forsok_id=f2 and aktiv and kod='publicering_k1') then
+      raise exception '518: saknar order- eller K1-belägg';
+    end if;
+    if tk=atask then perform pg_temp.prova516(a,grund,null); end if;
+  end loop;
+  rad := E'\n\nBekräftade tekniska råd för planen:\n- Kontrollera före beställning att varje krav kan uppfyllas inom orderns sökvägar och klarar de låsta kravproven.';
+  perform pg_temp.prova516(a,grund || rad || E'\n- Ta med avsändare, standardsidor, metadata och målytor i planen från början.',
+                           '["orderkrav","publicering_k1"]');
+  perform pg_temp.prova516(c,zeus_byggplan_planeringsmal(c),null);
+  begin
+    update zeus_forsok set sammanfattning='annat' where id=f2;
+    update zeus_forsok set sammanfattning='K1 stoppar publicering. igen' where id=f2;
+    perform pg_temp.prova516(a,grund || rad,'["orderkrav"]');
+    raise exception using errcode='ZX518';
+  exception when sqlstate 'ZX518' then null;
+  end;
 end $prov$;
+
+-- Kontrollera båda riktningarna med såväl aktiva som återkallade rader.
+create temporary table sparat518 on commit drop as table public.zeus_lardom_belagg_510;
+\ir ../../supabase/rollback/518_insamling.sql
+do $$
+begin
+  if exists (select from zeus_lardom_gemensamma_510())
+     or exists (select from zeus_lardom_stod_510() where kod in ('orderkrav','publicering_k1'))
+     or exists (table sparat518 except table public.zeus_lardom_belagg_510)
+     or exists (table public.zeus_lardom_belagg_510 except table sparat518) then
+    raise exception '518: rollback ändrade historik eller lämnade råd';
+  end if;
+end $$;
+\ir ../../supabase/migrations/518_insamling.sql
+do $$
+begin
+  if (select count(*) from zeus_lardom_gemensamma_510() where kod in ('orderkrav','publicering_k1')) <> 2
+     or exists (table sparat518 except table public.zeus_lardom_belagg_510)
+     or exists (table public.zeus_lardom_belagg_510 except table sparat518) then
+    raise exception '518: ominstallation med sparade belägg';
+  end if;
+end $$;
 rollback;
