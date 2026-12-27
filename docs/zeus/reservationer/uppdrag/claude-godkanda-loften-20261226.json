@@ -11,6 +11,6 @@
   "beroenden": "#1823 inlagd (d1fc76ab).",
   "kraver_tobias": "Merge. Den är godkännandet av raderna.",
   "gren": "claude/project-thread-kuy9b9",
-  "pr": 1824,
+  "pr": null,
   "lage": "Byggd och provad mot Pants kod och publika sida."
 }
