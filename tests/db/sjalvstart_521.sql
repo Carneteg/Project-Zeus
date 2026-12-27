@@ -249,6 +249,7 @@ select pg_temp.grans($q$update zeus_installningar set varde = 'true' where nycke
   pg_temp.grans($q$delete from zeus_projektmandat where project_id = :projekt$q$, 'Projektets byggbudget%'),
   pg_temp.grans($q$update zeus_installningar set varde = '0' where nyckel = 'budget.manadstak_totalt_sek'$q$, 'Månadstaket%'),
   pg_temp.grans($q$update zeus_byggorder set utfall = 'Granskaren: Sakfel: a.js: igen. | b.js: fel.' where id = :order$q$, 'En omstart skulle ge samma stopp%'),
+  pg_temp.grans($q$update zeus_byggorder set utfall = 'K1 stoppar publicering. målytor' || case when id = :order then ' 339: stoppet hävs; en annan modell bygger.' else '' end where plan_id = :plan$q$, 'En omstart skulle ge samma stopp%'),
   pg_temp.grans($q$update zeus_byggorder set utfall = 'CI är röd: enhetstesterna faller.' where id = :order$q$, 'En omstart skulle ge samma stopp%'),
   pg_temp.grans($q$update zeus_byggorder set utfall = 'K1 stoppar publicering. DPIA, målytor' where id = :order$q$, 'En omstart skulle ge samma stopp%'),
   pg_temp.grans($q$update zeus_byggorder set utfall = 'Granskaren: Sakfel: summan är fel.' where plan_id = :plan and forsok = 0$q$, 'En omstart skulle ge samma stopp%'),
@@ -273,6 +274,44 @@ begin
     raise exception '521: ett fel i omstarten lämnade spår: %', to_jsonb(pg_temp.sist('grans'));
   end if;
   drop trigger prov521 on zeus_byggorder;
+end $$;
+
+-- Två delar i samma svep, där försöken har kostat 40 kr var mot 10 kr i budget: 50 kr räcker till en. När den första har fått
+-- ett uppdrag gäller samma sak vid nästa svep. Med pengar till båda startar också den andra.
+select pg_temp.del521('pengar', 'Granskaren: Sakfel: a.js: fel.', 'Granskaren: Sakfel: a.js: fel.', 'Granskaren: Sakfel: b.js: fel.');
+do $$
+declare o zeus_byggorder := pg_temp.sist('pengar'); n zeus_byggorder; t uuid;
+begin
+  perform set_config('session_replication_role', 'replica', true);
+  update zeus_byggorder set kostnad_sek = 40 where plan_id = o.plan_id;
+  insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek, status, klass, bygg_leverantor, bygg_modell, utfall, kostnad_sek, uppdaterad_at)
+  select plan_id, project_id, 2, forsok, titel, mal, klart_nar, array['ett/b'], budget_sek, status, klass, bygg_leverantor, bygg_modell, utfall, kostnad_sek, uppdaterad_at
+    from zeus_byggorder where plan_id = o.plan_id;
+  update zeus_projektmandat set budget_bygge_sek = 50 where project_id = o.project_id;
+  perform set_config('session_replication_role', 'origin', true);
+  perform zeus_sjalvstart_svep_521();
+  if (select count(*) from agent_events where event_type = 'sjalvstart_521' and data ->> 'plan' = o.plan_id::text) <> 1 then
+    raise exception '521: pengar till en del startade inte exakt en';
+  end if;
+  select * into n from zeus_byggorder where plan_id = o.plan_id and status = 'planerad';
+  perform set_config('session_replication_role', 'replica', true);
+  insert into agent_tasks (goal, workspace_id, projekt_id, projekt_typ, status, budget_sek, styrkontrakt_version, styrkontrakt_sha256)
+  select '[BYGGORDER ' || n.id || '] Prov 521.', (select id from zeus_workspaces where slug = 'projekt'), n.project_id, 'bygg', 'running', 10, a.version, a.sha256
+    from zeus_styrkontrakt_aktiv() a returning id into t;
+  update zeus_byggorder set task_id = t, status = 'byggs' where id = n.id;
+  perform set_config('session_replication_role', 'origin', true);
+  perform zeus_sjalvstart_svep_521();
+  if (select count(*) from agent_events where event_type = 'sjalvstart_521' and data ->> 'plan' = o.plan_id::text) <> 1 then
+    raise exception '521: den andra delen startades på den förstas pengar';
+  end if;
+  perform set_config('session_replication_role', 'replica', true);
+  update zeus_projektmandat set budget_bygge_sek = 80 where project_id = o.project_id;
+  perform set_config('session_replication_role', 'origin', true);
+  perform zeus_sjalvstart_svep_521();
+  if (select count(*) from agent_events where event_type = 'sjalvstart_521' and data ->> 'plan' = o.plan_id::text) <> 2 then
+    raise exception '521: den andra delen startades inte när pengarna räckte: %',
+      (select zeus_sjalvstart_hinder_521(x.id) from zeus_byggorder x where x.plan_id = o.plan_id and x.status = 'stoppad');
+  end if;
 end $$;
 
 -- Återställningen: ordagrant som före, två körningar är som en, och inget startas mer.

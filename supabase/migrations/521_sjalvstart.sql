@@ -43,7 +43,8 @@ declare
 begin
   if p_utfall like 'K1 stoppar %' then
     select array_agg(distinct 'K1 ' || btrim(x)) into v
-      from unnest(string_to_array(regexp_replace(p_utfall, '^K1 stoppar[^.:]*[.:]\s*', ''), ',')) x where btrim(x) <> '';
+      -- 339 kan ha lagt till en mening sist i utfallet.
+      from unnest(string_to_array(regexp_replace(regexp_replace(p_utfall, '\s339: .*$', ''), '^K1 stoppar[^.:]*[.:]\s*', ''), ',')) x where btrim(x) <> '';
     return v;
   elsif coalesce(p_utfall, '') not like 'Granskaren: Sakfel: %' then
     return null;
@@ -156,11 +157,16 @@ begin
   if exists (select 1 from zeus_moln_korningar k where k.task_id = o.task_id and k.status in ('begard', 'startad')) then
     return 'En körning pågår.';
   end if;
-  -- Verkliga pengar: delens budget eller det dyraste försöket hittills, det som är störst. Ordrar som ännu inte har fått ett
-  -- uppdrag räknas in, annars kan två delar startas på pengar som räcker till en.
+  -- Verkliga pengar: delens budget eller det dyraste försöket hittills, det som är störst. Samma belopp dras av för varje
+  -- annan order som är på väg (uppdragets budget ingår redan i zeus_projekt_reserverat), annars kan två delar startas på
+  -- pengar som räcker till en.
   if coalesce(zeus_projekt_bygg_budget(o.project_id) - zeus_projekt_forbrukat(o.project_id) - zeus_projekt_reserverat(o.project_id)
-              - (select coalesce(sum(y.budget_sek), 0) from zeus_byggorder y
-                  where y.project_id = o.project_id and y.status = 'planerad' and y.task_id is null)
+              - (select coalesce(sum(greatest(y.budget_sek, (select max(x.kostnad_sek) from zeus_byggorder x
+                                                              where x.plan_id = y.plan_id and x.del_nr = y.del_nr))
+                                     - coalesce(t.budget_sek, 0)), 0)
+                   from zeus_byggorder y left join agent_tasks t on t.id = y.task_id
+                  where y.project_id = o.project_id and y.id <> o.id and y.status in ('planerad', 'byggs')
+                    and (t.id is null or t.status in ('pending', 'claimed', 'running', 'waiting_approval')))
               < (select greatest(o.budget_sek, max(x.kostnad_sek)) from zeus_byggorder x where x.plan_id = o.plan_id and x.del_nr = o.del_nr), true) then
     return 'Projektets byggbudget räcker inte till ett försök till.';
   end if;
@@ -201,6 +207,13 @@ begin
      and b.bunt in (zeus_stopp_bunt_339(o.plan_id, o.del_nr), zeus_omstart_bunt_513(o.plan_id, o.del_nr)) limit 1;
   if v_kort is not null then
     perform 1 from zeus_agarbeslut b where b.id = v_kort and b.status = 'vantar' for update skip locked;
+    if not found then
+      return false;
+    end if;
+  end if;
+  -- Detsamma gäller uppdraget: ägarens "avfärda" låser det före ordern.
+  if o.task_id is not null then
+    perform 1 from agent_tasks t where t.id = o.task_id for update skip locked;
     if not found then
       return false;
     end if;
