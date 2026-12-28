@@ -675,7 +675,8 @@ class Flodet(unittest.TestCase):
         self.assertIn('mergad men underkänd', res['text'])
 
     def test_provhinder_ar_varken_ja_eller_nej(self):
-        for fall in ({'utfall': 'hinder'}, {'kasta': RuntimeError('hemligt')}, {'vercel': None}):
+        for fall in ({'utfall': 'hinder', 'motivering': 'Provaren kunde inte starta: för lite tid.'}, {'kasta': RuntimeError('hemligt')},
+                     {'vercel': None}):
             with self.subTest(fall=fall):
                 self.tearDown()
                 self.setUp()
@@ -684,6 +685,9 @@ class Flodet(unittest.TestCase):
                 self.assertNotIn('zeus_byggorder_granskad', db.namn())
                 self.assertEqual(db.namn().count('zeus_byggorder_granskningshinder'), 1)
                 self.assertNotIn('hemligt', json.dumps(db.rpcs, ensure_ascii=False))
+                # Migration 523 läser "kunde inte starta" som att inget är mergat.
+                self.assertRegex(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskningshinder')['p_motivering'],
+                                 '^Provaren (kunde inte genomföra provet|stannade)')
 
     def test_misslyckad_deploy_underkanns_utan_prov(self):
         res, db, _, anrop = self.provad(vercel='failure')

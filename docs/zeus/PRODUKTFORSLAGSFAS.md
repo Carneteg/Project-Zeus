@@ -26,3 +26,12 @@ Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i
 ## Leveransen 11/12
 
 431–432 rör inte byggkedjan. 433 gör att Vatten, Pant och Elpriskollen får ett förslagskort före sin nästa plan. Det kan försena dem före 11/12; Tobias valde det 2026-12-08 08:17 och accepterade risken. En plan som redan är godkänd påverkas inte. Inga ändringar i 426, 429 eller 430:s filer.
+
+## 524: planeraren får veta vilka krav som återstår (Tobias 2026-12-28, "Nej, förbättra bara planeraren")
+
+Vem som godkänner en plan ändras inte. En plan som ersätter en godkänd plan går till ägaren som förut, utom de rent tekniska omplaneringar som 426 godkänner.
+
+- 433:s mål listar bara de krav som inte är byggda när projektet har en gällande plan (den godkända, annars den senaste spärrade), och de byggda för sig. Beloppet räknar den planen med det som är byggt.
+- Omplaneringsmålet efter ett stopp (367) saknade kraven i ägarens förslag. Nu får det de krav som återstår, efter de återstående delarna och före äldre stopprader, om de får plats.
+
+Prövat och bortvalt: att 433 själv godkänner en ersättningsplan som bär alla krav. Skyddet mot nya tjänster var en ordlista, och en ny betaltjänst som bara nämndes vid namn släpptes igenom (granskningsrunda 4 på #1851). 426 använder samma sorts ordlista.
