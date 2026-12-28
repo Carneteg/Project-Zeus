@@ -1,8 +1,9 @@
 -- 526: det dagliga utskicksuppdraget skapas bara när en kampanj väntar på arbete (idékö 19).
 --
 -- Schemat "Utskick (daglig)" skapade ett uppdrag varje dag fast det aldrig har funnits en kampanj. Nu hoppas scheman med
--- [UTSKICK] över när varken ett utkast eller en aktiv, godkänd kampanj finns i ett aktivt projekt, samma urval som
--- zeus_utskick_lage. Ett överhoppat schema markeras inte som kört, så en kampanj som kommer senare på dagen tas samma dag.
+-- [UTSKICK] över när varken ett utkast eller en aktiv, godkänd kampanj finns i ett aktivt projekt. Aktiva kampanjer väljs
+-- som i zeus_utskick_lage. För utkast är urvalet något vidare; mandat och idé prövas i uppdraget. Ett överhoppat schema
+-- markeras inte som kört, så en kampanj som kommer senare på dagen tas samma dag.
 -- Schemat är fortfarande på. Övriga scheman, utskickens spärrar, mandat och tak är oförändrade.
 -- Drift och repo skiljer sig bara i en kommentar i dispatch_due_schedules (utan den 6b2f…, med den 4225…); båda godtas.
 -- Byter en funktion med md5-kontroll före och efter. Två nya funktioner utan API-roll.
@@ -78,12 +79,13 @@ begin
 end $efter526$;
 
 -- Kör schemaläggaren på två provscheman och rullar tillbaka allt.
-create function public.zeus_selftest_utskick_kampanj_526() returns table (test text, status text, detalj text)
+create function public.zeus_selftest_utskick_kampanj_526() returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
   ws uuid; su uuid; sa uuid; arbete boolean := zeus_utskick_har_arbete_526(); utskick boolean; annat boolean; kord boolean; fel text;
 begin
   begin
+    perform set_config('zeus.moln_dispatch_av', '1', true);
     select workspace_id into ws from agent_schedules where name = 'Utskick (daglig)';
     insert into agent_schedules (name, goal, run_at, enabled, budget_gated, workspace_id)
     values ('selftest-526-utskick', '[TEXTLÄGE] [UTSKICK] selftest 526', '00:00', true, false, ws) returning id into su;
@@ -98,9 +100,9 @@ begin
     if sqlerrm <> 'rulla_tillbaka_526' then fel := sqlerrm; end if;
   end;
   test := '1 utskick skapas bara när en kampanj väntar';
-  status := case when utskick = arbete and kord = arbete then 'OK' else 'FEL' end;
+  ok := (utskick = arbete and kord = arbete) is true;
   detalj := coalesce(fel, format('kampanj %s, uppdrag %s', arbete, utskick)); return next;
   test := '2 andra scheman skapas som förut';
-  status := case when annat then 'OK' else 'FEL' end; detalj := coalesce(fel, format('uppdrag %s', annat)); return next;
+  ok := annat is true; detalj := coalesce(fel, format('uppdrag %s', annat)); return next;
 end $fn$;
 revoke all on function public.zeus_selftest_utskick_kampanj_526() from public, anon, authenticated, service_role;
