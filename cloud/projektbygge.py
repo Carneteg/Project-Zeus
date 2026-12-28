@@ -187,6 +187,8 @@ def order_md(order):
         rader.append(k1_md(order['slug'] if order.get('_k1_paket') is True else None))
     if isinstance(order.get('plandelar_md'), str) and order['plandelar_md']:
         rader.append(order['plandelar_md'])
+    if isinstance(order.get('grund_md'), str) and order['grund_md']:
+        rader.append(order['grund_md'])
     if isinstance(order.get('kravprov_md'), str) and order['kravprov_md']:
         rader.append(order['kravprov_md'])
     return '\n'.join(rader)

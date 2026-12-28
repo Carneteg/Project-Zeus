@@ -1,0 +1,16 @@
+{
+  "id": "claude-mallar-provrattning-20261228",
+  "vad": "Mallar: databasgrund i den första order som rör db/, och api/ i .vercelignore. Provrättning: ett felaktigt kravprov skrivs om utan att delen stannar.",
+  "kedjesteg": "Bygge (projektkedjan)",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/grund.py (ny), cloud/test_grund.py (ny), projektmallar/grund-databas/ (ny), cloud/kravprov.py, cloud/test_kravprov.py, cloud/projektpr.py, cloud/test_projektpr.py, cloud/projektbygge.py (order_md), cloud/repo_las.py (block), cloud/provision.py (docstring), projektmallar/, tests/test_projektmallar.py, docs/zeus/KRAVPROV.md, docs/LESSONS.md, docs/zeus/overlamning/claude-mallar-provrattning-20261228.md (ny), docs/zeus/reservationer/uppdrag/claude-mallar-provrattning-20261228.json (ny)",
+  "klart": "Mergad efter fristående GODKÄNN, grön CI och Tobias ja. Mätning: nästa produkt med databas får grunden i sin första databasdel, och historiken visar omskrivna prov.",
+  "beroenden": [],
+  "kraver_tobias": "Ja: koden gäller direkt när den är mergad, så merge kräver hans ja (Tobias 2026-12-28 gav ja till bygget).",
+  "lage": "Byggs 2026-12-28. Ingen migration.",
+  "gren": "claude/project-thread-d6uizx",
+  "pr": null
+}

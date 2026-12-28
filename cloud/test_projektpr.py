@@ -304,6 +304,81 @@ class Flodet(unittest.TestCase):
         self.assertEqual([k['nr'] for k in historik['kriterier']], [1])
         self.assertIn('kriterium 2 är uppfyllt: Syns inte.', res['granskningsfynd'][-1]['text'])
 
+    def test_forsta_databasdelen_i_ett_nytt_projekt_far_grunden_i_samma_pr(self):
+        from cloud import test_grund as tg
+        seed = Path(self.tmp.name) / 'seed'
+        tg.nytt_repo(seed)
+        sh('git', 'add', '-A', cwd=seed)
+        sh('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'mall', cwd=seed)
+        sh('git', 'push', '-q', str(self.bare), 'main', cwd=seed)
+        bygg = [[tool('read_file', 1, sokvag='ORDER.md'), tool('write_file', 2, sokvag='api/_db.js', innehall='egen'),
+                 tool('write_file', 3, sokvag='db/migrationer/001_skapa.sql', innehall=tg.SQL)], self.BYGG[1]]
+        gh, historik = FakeGitHub(), {}
+        res, db, granskare = self.kor(bygg, gh, granskare=None, typad=True, familjer=self.FAMILJER, _forsok=historik,
+                                      sokvagar=tg.VAGAR)
+        self.assertTrue(res['ok'], res)  # skyddsreglerna och sökvägsspärren släpper fram Zeus egna filer
+        self.assertIn('api/_db.js', historik['grund'])
+        visa = lambda f: subprocess.run(['git', 'show', f"{res['head']}:{f}"], cwd=self.bare, capture_output=True, text=True).stdout
+        self.assertIn("import pg from 'pg'", visa('api/_db.js'))  # byggaren fick inte skriva över den
+        self.assertEqual(visa('db/migrationer/001_skapa.sql'), tg.SQL)
+        fraga = granskare.anrop[0]
+        self.assertIn('Zeus har själv skrivit projektets grund, inte byggaren', fraga['system'])
+        self.assertIn('`package-lock.json`', fraga['system'])
+        self.assertIn('## Databasgrund, redan skriven av Zeus', fraga['messages'][0]['content'])
+
+    def test_ett_fel_kravprov_skrivs_om_och_delen_gar_vidare_till_granskaren(self):
+        from cloud import kravprov as kpm
+        krav = {'id': 'K1', 'text': 'Sidan hälsar med Hej', 'matt': 'texten'}
+        huvud = ("import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport fs from 'node:fs';\n"
+                 "test('k', () => assert.ok(fs.readFileSync('index.html', 'utf8').includes('%s')));\n")
+
+        class Db(FakeDb):
+            def installning(self, nyckel):
+                return nyckel == 'kravprov.aktiv'
+
+            def rpc(self, name, args):
+                super().rpc(name, args)
+                if name == 'zeus_kravprov_order_435':
+                    return {'krav': [krav], 'i_ordern': ['K1'], 'bygg_leverantor': 'anthropic'}
+                return super().rpc(name, args) if name == 'zeus_byggorder_kontext' else None
+
+        class Skribent(FakeVaxel):
+            def create(self, **req):
+                self.anrop.append(req)
+                self.total_sek += 1.0
+                if req['tools'][0]['name'] == 'kravprov':
+                    return {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': {
+                        'prov': [{'id': 'K1', 'innehall': huvud % 'Hej!'}]}}]}
+                return {'content': [{'type': 'tool_use', 'name': 'provdom', 'input': {
+                    'fel_i': 'prov', 'skal': 'provet kräver ett utropstecken', 'innehall': huvud % 'Hej'}}]}
+
+        def sandbox(root, cmd, **_):
+            if cmd[0] != 'node':
+                return 0, 'ok'
+            r = subprocess.run(cmd, cwd=root, capture_output=True, timeout=60)
+            return r.returncode, (r.stdout + r.stderr).decode()
+        # Klar en gång: bygget nekas, och nästa klar prövar provet. Utan nekande prövas det efter bygget.
+        for tak in (pb.PROV_NEKAD, 0):
+            with self.subTest(tak), mock.patch.object(pb, 'PROV_NEKAD', tak):
+                gh, db, historik = FakeGitHub(), Db(), {}
+                bygg = [self.BYGG[0], self.BYGG[1], [tool('klar', 13, sammanfattning='Sidan finns.')]]
+                granskare = FakeGranskare([utlatande()], 'anthropic/x')
+                fabrik = {'koda-liten': FakeVaxel(bygg), 'granska': granskare, kpm.KLASS: Skribent([])}
+                res = pp.run_order(order(_forsok=historik), db=db, tokens=self.token,
+                                   vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / f'r{tak}',
+                                   run_id=200 + tak, request=gh, sandbox=sandbox, run=self.run_git, sleep=lambda s: None,
+                                   granskarfamiljer=lambda: ['anthropic', 'xiaomi_mimo'], granskning_typad=True)
+                self.assertTrue(res['ok'], res)
+                self.assertEqual(historik['kravprov']['omskrivna'], {'K1': 'provet kräver ett utropstecken'})
+                self.assertEqual(historik['kravprov_kostnad_sek'], 2.0)
+                self.assertGreaterEqual(dict(db.rpcs)['zeus_byggorder_inlamnad']['p_kostnad_sek'], 2.0)
+                fraga = granskare.anrop[0]
+                self.assertIn('`tests/krav/K1.krav.mjs` skrevs om av Zeus efter bygget', fraga['system'])
+                self.assertIn('Lita inte på den bedömningen', fraga['system'])
+                self.assertIn('provet kräver ett utropstecken', fraga['messages'][0]['content'])
+                self.assertIn("includes('Hej'))", fraga['messages'][0]['content'])  # det som mergas är det nya provet
+                self.assertNotIn("includes('Hej!'))", fraga['messages'][0]['content'])
+
     def test_en_bild_med_svenskt_namn_blir_bevis_saknas(self):
         gh = FakeGitHub()
         bygg = [[tool('write_file', 1, sokvag='src/karta-över-ån.png', innehall='bild\0'),

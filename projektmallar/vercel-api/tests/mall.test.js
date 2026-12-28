@@ -33,7 +33,7 @@ function natet(svar = { ok: true }) {
 
 test('.vercelignore släpper ut api/ och sidan, inget annat', () => {
   const regler = readFileSync(join(mall, '.vercelignore'), 'utf8').split('\n').filter((r) => r && !r.startsWith('#'));
-  assert.deepEqual(regler, ['/*', '!/index.html', '!/app.js', '!/zeus-besok.js', '!/api/', '!/stil.css', '!/ikon.svg', '!/delning.svg', '!/robots.txt', '!/datakallor.json', '!/vercel.json', '!/sitemap.xml', '!/om.html', '!/kontakt.html', '!/integritet.html']);
+  assert.deepEqual(regler, ['/*', '!/index.html', '!/app.js', '!/zeus-besok.js', '!/api', '!/stil.css', '!/ikon.svg', '!/delning.svg', '!/robots.txt', '!/datakallor.json', '!/vercel.json', '!/sitemap.xml', '!/om.html', '!/kontakt.html', '!/integritet.html']);
 });
 
 test('api/halsa svarar 200 ok utan konfiguration', async () => {
