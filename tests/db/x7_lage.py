@@ -148,6 +148,8 @@ EFTER["514"] = "520"
 EFTER["521"] = "514"
 # 523 byter källor från 508, 513, 515 och 521.
 EFTER["523"] = "521"
+# 524 byter funktioner från 425 och 433 och provas sist.
+EFTER["524"] = "523"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
