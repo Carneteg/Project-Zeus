@@ -1,0 +1,16 @@
+{
+  "id": "claude-ideko-23-driftordning-20261228",
+  "vad": "Idékö 23: texten \"Ej i drift\" tas bort ur driftordningen för 64 migrationer som är i drift.",
+  "kedjesteg": "K0, kvitto (idékö 23)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/STATUS.json (bara driftordning för nummer i drift), tests/test_migration_329.py, tests/test_migration_330.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": "Inget driftkvitto får vänta, eftersom det ändrar samma fil.",
+  "kraver_tobias": "Merge-ja: STATUS.json ligger på C-listan. Ja till punkten 2026-12-28.",
+  "gren": "claude/ideko-23",
+  "pr": null,
+  "lage": "Byggd och testad lokalt 2026-12-28."
+}
