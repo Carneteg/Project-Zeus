@@ -1,0 +1,16 @@
+{
+  "id": "claude-plan-ersatter-plan-20261228",
+  "vad": "524 (idékö 45): planeraren får veta vilka krav i ägarens förslag som återstår. Vem som godkänner planer ändras inte.",
+  "kedjesteg": "Produktförslag före bygge (ägarbeslut 2026-12-08, idékö 45)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/524_planerarens_krav.sql, supabase/rollback/524_planerarens_krav.sql, supabase/migrations/vantar/524.json, tests/db/planerarens_krav_524.sql, tests/test_migration_524.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/zeus/PRODUKTFORSLAGSFAS.md, docs/LESSONS.md",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja.",
+  "beroenden": "426, 433, 498 och 500 i drift.",
+  "kraver_tobias": "Drift-ja bundet till sha256. Tobias valde 2026-12-28 \"Nej, förbättra bara planeraren\"; det ersätter valet \"Bara planer med alla krav\" samma dag.",
+  "gren": "claude/plan-ja-524",
+  "pr": 1851,
+  "lage": "Omgjord och testad lokalt 2026-12-28 efter granskningsrunda 4."
+}
