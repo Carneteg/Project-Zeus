@@ -1714,9 +1714,23 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   `completed_at` sätts efteråt. Provet satte tiden först, så en jämförelse med null syntes inte. Projektbygget hade då stått kvar
   som "bygger" för alltid, eftersom triggern bara körs en gång (517, runda 4).
 
+## 2026-12-27: en omstart lönar sig bara när något har ändrats
+- Av Pants stopp i plan 12 gav en omstart utan ny kunskap samma stopp igen (låsta prov, målytor, röda kravprov). Den lönade sig
+  när felet var nytt för byggaren eller när orsaken i Zeus var rättad. Samma regel gäller en omstart för hand.
+- Registrera ingreppet (zeus_ingrepp_registrera) med orderns id och PR-nummer först när rättningen gäller i drift. Från 521
+  är den raden det som startar om delen, så en för tidig rad bränner delens enda omstart.
+
 ## 2026-12-27: en modell som inte står i routningen kan inte provas igen
 - Ett enda fel från leverantören stänger modellens anslutning, och kontrollprovet som öppnar den igen kräver en rad i
   `zeus_routing`. En modell som väljs i Växelns kod måste därför godtas i `zeus_modellanslutning_prov_tillaten` och i Växelns egen
   kontroll av provet. Annars går arbetet tyst över till reserven för gott.
 - Dygnspottarna räknar namngivna modeller. Byts modellen för kritisk planering ska pottarna och spärren få den nya modellen i
   samma ändring, annars går kostnaden utanför taket.
+
+## 2026-12-28: mallen kan inte väljas efter en plan som inte finns, och `!/api/` bygger inga funktioner
+- Repot skapas före projektets första plan (383). Det som beror på planen (databas, funktioner) måste därför läggas in när ordern
+  byggs, inte när repot skapas.
+- `.vercelignore` med `/*` följt av `!/api/` gav noll funktioner i `vercel build`; `!/api` gav dem. Prova en mall med Vercels eget
+  byggverktyg (`vercel build` med en påhittad `.vercel/project.json` räcker), inte bara med egna textprov.
+- En modell som ska döma om koden uppfyller ett krav måste se koden utan luckor. Rader som doldes för provskribenten (`export const`)
+  gjorde att domaren inte såg priset och sade nej. Pröva domaren både mot rätt kod och mot kod med inlagda fel.
