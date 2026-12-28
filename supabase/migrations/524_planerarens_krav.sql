@@ -6,7 +6,7 @@
 --                den bara med det som är byggt, som 500. Utan gällande plan är målet som före 524. Gällande är den godkända
 --                planen, annars den senaste spärrade.
 --   367:s mål    Omplaneringsmålet saknade kraven i ägarens förslag. Det får de krav som återstår genom 425:s stycke, efter de
---                återstående delarna (som 426 jämför med) och före äldre stopprader, om de får plats.
+--                återstående delarna (som 426 jämför med) och före äldre stopprader, om de får plats, annars antalet.
 -- Ett krav är byggt när en godkänd order under förslaget bar det och ingen obyggd del i den gällande planen bär det.
 --
 -- Två funktioner byts med md5-kontroll före och efter. Fem nya funktioner utan API-roll. Inga tabeller, triggrar, policyer,
@@ -24,10 +24,12 @@ begin
   end if;
 end $sparr524$;
 
--- Planen som en ny plan ersätter: den godkända, annars den senaste spärrade. Null när ingen finns.
+-- Planen som en ny plan ersätter: den godkända, annars den senaste spärrade om ingen senare plan har byggts på. Null när ingen finns.
 create function public.zeus_gallande_plan_524(p_projekt uuid) returns uuid
 language sql stable security definer set search_path = public, pg_temp as $fn$
-  select y.id from zeus_byggplaner y where y.project_id = p_projekt and y.status in ('godkand', 'sparrad')
+  select y.id from zeus_byggplaner y where y.project_id = p_projekt and (y.status = 'godkand' or y.status = 'sparrad'
+     and not exists (select 1 from zeus_byggplaner s join zeus_byggorder o on o.plan_id = s.id
+                      where s.project_id = p_projekt and s.version > y.version))
    order by y.status = 'godkand' desc, y.version desc limit 1
 $fn$;
 revoke all on function public.zeus_gallande_plan_524(uuid) from public, anon, authenticated, service_role;
@@ -129,26 +131,35 @@ $a$, $b$    || coalesce(E'\n\nKrav som planen måste bära (433): skriv varje kr
 $b$);
 revoke all on function public.zeus_produktforslag_planmal_433(uuid) from public, anon, authenticated, service_role;
 
-select pg_temp.byt524('public.zeus_projekt_byggstopp_425(uuid,boolean)', '424cf43be6dc0b8713cf505e6fd00607', '0b8598293de8331b19c01195959614b4',
+select pg_temp.byt524('public.zeus_projekt_byggstopp_425(uuid,boolean)', '424cf43be6dc0b8713cf505e6fd00607', 'c6da67afbde80afcfaa1b23bfbd012ad',
 $a$  v_data int;
 begin$a$, $b$  v_data int;
   v_krav text;
+  v_kort text;
 begin$b$,
 $a$  v_bast := public.zeus_byggstopp_text_425(v_rader, 1, v_el, v_nr, 0, v_kvar, v_journal, false);
   if length(v_bast) > v_plats then
     v_text := public.zeus_byggstopp_text_425(v_rader, 0, v_el, v_nr, 0, v_kvar, null, true);
-$a$, $b$  v_bast := public.zeus_byggstopp_text_425(v_rader, 1, v_el, v_nr, 0, v_kvar, v_journal, false);
+$a$, $b$  -- 524: antalet krav som återstår har alltid plats i stycket. Kraven själva tar över raden nedan när de ryms.
   v_krav := public.zeus_forslag_kravstycke_524(p_projekt);
+  if v_krav is not null then
+    v_kort := E'\nKrav i ägarens godkända förslag som inte är byggda men inte ryms här (524): '
+              || jsonb_array_length(public.zeus_forslag_kvarkrav_524(p_projekt)) || '.';
+    v_journal := coalesce(v_journal, '') || v_kort;
+  end if;
+  v_bast := public.zeus_byggstopp_text_425(v_rader, 1, v_el, v_nr, 0, v_kvar, v_journal, false);
   if length(v_bast) > v_plats then
     v_text := public.zeus_byggstopp_text_425(v_rader, 0, v_el, v_nr, 0, v_kvar, null, true);
     if length(v_text) + length(v_krav) <= v_plats then
       v_text := v_text || v_krav;
+    elsif length(v_text) + length(v_kort) <= v_plats then
+      v_text := v_text || v_kort;
     end if;
 $b$,
 $a$  -- Äldre stopprader så länge$a$, $b$  -- 524: kraven i ägarens förslag, om de får plats efter delarna.
-  if length(v_bast) + length(v_krav) <= v_plats then
-    v_journal := coalesce(v_journal, '') || v_krav;
-    v_bast := v_bast || v_krav;
+  if length(v_bast) - length(v_kort) + length(v_krav) <= v_plats then
+    v_journal := replace(v_journal, v_kort, v_krav);
+    v_bast := replace(v_bast, v_kort, v_krav);
   end if;
   -- Äldre stopprader så länge$b$);
 revoke all on function public.zeus_projekt_byggstopp_425(uuid, boolean) from public, anon, authenticated, service_role;

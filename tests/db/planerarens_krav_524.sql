@@ -136,6 +136,14 @@ select pg_temp.prova('en spärrad plan med ett krav i två delar', $$update zeus
 select pg_temp.prova('en gammal spärrad plan bredvid den godkända räknas inte', $$insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
   select pid, 3, jsonb_build_array(pg_temp.del(1, 5, array['Sidan visar tre platser'])), 5, repeat('7', 64), 'sparrad', 'Prov 524: spärrad.', now() - interval '6 days' from p524$$,
   array['Sidan fungerar i mobil'], 10);
+select pg_temp.prova('en gammal spärrad plan före en klar plan gäller inte', $$update zeus_byggplaner set status = 'klar' where id = (select gammal from p524);
+  insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+  select pid, 0, jsonb_build_array(pg_temp.del(9, 5, array['Sidan visar tre platser'])), 5, repeat('7', 64), 'sparrad', 'Prov 524: spärrad.', now() - interval '9 days' from p524$$,
+  array['Sidan fungerar i mobil'], 0);
+select pg_temp.prova('ett ersatt förslag som aldrig byggdes tar inte över en spärrad plan', $$update zeus_byggplaner set status = 'sparrad',
+  delar = jsonb_build_array(delar -> 0, pg_temp.del(2, 10, array['Sidan fungerar i mobil', 'Källan står vid varje värde'])) where id = (select gammal from p524);
+  update zeus_byggplaner set status = 'ersatt' where id = (select ny from p524)$$,
+  array['Källan står vid varje värde', 'Sidan fungerar i mobil'], 10);
 select pg_temp.prova('gällande plan från före förslaget, delar byggda under det',
   $$update zeus_byggplaner set beslutad_at = now() - interval '8 days' where id = (select gammal from p524)$$, array['Sidan fungerar i mobil'], 10);
 
@@ -182,8 +190,16 @@ begin
   update zeus_produktforslag set krav = (select jsonb_agg(jsonb_build_object('text', repeat('å', 1500) || i, 'matt', 'm')) from generate_series(1, 5) i) where id = p.forslag;
   perform set_config('session_replication_role', 'origin', true);
   v := zeus_projekt_byggstopp_425(p.pid, true);
-  if v like '%(524%' or v not like '%"nr": 2,%' or length(zeus_byggplan_planeringsmal(p.pid)) > 8000 then
-    raise exception '524: kraven trängde undan delarna: %', v;
+  if v like '%(524; JSON%' or v not like '%inte ryms här (524): 5.%' or v not like '%"nr": 2,%' or length(zeus_byggplan_planeringsmal(p.pid)) > 8000 then
+    raise exception '524: kraven trängde undan delarna eller antalet saknas: %', v;
+  end if;
+  -- Ryms bara markeringen står antalet där i stället.
+  perform set_config('session_replication_role', 'replica', true);
+  update zeus_byggplaner set delar = (select jsonb_agg(jsonb_set(pg_temp.del(i, 1, array['k']), '{nr}', to_jsonb(1000000 + i))) from generate_series(1, 700) i) where id = p.gammal;
+  perform set_config('session_replication_role', 'origin', true);
+  v := zeus_projekt_byggstopp_425(p.pid, true);
+  if v not like '(Byggstoppen och den godkända planens delar ryms inte%inte ryms här (524): 5.' or length(zeus_byggplan_planeringsmal(p.pid)) > 8000 then
+    raise exception '524: markeringen saknar antalet krav: %', v;
   end if;
   perform set_config('zeus.omplanering_367', '', true);
   raise notice '524 OK: kraven når planeraren i båda målen, och målet är högst 8000 tecken';

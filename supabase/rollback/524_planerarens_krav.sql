@@ -23,19 +23,27 @@ begin
   end if;
 end $byt$;
 
-select pg_temp.byt524('public.zeus_projekt_byggstopp_425(uuid,boolean)', '0b8598293de8331b19c01195959614b4', '424cf43be6dc0b8713cf505e6fd00607',
+select pg_temp.byt524('public.zeus_projekt_byggstopp_425(uuid,boolean)', 'c6da67afbde80afcfaa1b23bfbd012ad', '424cf43be6dc0b8713cf505e6fd00607',
 $b$  -- 524: kraven i ägarens förslag, om de får plats efter delarna.
-  if length(v_bast) + length(v_krav) <= v_plats then
-    v_journal := coalesce(v_journal, '') || v_krav;
-    v_bast := v_bast || v_krav;
+  if length(v_bast) - length(v_kort) + length(v_krav) <= v_plats then
+    v_journal := replace(v_journal, v_kort, v_krav);
+    v_bast := replace(v_bast, v_kort, v_krav);
   end if;
   -- Äldre stopprader så länge$b$, $a$  -- Äldre stopprader så länge$a$,
-$b$  v_bast := public.zeus_byggstopp_text_425(v_rader, 1, v_el, v_nr, 0, v_kvar, v_journal, false);
+$b$  -- 524: antalet krav som återstår har alltid plats i stycket. Kraven själva tar över raden nedan när de ryms.
   v_krav := public.zeus_forslag_kravstycke_524(p_projekt);
+  if v_krav is not null then
+    v_kort := E'\nKrav i ägarens godkända förslag som inte är byggda men inte ryms här (524): '
+              || jsonb_array_length(public.zeus_forslag_kvarkrav_524(p_projekt)) || '.';
+    v_journal := coalesce(v_journal, '') || v_kort;
+  end if;
+  v_bast := public.zeus_byggstopp_text_425(v_rader, 1, v_el, v_nr, 0, v_kvar, v_journal, false);
   if length(v_bast) > v_plats then
     v_text := public.zeus_byggstopp_text_425(v_rader, 0, v_el, v_nr, 0, v_kvar, null, true);
     if length(v_text) + length(v_krav) <= v_plats then
       v_text := v_text || v_krav;
+    elsif length(v_text) + length(v_kort) <= v_plats then
+      v_text := v_text || v_kort;
     end if;
 $b$, $a$  v_bast := public.zeus_byggstopp_text_425(v_rader, 1, v_el, v_nr, 0, v_kvar, v_journal, false);
   if length(v_bast) > v_plats then
@@ -43,6 +51,7 @@ $b$, $a$  v_bast := public.zeus_byggstopp_text_425(v_rader, 1, v_el, v_nr, 0, v_
 $a$,
 $b$  v_data int;
   v_krav text;
+  v_kort text;
 begin$b$, $a$  v_data int;
 begin$a$);
 revoke all on function public.zeus_projekt_byggstopp_425(uuid, boolean) from public, anon, authenticated, service_role;
