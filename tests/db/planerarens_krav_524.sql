@@ -68,6 +68,21 @@ end $f$;
 
 create temp table svar_fore on commit drop as
   select zeus_produktforslag_plan_jamfor_433(kort) as j433, zeus_teknisk_plan_jamfor_426(kort) as j426, zeus_produktforslag_planmal_433(pid) as mal from p524;
+-- Målet före 524 när den gamla planen är klar i stället, beslutad före förslaget (433 räknar den då inte alls).
+create temp table klar_fore (mal text) on commit drop;
+do $$
+declare v text;
+begin
+  begin
+    perform set_config('session_replication_role', 'replica', true);
+    update zeus_byggplaner set status = 'klar', beslutad_at = now() - interval '8 days' where id = (select gammal from p524);
+    perform set_config('session_replication_role', 'origin', true);
+    v := zeus_produktforslag_planmal_433((select pid from p524));
+    raise exception sqlstate 'P0524';
+  exception when sqlstate 'P0524' then null;
+  end;
+  insert into klar_fore values (v);
+end $$;
 
 \ir ../../supabase/migrations/524_planerarens_krav.sql
 
@@ -115,6 +130,12 @@ select pg_temp.prova('ett krav vars ena del inte är byggd återstår', $$update
 select pg_temp.prova('en order från före förslaget bygger inget krav', $$update zeus_byggorder set created_at = now() - interval '8 days'
   where plan_id = (select gammal from p524) and del_nr = 1$$, array['Sidan visar tre platser', 'Källan står vid varje värde', 'Sidan fungerar i mobil'], 30);
 select pg_temp.prova('alla krav är byggda', $$update zeus_byggorder set status = 'godkand' where plan_id = (select gammal from p524)$$, '{}', 0);
+select pg_temp.prova('en spärrad plan med ett krav i två delar', $$update zeus_byggplaner set status = 'sparrad', delar = jsonb_build_array(delar -> 0,
+  pg_temp.del(2, 10, array['Sidan fungerar i mobil', 'Källan står vid varje värde'])) where id = (select gammal from p524)$$,
+  array['Källan står vid varje värde', 'Sidan fungerar i mobil'], 10);
+select pg_temp.prova('en gammal spärrad plan bredvid den godkända räknas inte', $$insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+  select pid, 3, jsonb_build_array(pg_temp.del(1, 5, array['Sidan visar tre platser'])), 5, repeat('7', 64), 'sparrad', 'Prov 524: spärrad.', now() - interval '6 days' from p524$$,
+  array['Sidan fungerar i mobil'], 10);
 select pg_temp.prova('gällande plan från före förslaget, delar byggda under det',
   $$update zeus_byggplaner set beslutad_at = now() - interval '8 days' where id = (select gammal from p524)$$, array['Sidan fungerar i mobil'], 10);
 
@@ -130,15 +151,20 @@ begin
   if m not like '%Summan av delarna får inte vara högre än 10.00 kr (förslagets kostnad 30.00 kr%' then
     raise exception '524: målet säger fel belopp: %', m;
   end if;
-  -- Utan gällande plan prövar 433 mot alla krav, och då är målet som före 524 (bara beloppet följer planens status).
+  -- En spärrad plan ger samma mål som en godkänd.
+  v := m;
   perform set_config('session_replication_role', 'replica', true);
-  update zeus_byggplaner set status = 'klar' where id = p.gammal;
+  update zeus_byggplaner set status = 'sparrad' where id = p.gammal;
+  if zeus_produktforslag_planmal_433(p.pid) is distinct from v then
+    raise exception '524: målet efter en spärrad plan: %', zeus_produktforslag_planmal_433(p.pid);
+  end if;
+  -- Utan gällande plan är hela målet som före 524.
+  update zeus_byggplaner set status = 'klar', beslutad_at = now() - interval '8 days' where id = p.gammal;
   m := zeus_produktforslag_planmal_433(p.pid);
-  if m like '%(524%' or m not like '%- Sidan visar tre platser (mäts: tre värden)%- Källan står vid varje värde%- Sidan fungerar i mobil%'
-     or split_part(m, E'\nSumman', 1) is distinct from split_part((select mal from svar_fore), E'\nSumman', 1) then
+  if m is distinct from (select mal from klar_fore) or m not like '%högre än 30.00 kr%' then
     raise exception '524: målet utan gällande plan har ändrats: %', m;
   end if;
-  update zeus_byggplaner set status = 'godkand' where id = p.gammal;
+  update zeus_byggplaner set status = 'godkand', beslutad_at = now() - interval '5 days' where id = p.gammal;
   perform set_config('session_replication_role', 'origin', true);
   v := zeus_projekt_byggstopp_425(p.pid, true);
   if v is null or v like '%(524%' then

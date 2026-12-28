@@ -3,12 +3,13 @@
 -- Tobias beslut 2026-12-28: "Nej, förbättra bara planeraren". Vem som godkänner en plan ändras inte: 426 och 433 är orörda, och en
 -- plan som ersätter en godkänd plan går till ägaren som förut, utom 426:s rent tekniska omplaneringar.
 --   433:s mål    När projektet har en gällande plan listas bara de krav som inte är byggda, och de byggda för sig. Beloppet räknar
---                den gällande planen bara med det som är byggt, som 500. Utan gällande plan är målet som före 524.
---   367:s mål    Omplaneringsmålet hade inga krav alls. Det får de krav som återstår genom 425:s stycke, om de får plats utan att
---                tränga undan de återstående delarna, som 426 jämför med.
+--                den bara med det som är byggt, som 500. Utan gällande plan är målet som före 524. Gällande är den godkända
+--                planen, annars den senaste spärrade.
+--   367:s mål    Omplaneringsmålet saknade kraven i ägarens förslag. Det får de krav som återstår genom 425:s stycke, efter de
+--                återstående delarna (som 426 jämför med) och före äldre stopprader, om de får plats.
 -- Ett krav är byggt när en godkänd order under förslaget bar det och ingen obyggd del i den gällande planen bär det.
 --
--- Två funktioner byts med md5-kontroll före och efter. Fyra nya funktioner utan API-roll. Inga tabeller, triggrar, policyer,
+-- Två funktioner byts med md5-kontroll före och efter. Fem nya funktioner utan API-roll. Inga tabeller, triggrar, policyer,
 -- inställningar eller cron-jobb. Kör i en transaktion.
 -- Återställning: supabase/rollback/524_planerarens_krav.sql. Prov: tests/db/planerarens_krav_524.sql.
 
@@ -22,6 +23,14 @@ begin
     raise exception '524 kräver 426, 433, 498 och 500';
   end if;
 end $sparr524$;
+
+-- Planen som en ny plan ersätter: den godkända, annars den senaste spärrade. Null när ingen finns.
+create function public.zeus_gallande_plan_524(p_projekt uuid) returns uuid
+language sql stable security definer set search_path = public, pg_temp as $fn$
+  select y.id from zeus_byggplaner y where y.project_id = p_projekt and y.status in ('godkand', 'sparrad')
+   order by y.status = 'godkand' desc, y.version desc limit 1
+$fn$;
+revoke all on function public.zeus_gallande_plan_524(uuid) from public, anon, authenticated, service_role;
 
 -- Kraven i projektets godkända förslag som inte är byggda. Null utan godkänt förslag, tom lista när alla är byggda.
 create function public.zeus_forslag_kvarkrav_524(p_projekt uuid) returns jsonb
@@ -37,20 +46,20 @@ language sql stable security definer set search_path = public, pg_temp as $fn$
                or exists (select 1 from zeus_byggplaner g, jsonb_array_elements(g.delar) d,
                                  jsonb_array_elements_text(case when jsonb_typeof(d -> 'klart_nar') = 'array'
                                                                 then d -> 'klart_nar' else '[]' end) kn
-                           where g.project_id = f.project_id and g.status = 'godkand' and position(t.text in lower(kn)) > 0
+                           where g.id = zeus_gallande_plan_524(f.project_id) and position(t.text in lower(kn)) > 0
                              and not exists (select 1 from zeus_byggorder o where o.plan_id = g.id and o.del_nr::text = d ->> 'nr'
                                                and o.status = 'godkand'))), '[]'::jsonb)
     from zeus_produktforslag f where f.project_id = p_projekt and f.status = 'godkand'
 $fn$;
 revoke all on function public.zeus_forslag_kvarkrav_524(uuid) from public, anon, authenticated, service_role;
 
--- Vad en ny plan får kosta: 433:s ram (500), men den gällande planen räknas bara med det som är byggt under förslaget, och det
+-- Vad en ny plan får kosta: 433:s ram (500), men en godkänd eller spärrad plan räknas bara med det som är byggt under förslaget, och det
 -- som byggts under förslaget i en plan från före det räknas också. Null när förslaget saknar kostnad.
 create function public.zeus_forslag_ram_524(p_projekt uuid) returns numeric
 language sql stable security definer set search_path = public, pg_temp as $fn$
   select case when r.ram ->> 'kostnad_sek' is null then null
               else greatest((r.ram ->> 'kostnad_sek')::numeric - (r.ram ->> 'anvant_sek')::numeric + coalesce((
-                select sum(case when y.beslutad_at >= f.besvarad_at then case when y.status = 'godkand' then y.total_sek - x.byggt else 0 end
+                select sum(case when y.beslutad_at >= f.besvarad_at then case when y.status in ('godkand', 'sparrad') then y.total_sek - x.byggt else 0 end
                                 else -x.byggt end)
                   from zeus_byggplaner y
                   cross join lateral (select zeus_planram_byggt_500(y.delar, array(
@@ -94,18 +103,21 @@ begin
   end if;
 end $byt$;
 
-select pg_temp.byt524('public.zeus_produktforslag_planmal_433(uuid)', '516f368f2d6c340ddf9475a2e440ff0e', 'feb16cbc7247b6d08011ec5c004033de',
+select pg_temp.byt524('public.zeus_produktforslag_planmal_433(uuid)', '516f368f2d6c340ddf9475a2e440ff0e', 'c82524b671d529ff88b1f80abae51cd2',
 $a$  ram jsonb := zeus_produktforslag_planram_433(p_projekt);
-begin$a$, $b$  ram jsonb := zeus_produktforslag_planram_433(p_projekt) || jsonb_build_object('kvar_sek', zeus_forslag_ram_524(p_projekt));
+begin$a$, $b$  ram jsonb := zeus_produktforslag_planram_433(p_projekt);
   v_kvar jsonb;
 begin$b$,
 $a$    return null;
   end if;
 $a$, $b$    return null;
   end if;
-  -- 524: bara när en gällande plan ersätts. Annars prövar 433 planen mot alla krav, och då listas alla.
-  v_kvar := case when exists (select 1 from zeus_byggplaner y where y.project_id = p_projekt and y.status in ('godkand', 'sparrad'))
-                 then zeus_forslag_kvarkrav_524(p_projekt) else f.krav end;
+  -- 524: bara när en gällande plan ersätts. Annars prövar 433 planen mot alla krav och sitt eget belopp, och då gäller de.
+  v_kvar := f.krav;
+  if zeus_gallande_plan_524(p_projekt) is not null then
+    v_kvar := zeus_forslag_kvarkrav_524(p_projekt);
+    ram := ram || jsonb_build_object('kvar_sek', zeus_forslag_ram_524(p_projekt));
+  end if;
 $b$,
 $a$    || E'\n\nKrav som planen måste bära (433): skriv varje krav ordagrant som en rad i klart_nar för minst en del.\n'
     || (select string_agg('- ' || (k ->> 'text') || ' (mäts: ' || (k ->> 'matt') || ')', E'\n') from jsonb_array_elements(f.krav) k)
@@ -146,7 +158,7 @@ create function public.zeus_selftest_planerarens_krav_524() returns table(test t
 language plpgsql set search_path = public, pg_temp as $prov524$
 begin
   return query select '1. Ingen API-roll får de nya eller ändrade funktionerna',
-    (select count(*) = 4 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_524$')
+    (select count(*) = 5 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_524$')
       and not exists (select 1 from pg_proc p cross join unnest(array['anon', 'authenticated', 'service_role']) r
                        where p.pronamespace = 'public'::regnamespace and has_function_privilege(r, p.oid, 'execute')
                          and (p.proname ~ '_524$' or p.proname in ('zeus_produktforslag_planmal_433', 'zeus_projekt_byggstopp_425'))),

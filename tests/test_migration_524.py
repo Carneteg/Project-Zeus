@@ -13,7 +13,8 @@ import migrationsstatus  # noqa: E402
 NAMN = '524_planerarens_krav.sql'
 MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
-NYA = {'zeus_forslag_kvarkrav_524', 'zeus_forslag_ram_524', 'zeus_forslag_kravstycke_524', 'zeus_selftest_planerarens_krav_524'}
+NYA = {'zeus_gallande_plan_524', 'zeus_forslag_kvarkrav_524', 'zeus_forslag_ram_524', 'zeus_forslag_kravstycke_524',
+       'zeus_selftest_planerarens_krav_524'}
 BYTTA = {'zeus_produktforslag_planmal_433', 'zeus_projekt_byggstopp_425'}
 BYTE = r"byt524\('public\.(\w+)\([^']*', '(\w{32})', '(\w{32})'"
 

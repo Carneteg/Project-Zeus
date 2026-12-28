@@ -47,7 +47,7 @@ begin$b$, $a$  v_data int;
 begin$a$);
 revoke all on function public.zeus_projekt_byggstopp_425(uuid, boolean) from public, anon, authenticated, service_role;
 
-select pg_temp.byt524('public.zeus_produktforslag_planmal_433(uuid)', 'feb16cbc7247b6d08011ec5c004033de', '516f368f2d6c340ddf9475a2e440ff0e',
+select pg_temp.byt524('public.zeus_produktforslag_planmal_433(uuid)', 'c82524b671d529ff88b1f80abae51cd2', '516f368f2d6c340ddf9475a2e440ff0e',
 $b$    || coalesce(E'\n\nKrav som planen måste bära (433): skriv varje krav ordagrant som en rad i klart_nar för minst en del.\n'
          || (select string_agg('- ' || (k ->> 'text') || ' (mäts: ' || (k ->> 'matt') || ')', E'\n') from jsonb_array_elements(v_kvar) k),
          E'\n\nAlla krav i förslaget är redan byggda.')
@@ -58,13 +58,16 @@ $b$, $a$    || E'\n\nKrav som planen måste bära (433): skriv varje krav ordagr
 $a$,
 $b$    return null;
   end if;
-  -- 524: bara när en gällande plan ersätts. Annars prövar 433 planen mot alla krav, och då listas alla.
-  v_kvar := case when exists (select 1 from zeus_byggplaner y where y.project_id = p_projekt and y.status in ('godkand', 'sparrad'))
-                 then zeus_forslag_kvarkrav_524(p_projekt) else f.krav end;
+  -- 524: bara när en gällande plan ersätts. Annars prövar 433 planen mot alla krav och sitt eget belopp, och då gäller de.
+  v_kvar := f.krav;
+  if zeus_gallande_plan_524(p_projekt) is not null then
+    v_kvar := zeus_forslag_kvarkrav_524(p_projekt);
+    ram := ram || jsonb_build_object('kvar_sek', zeus_forslag_ram_524(p_projekt));
+  end if;
 $b$, $a$    return null;
   end if;
 $a$,
-$b$  ram jsonb := zeus_produktforslag_planram_433(p_projekt) || jsonb_build_object('kvar_sek', zeus_forslag_ram_524(p_projekt));
+$b$  ram jsonb := zeus_produktforslag_planram_433(p_projekt);
   v_kvar jsonb;
 begin$b$, $a$  ram jsonb := zeus_produktforslag_planram_433(p_projekt);
 begin$a$);
@@ -75,3 +78,4 @@ drop function if exists public.zeus_selftest_planerarens_krav_524();
 drop function if exists public.zeus_forslag_kravstycke_524(uuid);
 drop function if exists public.zeus_forslag_ram_524(uuid);
 drop function if exists public.zeus_forslag_kvarkrav_524(uuid);
+drop function if exists public.zeus_gallande_plan_524(uuid);
