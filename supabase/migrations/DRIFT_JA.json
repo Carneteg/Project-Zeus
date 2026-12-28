@@ -1511,6 +1511,13 @@
       "kalla": "Tobias i projekttråden 2026-12-28 07:31 svensk tid, följt av \"ja\" i samma minut, som svar på Claudes besked 2026-12-27 om 521 (\"Jag ber om ditt ja före drift.\"). Beskedet beskrev ändringen och länkade PR #1834, men visade inte SQL-filens sha256 i tråden; bindningen till filen bekräftar Tobias genom att merga den här posten. SQL-filen är oförändrad sedan beskedet. 521 låter Zeus starta om en stoppad del en gång per plan och del utan fråga, inom godkänd plan och budget, när felet är nytt eller orsaken i Zeus är rättad. PR #1834, head b4e61484c6c3fc5d2676721929b668de5c542665, squash-merge 90a1c751988b21ef98e6703224152f0968364524, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan (körning 52259068194). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
       "sql_sha256": "753f4c6cebe853ad6475ee4249aa23636596eb9da7effd5223472ad262543c6a",
       "rollback_sha256": "5cb85fca5d68f5743a4b0610fcbc0ed2f8ea4af18d257f3c3e08eabfe7615661"
+    },
+    "523": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid, som svar på Claudes besked om nattens arbete, där "Provarloopens rättning" stod med och där inget skulle sättas i drift utan hans ja. Varken beskedet eller svaret nämner numret 523 eller SQL-filens sha256; bindningen till filen bekräftar Tobias genom att merga den här posten. 523 gör att Zeus känner igen när provaren har stoppat en del: delen startas om en gång när felet är nytt, och annars får ägaren frågan med rätt avsändare. Gäller inte påslag av provarloopen (provarloop.aktiv), som kräver ett eget ja. PR #1849, head 7a1022c94e9ee74a9a97fbc8a6a9fd8be15b81f4, squash-merge 2906b52256dff8cd3b7a42bb63d415f7c8d21d53, fristående GODKÄNN 8157137456 på exakt head, grön obligatorisk CI med databaskedjan (körning 52338091661, försök 2). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "9c527c296bb6ceaa699847ef058aa44aed71c8cf65be0e7119a676fc0471cff0",
+      "rollback_sha256": "118cece17a7955f11870e2351be747b0eae6935506d59ac6bbe8cabf7e5d88dc"
     }
   },
   "readback_environment_audit": {
