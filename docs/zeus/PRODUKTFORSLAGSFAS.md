@@ -26,3 +26,16 @@ Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i
 ## Leveransen 11/12
 
 431–432 rör inte byggkedjan. 433 gör att Vatten, Pant och Elpriskollen får ett förslagskort före sin nästa plan. Det kan försena dem före 11/12; Tobias valde det 2026-12-08 08:17 och accepterade risken. En plan som redan är godkänd påverkas inte. Inga ändringar i 426, 429 eller 430:s filer.
+
+## 524: planer som ersätter en godkänd plan (Tobias 2026-12-28, "Bara planer med alla krav")
+
+433 lämnade varje plan som ersätter en godkänd plan till ägaren. Från 524 godkänner Zeus också en sådan plan, när allt det här gäller:
+
+- Den bär ordagrant varje krav i förslaget som inte är byggt. Är alla krav byggda går planen till ägaren.
+- Den kostar högst det som återstår av förslagets kostnad. Den ersatta planen räknas med det som är byggt.
+- Den nämner inga värdar eller kanalord (betalning, inloggning, e-post, personuppgifter med flera) som saknas både i förslaget och i de planer ägaren själv har sagt ja till. Listan "ingår inte" räknas inte som godkänd.
+- Ägaren har inte sagt nej, styrt om eller lämnat en kommentar i sitt senaste ja, och kraven och mandatet är oförändrade sedan förslaget.
+- Den gällande planen är inte spärrad och stoppades inte av pengar, ett tak eller en skyddsregel.
+- Zeus har inte redan godkänt två planer sedan ägarens senaste ja. 426 och 433 räknar samma kedja.
+
+Planerarens mål listar bara de krav som återstår, också vid en omplanering efter ett stopp (367). Bygger projektet fortfarande en del när planen kommer (370) rullas Zeus ja tillbaka och kortet går till ägaren; bara 426 prövar om.

@@ -1734,3 +1734,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   byggverktyg (`vercel build` med en påhittad `.vercel/project.json` räcker), inte bara med egna textprov.
 - En modell som ska döma om koden uppfyller ett krav måste se koden utan luckor. Rader som doldes för provskribenten (`export const`)
   gjorde att domaren inte såg priset och sade nej. Pröva domaren både mot rätt kod och mot kod med inlagda fel.
+
+## 2026-12-28: återspela den färdiga regeln, inte en skiss av den
+- Innan en spärr lättas: kör den nya regeln mot de verkliga fallen. När bara den första spärren togs bort släpptes inget fall igenom,
+  för nästa spärr tog över. Räkna därför med hela regeln, och räkna om när den är färdigbyggd; den slutliga 524 släppte igenom färre
+  gamla planer än skissen, eftersom två undantag visade sig öppna för personuppgifter och ströks.
+- En lista över det som "inte ingår" får aldrig räknas som godkänd text i en ordjämförelse. 433 gjorde det till och med 523.
+- Två regler som båda får säga ja måste räkna samma kedja. Annars nollar den enas ja den andras gräns.
