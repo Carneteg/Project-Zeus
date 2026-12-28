@@ -832,8 +832,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "517_slutrelease.sql" ]; then continue; fi  # X7
   # 521 (Zeus startar själv om en stoppad del) kräver 515 och provas i X7 (tests/db/sjalvstart_521.sql).
   if [ "$(basename "$f")" = "521_sjalvstart.sql" ]; then continue; fi  # X7
-  # 524 (planen som ersätter en plan) kräver 498 och 500 och provas i X7 (tests/db/plan_ersatter_plan_524.sql).
-  if [ "$(basename "$f")" = "524_plan_ersatter_plan.sql" ]; then continue; fi  # X7
+  # 524 (planerarens krav) kräver 498 och 500 och provas i X7 (tests/db/planerarens_krav_524.sql).
+  if [ "$(basename "$f")" = "524_planerarens_krav.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).

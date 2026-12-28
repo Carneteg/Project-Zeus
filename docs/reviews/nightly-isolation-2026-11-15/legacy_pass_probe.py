@@ -528,8 +528,8 @@ def main():
                 # tested on an X7 production-shaped base (tests/db/sjalvstart_521.sql).
                 continue
             if number == 524:
-                # 524 (Zeus may approve a plan that replaces an approved plan) requires 498 and 500, which are absent here. It
-                # is tested on an X7 production-shaped base (tests/db/plan_ersatter_plan_524.sql).
+                # 524 (the planner is told which requirements remain) requires 498 and 500, which are absent here. It
+                # is tested on an X7 production-shaped base (tests/db/planerarens_krav_524.sql).
                 continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and

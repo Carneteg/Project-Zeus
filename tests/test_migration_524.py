@@ -1,4 +1,4 @@
-"""524: Zeus får godkänna en plan som ersätter en godkänd plan när den bär alla krav som återstår av förslaget."""
+"""524: planeraren får veta vilka krav i ägarens förslag som återstår. Reglerna för godkännande (426, 433) är orörda."""
 import hashlib
 import json
 from pathlib import Path
@@ -10,19 +10,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import migrationsstatus  # noqa: E402
 
-NAMN = '524_plan_ersatter_plan.sql'
+NAMN = '524_planerarens_krav.sql'
 MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
-NYA = {'zeus_forslag_kvarkrav_524', 'zeus_agarens_ja_524', 'zeus_forslag_kravstycke_524', 'zeus_ja_i_rad_524',
-       'zeus_forslag_ram_524', 'zeus_texter_524', 'zeus_agarord_524',
-       'zeus_selftest_plan_ersatter_plan_524'}
-BYTTA = {'zeus_produktforslag_plan_jamfor_433', 'zeus_teknisk_plan_jamfor_426', 'zeus_produktforslag_planmal_433',
-         'zeus_projekt_byggstopp_425'}
+NYA = {'zeus_forslag_kvarkrav_524', 'zeus_forslag_ram_524', 'zeus_forslag_kravstycke_524', 'zeus_selftest_planerarens_krav_524'}
+BYTTA = {'zeus_produktforslag_planmal_433', 'zeus_projekt_byggstopp_425'}
 BYTE = r"byt524\('public\.(\w+)\([^']*', '(\w{32})', '(\w{32})'"
 
 
 class Migration524(unittest.TestCase):
-    def test_bara_nya_funktioner_utan_api_roll_och_fyra_byten(self):
+    def test_bara_nya_funktioner_utan_api_roll_och_tva_byten(self):
         self.assertEqual(set(re.findall(r'create function public\.(\w+)', MIG)), NYA)
         self.assertEqual(set(re.findall(r'drop function if exists public\.(\w+)', ATER)), NYA)
         self.assertNotIn('create or replace', MIG)
@@ -43,7 +40,7 @@ class Migration524(unittest.TestCase):
         if text.startswith('Ej i drift.'):
             for mapp in ('supabase/migrations', 'supabase/rollback'):
                 self.assertIn(hashlib.sha256((ROOT / mapp / NAMN).read_bytes()).hexdigest(), text)
-        self.assertIn('plan_ersatter_plan_524.sql', (ROOT / 'tests/db/incidentprov_907.sh').read_text(encoding='utf-8'))
+        self.assertIn('planerarens_krav_524.sql', (ROOT / 'tests/db/incidentprov_907.sh').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

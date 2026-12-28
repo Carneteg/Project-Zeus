@@ -146,7 +146,7 @@ $Q -d "$DB" -f "$DIR/sjalvstart_521.sql" || fel "Zeus startar om en stoppad del 
 kopia "$DB" "${DB}_521"
 sh "$DIR/sjalvstart_samtidigt_521.sh" "${DB}_521" || fel "Samtidigt svar från ägaren 521"
 mig "$DB" "$REPO"/supabase/migrations/521_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '521 gick inte att köra i basen'; }
-$Q -d "$DB" -f "$DIR/plan_ersatter_plan_524.sql" || fel "Planen som ersätter en plan 524"
+$Q -d "$DB" -f "$DIR/planerarens_krav_524.sql" || fel "Planerarens krav 524"
 mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '524 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"

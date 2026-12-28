@@ -2,7 +2,7 @@
   "nummer": 524,
   "agare": "claude",
   "gren": "claude/plan-ja-524",
-  "syfte": "Zeus får godkänna en plan som ersätter en godkänd plan när den bär alla krav som återstår av ägarens förslag",
+  "syfte": "Planeraren får veta vilka krav i ägarens förslag som återstår och hur mycket av kostnaden som är kvar",
   "status": "reserverad",
   "pr": 1851
 }
