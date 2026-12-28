@@ -1714,6 +1714,12 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   `completed_at` sätts efteråt. Provet satte tiden först, så en jämförelse med null syntes inte. Projektbygget hade då stått kvar
   som "bygger" för alltid, eftersom triggern bara körs en gång (517, runda 4).
 
+## 2026-12-27: en omstart lönar sig bara när något har ändrats
+- Av Pants stopp i plan 12 gav en omstart utan ny kunskap samma stopp igen (låsta prov, målytor, röda kravprov). Den lönade sig
+  när felet var nytt för byggaren eller när orsaken i Zeus var rättad. Samma regel gäller en omstart för hand.
+- Registrera ingreppet (zeus_ingrepp_registrera) med orderns id och PR-nummer först när rättningen gäller i drift. Från 521
+  är den raden det som startar om delen, så en för tidig rad bränner delens enda omstart.
+
 ## 2026-12-27: en modell som inte står i routningen kan inte provas igen
 - Ett enda fel från leverantören stänger modellens anslutning, och kontrollprovet som öppnar den igen kräver en rad i
   `zeus_routing`. En modell som väljs i Växelns kod måste därför godtas i `zeus_modellanslutning_prov_tillaten` och i Växelns egen
