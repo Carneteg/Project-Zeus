@@ -1,6 +1,6 @@
 name: Zeus provarloop, prov på sandlådan
 # Startas bara för hand, bara från main. Kör provaren (514) på rökprovets publicerade sida med riktig modell genom Växeln.
-# Slår inte på provarloopen och ändrar ingen order. Högst 5 kr per körning (cloud/provarloop_prov.py).
+# Slår inte på provarloopen och ändrar ingen order. Inget nytt modellanrop efter 5 kr (cloud/provarloop_prov.py).
 on:
   workflow_dispatch:
 permissions:

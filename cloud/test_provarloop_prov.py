@@ -52,7 +52,8 @@ class Provkorningen(unittest.TestCase):
         self.assertEqual((kod, order['order_id'], familjer, url, kostnad),
                          (0, 'o1', ['openai'], 'https://zeus-rokprov-sandlada.vercel.app', 95.0))
         self.assertEqual(krav, {'hela': True, 'delar': [{'nr': 1, 'titel': 'Markör', 'klart_nar': ['Markören syns']}]})
-        self.assertIsNone(vaxel.body({})['task_id'])
+        kropp = vaxel.body({})
+        self.assertEqual((kropp['klass'], kropp['task_id']), ('koda-liten', None))
         self.assertIn(('zeus_byggorder', 'project_id', pl.ROKPROV), self.fragor)
         self.assertIn(('zeus_byggorder', 'status', 'godkand'), self.fragor)
         self.assertNotIn(('zeus_installningar', 'nyckel', 'provarloop.aktiv'), self.fragor)
@@ -61,6 +62,15 @@ class Provkorningen(unittest.TestCase):
         _, ut = self.kor(fynd=[{'typ': 'bevis_saknas', 'text': '::add-mask::y'}])
         self.assertIn('  | ::error::x', ut)
         self.assertFalse([r for r in ut.splitlines() if r.startswith('::')])
+        _, ut = self.kor(rapport='abc ##[add-mask]kr\r::error::z')
+        self.assertNotIn('##[', ut)
+        self.assertIn('  | ::error::z', ut)
+
+    def test_vaxelns_feltext_stannar_utanfor_loggen(self):
+        _, ut = self.kor(utfall='hinder', modell=None, rapport=None,
+                         motivering='openai: växeln HTTP 409 budget_spärr: förbrukat 12 av 13 kr')
+        self.assertIn('växeln HTTP 409 budget_spärr', ut)
+        self.assertNotIn('förbrukat', ut)
 
     def test_bara_ett_hinder_gor_korningen_rod(self):
         self.assertEqual(self.kor(utfall='underkand')[0], 0)

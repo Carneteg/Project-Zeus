@@ -76,7 +76,7 @@ En spärr i taget, och leveransen mäts efter varje.
 - **Fel som inte gick att återskapa** stoppar inte. De blir ett ärende (508, `bevis_saknas`).
 - **Gränser:** högst 60 svar, 12 minuter och 15 kr per prov, inom orderns högsta kostnad och jobbets tid. Sidbyten till andra värdar stoppas, även omdirigeringar till en kassa; en ny flik dit kan hinna laddas (och få med det formuläret skickade) men stängs utan att användas. Sidans egna anrop till andra värdar, till exempel dess databas, går fram. E-post bara till `@example.com`. Provet räknas inte som besök.
 - **Uppmätt lokalt 2026-12-26** (syntetisk bokningssida, riktig modell, inte genom Växeln): den hela sidan fick ja 3 av 3, sidan med dubbla bokningar nej 3 av 3, räknefel, krasch och nere nej 1 av 1 var. 0,47–0,77 kr och 96–185 s per prov.
-- **Prov före påslaget:** `zeus-provarloop-prov.yml` startas för hand från main och kör samma prov på rökprovets sandlåda genom Växeln (`cloud/provarloop_prov.py`), högst 5 kr. Det slår inte på spärren och ändrar ingen order. Projektet är fast, eftersom loggen är publik.
+- **Prov före påslaget:** `zeus-provarloop-prov.yml` startas för hand från main och kör samma prov på rökprovets sandlåda genom Växeln (`cloud/provarloop_prov.py`). Inget nytt anrop görs efter 5 kr; det sista kan gå över. Anropen går utan uppdrag i klassen `koda-liten`, eftersom Växeln bara släpper fram `granska` för en order som granskas just nu, och räknas därför inte mot `rokprov.tak_sek_per_natt`. Det slår inte på spärren och ändrar ingen order. Projektet är fast, eftersom loggen är publik.
 
 ### Kända begränsningar
 
