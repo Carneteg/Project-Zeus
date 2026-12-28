@@ -39,6 +39,9 @@ CREDENTIAL_WORKFLOWS = frozenset({
     ".github/workflows/zeus-vaxel-publicera.yml",
     # K4: provbänken. Bara handstart från main; nyckeln i anrops- och bokföringssteget, aldrig där modellkod körs.
     ".github/workflows/zeus-provbank.yml",
+    # 514: provarloopens prov på rökprovets sandlåda. Bara handstart från main, utan indata; nyckeln bara i provsteget,
+    # som läser databasen och anropar Växeln. Formen prövas i cloud/test_provarloop_prov.py.
+    ".github/workflows/zeus-provarloop-prov.yml",
     # Separate protected environment and short-lived OIDC, with no database secrets.
     ".github/workflows/zeus-readback.yml",
     # Approved release only; environment setup and flag setting use separate jobs.
