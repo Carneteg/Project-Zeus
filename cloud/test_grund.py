@@ -110,6 +110,11 @@ class Grund(unittest.TestCase):
         self.assertEqual(self.las(gr.IGNOREPROV), (gr.MALL / gr.IGNOREPROV).read_text(encoding='utf-8'))
         self.assertIn(gr.IGNOREPROV, g.zeus_filer())
 
+    def test_ett_repo_utan_vercel_json_far_grunden(self):
+        (self.wt / 'vercel.json').unlink()
+        gr.Grund(self.wt, VAGAR).forbered()
+        self.assertEqual(json.loads(self.las('vercel.json')), {'regions': [gr.REGION]})
+
     def test_grunden_foljer_med_nar_delen_far_skriva_migrationer(self):
         for v, ja in (('db/migrationer/001_skapa.sql', True), ('db/migrationer/', True), ('db/', True), ('db/*', True),
                       ('db/migrationer/002_mer.sql', True), ('db/schema.sql', False), ('api/_db.js', False)):
@@ -144,6 +149,27 @@ class Grund(unittest.TestCase):
                 self.assertIn(fel, ut)
 
     @unittest.skipUnless(shutil.which('node') or os.environ.get('CI'), 'node krävs')
+    def test_radskyddet_raknas_i_den_ordning_satserna_kors(self):
+        # Här och inte i mallen: skyddsregeln radering stoppar en leverans vars text raderar tabeller.
+        gr.Grund(self.wt, VAGAR).forbered()
+        (self.wt / 'db/migrationer').mkdir()
+        ny, pa = 'create table a (i int);', 'alter table a enable row level security;'
+        for satser, saknar in (
+                ([ny, pa], None), ([ny], 'a'), (['drop table if exists a;', ny], 'a'), ([ny, pa, 'drop table a;', ny], 'a'),
+                ([ny, pa, 'alter table a disable row level security;'], 'a'),
+                ([ny, 'create table b (i int);', 'drop table a, public.b cascade;'], None),
+                ([ny, 'alter table a rename to b;', 'alter table b enable row level security;'], None),
+                ([ny, pa, 'alter table a rename to b;'], None),
+                ([ny, 'alter table a add column j int, enable row level security;'], None),
+                ([ny, pa, 'create table if not exists public.a (i int);'], None)):
+            with self.subTest(satser):
+                (self.wt / 'db/migrationer/001_skapa.sql').write_text('\n'.join(satser), encoding='utf-8')
+                kod, ut = self.kor('node', '--test', 'tests/databas.test.js')
+                self.assertEqual(kod == 0, saknar is None, ut[-2000:])
+                if saknar:
+                    self.assertIn(f'{saknar} saknar radskydd', ut)
+
+    @unittest.skipUnless(shutil.which('node') or os.environ.get('CI'), 'node krävs')
     def test_bygget_serverar_bara_sidan_och_stannar_inte_utan_databas(self):
         gr.Grund(self.wt, VAGAR).forbered()
         for env in ({}, {'VERCEL_ENV': 'production'}):
@@ -159,10 +185,12 @@ class Grund(unittest.TestCase):
         self.assertNotIn('hemligt', ut)
 
     def test_planeraren_far_veta_om_grunden_bara_nar_den_finns_att_fa(self):
-        self.assertIn('001_skapa.sql', gr.planeringstext(['ZEUS-PROJECT.json', 'index.html']))
-        for vagar in (['index.html'], ['ZEUS-PROJECT.json', 'api/_db.js'], ['ZEUS-PROJECT.json', 'db/schema.sql']):
+        mall = sorted(gr.MALLFILER)
+        self.assertIn('001_skapa.sql', gr.planeringstext(mall))
+        for vagar in (['index.html'], [f for f in mall if f != 'package-lock.json'], [*mall, 'api/_db.js'], [*mall, 'db/schema.sql'],
+                      [*mall, 'public/x.js']):
             self.assertEqual(gr.planeringstext(vagar), '')
-        lasare = unittest.mock.Mock(sha='a' * 40, repo='x/y', gren='main', sokvagar=['ZEUS-PROJECT.json'], trunkerad=False)
+        lasare = unittest.mock.Mock(sha='a' * 40, repo='x/y', gren='main', sokvagar=mall, trunkerad=False)
         self.assertIn('DATABAS:', repo_las.block(lasare))
 
     def test_ordern_beskriver_grunden(self):

@@ -26,6 +26,10 @@ DATABASPAKET = {'pg', 'postgres', 'mysql2', 'mongodb', 'drizzle-orm', 'prisma', 
                 '@neondatabase/serverless', '@vercel/postgres', 'better-sqlite3'}
 
 
+# Finns någon av dem inte ger filer() None, och då ska planeraren inte räkna med grunden.
+MALLFILER = {'ZEUS-PROJECT.json', 'index.html', 'package.json', 'package-lock.json', '.vercelignore'}
+
+
 def ror_databas(sokvagar):
     """Sant när delen får skriva en migration där grunden läser dem."""
     return (pb.path_allowed(MIGRATIONER + '001_skapa.sql', sokvagar)
@@ -76,7 +80,9 @@ def filer(wt):
             or any((wt / f).exists() for f in kallor) or (wt / 'public').exists():
         return None
     try:
-        paket, las, vercel = (_json(wt, f) for f in ('package.json', 'package-lock.json', 'vercel.json'))
+        paket, las = (_json(wt, f) for f in ('package.json', 'package-lock.json'))
+        # Mallarna före 2026-12-15 saknar vercel.json.
+        vercel = _json(wt, 'vercel.json') if (wt / 'vercel.json').exists() or (wt / 'vercel.json').is_symlink() else {}
         ignore = (wt / '.vercelignore').read_text(encoding='utf-8')
         gitignore = (wt / '.gitignore').read_text(encoding='utf-8') if (wt / '.gitignore').is_file() else ''
         nytt = json.loads((KALLA / 'paket.json').read_text(encoding='utf-8'))
@@ -147,6 +153,11 @@ class Grund:
         """Filerna som byggaren inte får ändra. Resten hör till orderns sökvägar och får byggas vidare."""
         return {v: t for v, t in self.skrivna.items() if not pb.path_allowed(v, self.sokvagar)}
 
+    def ororda(self):
+        """Filerna som fortfarande är precis som Zeus skrev dem. De är ingen leverans från byggaren."""
+        return {v for v, t in self.skrivna.items()
+                if (self.wt / v).is_file() and (self.wt / v).read_text(encoding='utf-8', errors='replace') == t}
+
     def aterstall(self):
         """Efter bygget: Zeus egna filer som Zeus skrev dem (ett kommando i sandlådan kan ha ändrat dem)."""
         self._spara(self.zeus_filer())
@@ -160,7 +171,7 @@ class Grund:
 
 def planeringstext(sokvagar):
     """Till planeraren, om ett repo från Zeus mall som ännu saknar databas."""
-    if 'ZEUS-PROJECT.json' not in sokvagar or NYCKELFIL in sokvagar or any(v.startswith(('db/', 'public/')) for v in sokvagar):
+    if not MALLFILER <= set(sokvagar) or NYCKELFIL in sokvagar or any(v.startswith(('db/', 'public/')) for v in sokvagar):
         return ''
     return ('\n\nDATABAS: behöver produkten spara data på servern lägger Zeus själv in anslutningen, migreringskörningen, '
             'byggskriptet, paketlistan och .vercelignore i den första del vars sökvägar innehåller ' + MIGRATIONER + '. '

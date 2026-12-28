@@ -381,6 +381,7 @@ PUBLICERING_INTERVALL_S = 20
 # 514: minuter av jobbets tidsgräns som provaren inte får använda: installationen före körningen och leveranskvittot efter.
 JOBBSTART_MIN = 3
 EFTER_PROVET_MIN = 5
+EFTER_BYGGET_MIN = 12  # CI, granskning, merge och publicering
 VERCEL_STATUS = re.compile(r'Vercel(?: [–-] (.{1,100}))?')
 PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
 # 376: webbläsarprovet öppnar adressen med markören, så att sajtens zeus-besok.js (091) sparar en sidvisning som
@@ -1508,8 +1509,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             # Kraven först: byggaren får bara början av texten.
             fel = [x for x in (krav.forhand() if krav is not None else None, pb.npm_prov(wt, sandbox)) if x]
             return '\n\n'.join(fel) or None
-        # Domarens tid är Zeus egen och räknas inte mot byggarens tak.
-        provkontroll.vantetid = lambda: krav.dom_tid if krav is not None else 0
+        # Domarens tid är Zeus egen och räknas inte mot byggarens tak, så långt jobbets tid räcker.
+        extra_s = provning.utrymme(tak.get('min')) if provning is not None and hasattr(provning, 'utrymme') else 0
+        provkontroll.vantetid = lambda: min(krav.dom_tid, extra_s) if krav is not None else 0
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
                      brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
@@ -1558,9 +1560,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         if automerge:
             orderfil_blob = git(gitdir, wt, 'hash-object', '--no-filters', str(p), run=run).strip()
     entries = changed_entries(gitdir, wt, base, run=run)
-    # Zeus egna filer är inte byggarens leverans.
-    inte_leverans = {pb.ORDERFIL, orderfil, journal, *(grund.zeus_filer() if grund is not None else ())}
-    if not any(path not in inte_leverans for _, _, path in entries):
+
+    def tom_leverans():
+        # Zeus egna filer är inte byggarens leverans.
+        zeus = {pb.ORDERFIL, orderfil, journal, *(grund.ororda() if grund is not None else ())}
+        return all(path in zeus for _, _, path in entries)
+    if tom_leverans():
         raise pb.ByggFel('byggaren ändrade inga filer')
     if krav is not None:
         # Zeus kan ha skrivit om ett felaktigt prov medan byggaren arbetade.
@@ -1597,7 +1602,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 vakt([e[2] for e in entries])
     # Pröva slutdiffen: en ombyggnad kan ha återställt den enda produktfilen.
     # Den obligatoriska byggjournalen är ett kvitto, inte själva leveransen.
-    if not any(path not in inte_leverans for _, _, path in entries):
+    if tom_leverans():
         raise pb.ByggFel('byggaren ändrade inga filer')
     meddelande = f"Del {order['del_nr']}: {order['titel']}\n\nByggorder {order['order_id']}, försök {order['forsok']}."
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',
@@ -1964,6 +1969,12 @@ class Provning:
         tak = self.db.installning('bygge.order_max_sek')
         return {'binar': bv.chrome(), 'tid_s': (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan),
                 'tak_sek': min(pvm.MAX_SEK, (float(tak) if type(tak) in (int, float) else 100.0) - kostnad)}
+
+    def utrymme(self, tak_min):
+        """Sekunder som bygget får förlängas utöver sitt tak utan att jobbet hinner avbrytas före mergen."""
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        kvar = (jobb_min - JOBBSTART_MIN - EFTER_BYGGET_MIN - float(tak_min or jobb_min)) * 60 - (self.now() - self.borjan)
+        return max(0.0, kvar)
 
     def forhinder(self, familjer, kostnad):
         """Prövas före mergen: ryms publiceringen och det kortaste provet?"""

@@ -318,9 +318,11 @@ class Flodet(unittest.TestCase):
                                       sokvagar=tg.VAGAR)
         self.assertTrue(res['ok'], res)  # skyddsreglerna och sökvägsspärren släpper fram Zeus egna filer
         self.assertIn('api/_db.js', historik['grund'])
-        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):  # Zeus grund är ingen leverans
-            shutil.rmtree(self.work / 'r')
-            self.kor([self.BYGG[1]], FakeGitHub(), typad=True, familjer=self.FAMILJER, sokvagar=tg.VAGAR, run_id=124)
+        # Zeus grund är ingen leverans, inte heller när orderns sökvägar täcker den.
+        for n, vagar in enumerate((tg.VAGAR, ['db/migrationer/001_skapa.sql', 'api/rad.js', 'tests/'], ['db/', 'api/', 'index.html'])):
+            with self.subTest(vagar), self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+                shutil.rmtree(self.work / 'r')
+                self.kor([self.BYGG[1]], FakeGitHub(), typad=True, familjer=self.FAMILJER, sokvagar=vagar, run_id=124 + n)
         visa = lambda f: subprocess.run(['git', 'show', f"{res['head']}:{f}"], cwd=self.bare, capture_output=True, text=True).stdout
         self.assertIn("import pg from 'pg'", visa('api/_db.js'))  # byggaren fick inte skriva över den
         self.assertEqual(visa('db/migrationer/001_skapa.sql'), tg.SQL)
@@ -752,6 +754,12 @@ class Flodet(unittest.TestCase):
             self.assertIn('pengar', p.forhinder(['openai'], 19.5))
             klocka[0] = 6 * 60
             self.assertIn('tid', p.forhinder(['openai'], 1.0))
+        # Domarens tid får bara förlänga bygget så långt att CI, granskning och merge hinns med.
+        for jobb, tak, gatt, utrymme in ((30, 15, 0, 0), (30, 10, 0, 300), (30, 10, 120, 180), (30, 10, 900, 0), (60, None, 0, 0)):
+            klocka[0] = 0
+            p = pp.Provning(Db(), {'ZEUS_TIMEOUT_MIN': str(jobb)}, now=lambda: klocka[0])
+            klocka[0] = gatt
+            self.assertEqual(p.utrymme(tak), utrymme)
         arbete = (ROOT / '.github/workflows/zeus-project-build.yml').read_text(encoding='utf-8')
         self.assertIn('ZEUS_TIMEOUT_MIN: ${{ inputs.timeout_min }}', arbete)
 

@@ -334,6 +334,11 @@ def avtryck(wt, ids):
     return ut
 
 
+def svarstid(slut):
+    """Sekunder att vänta på ett svar när allt ska vara klart vid slut."""
+    return max(10, min(300, slut - time.monotonic()))
+
+
 class Kodskribent:
     """Skribenten mot färdig kod. Klassen skriva ger en billig textmodell, och den gav fel prov i var tredje körning mot
     Pants kod (2026-12-26); kodklassens modell i samma familj gav rätt prov direkt. Orderns modellval (core.ts orderLock)
@@ -342,6 +347,7 @@ class Kodskribent:
 
     def __init__(self, text, kod):
         self.text, self.kod, self.alla = text, kod, (text, kod)
+        self.slut = None  # tidpunkten då domen efter bygget ska vara klar
         kod.utan_uppdrag = True
 
     def create(self, *, las_familjer, **request):
@@ -351,6 +357,8 @@ class Kodskribent:
             except pb.ByggFel as e:
                 print(f'kravprov: kodmodellen svarade inte ({str(e)[:80]})')
                 self.kod = None
+                if self.slut is not None:
+                    self.text.svarstid_s = svarstid(self.slut)
         return self.text.create(las_familjer=las_familjer, **request)
 
     @property
@@ -602,7 +610,8 @@ def doma(client, krav, prov, out, kod, familjer, brist=None):
     """('kod'|'prov', skäl, nytt prov eller None) från en modell i familjerna. Ett svar i fel form räknas som kod."""
     text = ('## Kravet (facit)\n' + krav['text'] + '\nMäts: ' + str(krav.get('matt') or '-')
             + '\n\n## Provet (data)\n' + prov + '\n\n## Utskriften (data)\n' + (out or '')[-6000:]
-            + '\n\n## Koden efter bygget (data)\n'
+            + '\n\n## Koden efter bygget (data)\nZeus har tagit bort orden för export överallt, så att raderna kan citeras: '
+              '`skapa();` sist i en fil kan ha varit filens export. Att en export inte syns är därför aldrig ett fel i koden.\n'
             + '\n'.join(f'<<<FIL {v}\n{citerbar(t)}\nSLUT {v}>>>' for v, t in kod.items()))
     if brist:
         text += '\n\n## Ditt förra rättade prov underkändes\n' + brist
@@ -1001,7 +1010,13 @@ class Kravprov:
         kvar = grona_block(prov, out)
         kod = self._byggd_kod(kid)
         brist = None
+        slut = time.monotonic() + OMPROVA_TID - self.dom_tid
         for _ in range(2):
+            if brist and time.monotonic() > slut:
+                break
+            domare.slut = slut
+            for k in getattr(domare, 'alla', (domare,)):
+                k.svarstid_s = svarstid(slut)
             fel_i, skal, nytt = doma(domare, krav, prov, out, kod, self.familjer, brist)
             if fel_i == 'kod':
                 self.domar[kid] = skal
@@ -1037,6 +1052,10 @@ class Kravprov:
             if b in gamla.values():
                 continue
             ensamt = huvud + '\n' + b + '\n'
+            # Rött mot tomma filer säger bara något om testet går igenom för sig självt.
+            if not self._ensamt_gront(self.wt, ensamt, NODE):
+                return (f'{testnamn(b)} går inte igenom när det körs för sig med bara raderna före första test(); '
+                        'lägg det som testet behöver inne i testet')
             if self._ensamt_gront(self.wt, ensamt, med_forladdning(TOMLAS)):
                 return f'{testnamn(b)} är grönt fast alla filer är tomma, alltså prövar det inte kravet'
             if self._ensamt_gront(bas, ensamt, NODE) and self._ror(ensamt, self.sokvagar):

@@ -359,9 +359,15 @@ class Flode(unittest.TestCase):
             ('översta nivån', LAS, {'prov': "import {describe, it} from 'node:test';\n" + LAS.split('\n', 1)[1]
                                     .replace("test('k'", "describe('d', () => it('k'").replace('/tre badplatser/', '/Tre/')
                                     .replace('));\n', ')));\n')}),
+            # Hjälpfunktionen ligger efter testet: ensamt är testet rött för att den saknas, inte för att det prövar kravet.
+            ('när det körs för sig', *(LAS.split("test('k'")[0] + "test('k', () => assert.ok(sida()%s));\n"
+                                       "test('p', () => assert.ok(true));\n"
+                                       "function sida() { return fs.readFileSync('index.html', 'utf8'); }\n" % v
+                                       for v in ('.length >= 0', ".includes('Tre stycken')"))),
             ('förbjudet', LAS + "import('./x.js');\n", {}),
         ]
         for text, nytt, kw in fall:
+            kw = {'prov': kw} if isinstance(kw, str) else kw
             with self.subTest(text):
                 shutil.rmtree(self.wt / 'tests', ignore_errors=True)
                 (self.wt / 'index.html').unlink(missing_ok=True)
@@ -371,6 +377,21 @@ class Flode(unittest.TestCase):
                     kr.kontrollera([('A', '100644', 'index.html')])
                 self.assertIn(text, kr.domaranrop[1]['messages'][0]['content'])
                 self.assertEqual((self.wt / fil_('K1')).read_text(encoding='utf-8'), gammalt)
+
+    def test_domaren_far_bara_den_tid_som_ar_kvar(self):
+        kr = self.omprova(('kod', 'x', None))
+        kr.dom_tid = kpm.OMPROVA_TID - 40
+        with self.assertRaises(pb.ByggFel):
+            kr.kontrollera([('A', '100644', 'index.html')])
+        klienter = getattr(kr.skribent, 'alla', (kr.skribent,))
+        self.assertTrue(all(10 <= k.svarstid_s <= 40 for k in klienter))
+        # Tar kodmodellen all tid får textmodellen bara det som är kvar.
+        text, kod = unittest.mock.Mock(), unittest.mock.Mock()
+        kod.create.side_effect = pb.ByggFel('tyst')
+        k = kpm.Kodskribent(text, kod)
+        k.slut = time.monotonic() - 1
+        k.create(las_familjer=[kpm.KODFAMILJ])
+        self.assertEqual(text.svarstid_s, 10)
 
     def test_ett_krav_som_var_gront_fore_bygget_omprovas_inte(self):
         kr = self.omprova(prov=LAS, fore='<p>tre badplatser</p>', sida='tomt')

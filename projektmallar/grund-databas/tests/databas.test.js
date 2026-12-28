@@ -13,18 +13,35 @@ const utanKommentarer = (sql) => sql.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*
 const sql = filer.map((f) => utanKommentarer(readFileSync(`${rot}/${MIGRATIONER}/${f}`, 'utf8')));
 const namn = (s) => s.replace(/"/g, '').replace(/^public\./i, '').toLowerCase();
 
+/** Tabellerna som saknar radskydd när satserna har körts i ordning. */
+function utanRadskydd(allt) {
+  const skydd = new Map();
+  for (const sats of allt.split(';')) {
+    const bort = /^\s*drop\s+table\s+(?:if\s+exists\s+)?([\s\S]+)/i.exec(sats);
+    if (bort) for (const t of bort[1].split(',')) skydd.delete(namn(t.trim().split(/\s/)[0]));
+    const ny = /create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?([\w."]+)/i.exec(sats);
+    if (ny && !skydd.has(namn(ny[1]))) skydd.set(namn(ny[1]), false);
+    const andrad = /alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?([\w."]+)\s+([\s\S]+)/i.exec(sats);
+    if (!andrad) continue;
+    const [tabell, vad] = [namn(andrad[1]), andrad[2]];
+    const lage = /(?:^|,)\s*(enable|disable)\s+row\s+level\s+security/i.exec(vad);
+    if (lage) skydd.set(tabell, lage[1].toLowerCase() === 'enable');
+    const nytt = /^rename\s+to\s+([\w."]+)/i.exec(vad);
+    if (nytt) {
+      skydd.set(namn(nytt[1]), skydd.get(tabell) ?? true);
+      skydd.delete(tabell);
+    }
+  }
+  return [...skydd].filter(([, pa]) => !pa).map(([t]) => t);
+}
+
 test('migrationerna är numrerade 001, 002 … utan luckor och dubbletter', () => {
   filer.forEach((f, i) => assert.match(f, new RegExp(`^${String(i + 1).padStart(3, '0')}_[a-z0-9_-]+\\.sql$`)));
 });
 
 test('varje tabell har radskydd (enable row level security)', () => {
-  const allt = sql.join('\n');
-  const skyddade = new Set([...allt.matchAll(/alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?([\w."]+)\s+(?:[^;]*,\s*)?enable\s+row\s+level\s+security/gi)]
-    .map((m) => namn(m[1])));
-  const borttagna = new Set([...allt.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?([\w."]+)/gi)].map((m) => namn(m[1])));
-  for (const m of allt.matchAll(/create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?([\w."]+)/gi)) {
-    assert.ok(skyddade.has(namn(m[1])) || borttagna.has(namn(m[1])), `${m[1]} saknar radskydd`);
-  }
+  const saknar = utanRadskydd(sql.join('\n;'));
+  assert.equal(saknar.length, 0, `${saknar.join(', ')} saknar radskydd`);
 });
 
 test('ingen migration styr transaktionen själv', () => {
