@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/grund.py (ny), cloud/test_grund.py (ny), projektmallar/grund-databas/ (ny), cloud/kravprov.py, cloud/test_kravprov.py, cloud/projektpr.py, cloud/test_projektpr.py, cloud/projektbygge.py (order_md), cloud/repo_las.py (block), cloud/provision.py (docstring), projektmallar/, tests/test_projektmallar.py, docs/zeus/KRAVPROV.md, docs/LESSONS.md, docs/zeus/overlamning/claude-mallar-provrattning-20261228.md (ny), docs/zeus/reservationer/uppdrag/claude-mallar-provrattning-20261228.json (ny)",
   "klart": "Mergad efter fristående GODKÄNN, grön CI och Tobias ja. Mätning: nästa produkt med databas får grunden i sin första databasdel, och historiken visar omskrivna prov.",
   "beroenden": [],
   "kraver_tobias": "Ja: koden gäller direkt när den är mergad, så merge kräver hans ja (Tobias 2026-12-28 gav ja till bygget).",
-  "lage": "Byggs 2026-12-28. Ingen migration.",
+  "lage": "Mergad 2026-12-28 (#1843, 09039616) efter GODKÄNN i runda 3 och Tobias ja. Domarens väntetid rättas i samma PR som stänger raden. Ingen migration.",
   "gren": "claude/project-thread-d6uizx",
   "pr": 1843
 }
