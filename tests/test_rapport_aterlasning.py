@@ -106,6 +106,12 @@ class RapportAterlasning(unittest.TestCase):
                 self.assertIn(path, out["feedback"])
                 create.assert_not_called()
 
+    def test_a_refused_rewrite_tells_the_agent_to_write_the_report_again(self):
+        _, policy, _ = self.prepare()
+        refused = {"content": "x" * (worker.RAD_WRITE_MAX_CHARS + 1)}
+        self.assertIn("före finish_task", policy("write_file", {"path": f"{MAPP}/butik.md", **refused})["message"])
+        self.assertNotIn("före finish_task", policy("write_file", {"path": f"{MAPP}/sida.md", **refused})["message"])
+
     def test_a_new_run_does_not_inherit_the_previous_receipt(self):
         _, policy, _ = self.prepare()
         policy("write_file", {"path": f"{MAPP}/butik.md", "content": TEXT})
@@ -142,7 +148,10 @@ class RapportAterlasning(unittest.TestCase):
                                   max_verify_attempts=1, **opts)
         self.assertEqual(out["status"], "completed", out)
         sent = json.loads(requests.call_args.args[0].data)["request"]
-        self.assertIn('"report_readback": {"path": "%s/butik.md"' % MAPP, sent["messages"][0]["content"])
+        # The write receipt in ACTION HISTORY has the same key, so read only the external evidence.
+        proof = json.loads(sent["messages"][0]["content"].split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])
+        self.assertEqual(proof["report_readback"]["path"], f"{MAPP}/butik.md")
+        self.assertIn("REPORT READ-BACK: report_readback", json.dumps(sent["system"]))
 
 
 if __name__ == "__main__":

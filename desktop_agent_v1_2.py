@@ -1997,8 +1997,8 @@ _READBACK_INSTRUCTION = (
     " REPORT READ-BACK: {key} in the external evidence is the worker's own reading of the named file from disk, "
     "made after the agent's last write and just before this verification. It matched the complete content of that "
     "write. This is the required later verification evidence that the file exists and holds that content. Do not "
-    "require the agent to read the file back. The read-back says nothing about quality: still check every "
-    "requirement on the report's content and on the summary."
+    "require the agent to read the file back. The read-back does not show what the text says and is no evidence of "
+    "quality: check every requirement on the report's content against the recorded write, and check the summary."
 )
 
 

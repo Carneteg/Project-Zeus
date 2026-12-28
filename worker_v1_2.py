@@ -2790,7 +2790,8 @@ def make_rad_tool_policy(root, mapp, *, report=None):
         if p.parent != folder or p.suffix != ".md":
             return deny(f"Rådet skriver bara .md-filer direkt i {mapp}/.")
         if not isinstance(content, str) or len(content) > RAD_WRITE_MAX_CHARS:
-            return deny("Texten saknas eller är för lång.")
+            return deny("Texten saknas eller är för lång."
+                        + (f" Skriv om {rel} före finish_task: den tidigare versionen räknas inte." if is_report else ""))
         folder.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
         receipt = {"success": True, "path": rel, "bytes": len(content.encode("utf-8")),
