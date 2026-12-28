@@ -12,8 +12,8 @@ begin
   delete from zeus_projektmandat where project_id = p;
   delete from board_projects where id = p;
   insert into board_projects (id, name, status) values (p, 'prov526', p_projekt);
-  insert into zeus_projektmandat (project_id, ide_id, ide_bedomning_id, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, mandat)
-  values (p, gen_random_uuid(), gen_random_uuid(), 1, 0, 0, p_mandat);
+  insert into zeus_projektmandat (project_id, ide_id, ide_bedomning_id, board_sha, budget_bygge_sek, budget_verktyg_sek, budget_annonser_sek, budget_utskick_sek, mandat)
+  values (p, gen_random_uuid(), gen_random_uuid(), repeat('a', 64), 1, 0, 0, 1, p_mandat);
   if p_status is not null then
     insert into zeus_utskick_kampanjer (id, project_id, status, granskad_at, avsandare)
     values (k, p, p_status, case when p_granskad then now() end, case when p_granskad then '{"namn": "prov"}'::jsonb end);
