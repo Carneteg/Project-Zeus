@@ -663,6 +663,34 @@ class Byggaren(unittest.TestCase):
         self.assertTrue(u['klar'])
         self.assertEqual((u['prov_nekad'], utfall), (1, []))
 
+    def test_domarens_tid_raknas_inte_mot_byggtaket(self):
+        # Med 800 s väntan på domaren av 900 hade byggaren annars aldrig hunnit rätta.
+        klocka, dom, utfall = [0], [0], ['kravprov: K1', None]
+
+        def prova():
+            klocka[0] += 810
+            dom[0] += 800
+            return utfall.pop(0)
+        prova.vantetid = lambda: (dom[0], dom[0])
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 5, 'min': 15, 'steg': 9}, now=lambda: klocka[0], provkontroll=prova)
+        self.assertEqual((u['klar'], u['prov_nekad'], utfall, u.get('prov_rott')), (True, 1, [], None))
+
+    def test_nasta_klar_provas_efter_en_lang_dom_som_inte_far_forlanga_bygget(self):
+        # 600 s dom av 900 lämnar 290 s: för lite för en lika lång omgång till, men provet utan domare tar bara 10 s.
+        klocka, dom, utfall = [0], [0], ['kravprov: K1', None]
+
+        def prova():
+            klocka[0] += 10
+            if len(utfall) == 2:
+                klocka[0] += 600
+                dom[0] += 600
+            return utfall.pop(0)
+        prova.vantetid = lambda: (dom[0], 0)
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=900, now=lambda: klocka[0], provkontroll=prova)
+        self.assertEqual((u['klar'], u['prov_nekad'], utfall, u.get('prov_rott')), (True, 1, [], None))
+
     def test_h2_langsamma_prov_kors_inte_om_nar_tiden_inte_racker(self):
         # En långsam provkörning får inte upprepas tills molnjobbets tidsgräns fäller bygget.
         klocka, anrop = [0], []

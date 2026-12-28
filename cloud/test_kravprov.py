@@ -228,13 +228,16 @@ class Flode(unittest.TestCase):
 
         with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*prototyp/index.html'):
             start(['intakt.js'])
-        skrivningar = len(k.anrop)  # skrivningen och tre rättningar (filen finns inte och får inte skapas)
-        self.assertEqual(skrivningar, 1 + kpm.RATTNINGAR)
+        # Skrivningen, tre rättningar och två omskrivningar (filen finns inte och får inte skapas).
+        skrivningar = len(k.anrop)
+        self.assertEqual(skrivningar, 1 + kpm.RATTNINGAR + kpm.OMSKRIVNINGAR)
+        self.assertIn("utanför delens sökvägar ('prototyp/index.html')", k.anrop[-1]['messages'][0]['content'])
         self.assertIn('intakt.js', k.anrop[0]['messages'][0]['content'])
         # Låst prov från förra omgången. En tillåten ny fil får vara röd före bygget.
         self.assertFalse(start(['prototyp/*.html']).fore['K1'])
         with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1'):
             start(['intakt.js'])
+        skrivningar += kpm.OMSKRIVNINGAR
         (self.wt / 'prototyp').mkdir()
         (self.wt / 'prototyp/index.html').write_text('tre badplatser')
         self.assertTrue(start(['intakt.js']).fore['K1'])
@@ -250,6 +253,163 @@ class Flode(unittest.TestCase):
         self.assertIn('Kräv där bara det som kravtexten själv nämner', fraga)
         self.assertIn('Uppfyller filen inte kravet i dag ska provet vara rött', fraga)
         self.assertIn('aldrig behöva intyga att något redan har körts, observerats eller godkänts', fraga)
+
+    def test_prov_mot_fel_fil_skrivs_om_i_stallet_for_att_stoppa(self):
+        k = Klient([{'id': 'K1', 'innehall': LAS.replace("'index.html'", "'sida/index.html'")}])
+        ratt = k.create
+
+        def create(**kw):
+            if 'som saknas utanför delens' in kw['messages'][0]['content']:
+                k.prov = [{'id': 'K1', 'innehall': LAS}]
+            return ratt(**kw)
+        k.create = create
+        kr = kpm.Kravprov(dict(KP, krav=KP['krav'][:1]), self.wt, node_sandbox).forbered(
+            lambda *a: k, lambda: ['xiaomi_mimo'], 'anthropic', ['index.html'])
+        self.assertEqual((kr.fore, kr.rattade, len(k.anrop)), ({'K1': False}, ['K1'], 2))
+
+    def test_en_annan_familj_far_sista_forsoket_nar_ingen_giltig_fil_kom(self):
+        class K(Klient):
+            modeller = {'openai/m'}
+
+            def create(k, **kw):
+                k.prov = [{'id': 'K1', 'innehall': 'kort' if 'openai' in kw['las_familjer'] else LAS}]
+                return super().create(**kw)
+        for familjer, gick in ((['openai', 'deepseek'], True), (['openai'], False)):
+            k = K([])
+            kr = kpm.Kravprov(dict(KP, krav=KP['krav'][:1]), self.wt, node_sandbox)
+            if not gick:
+                shutil.rmtree(self.wt / 'tests')
+                self.assertRaisesRegex(pb.ByggFel, 'gav inte ett giltigt prov', kr.forbered,
+                                       lambda *a: k, lambda: familjer, 'anthropic', ['index.html'])
+                continue
+            kr.forbered(lambda *a: k, lambda: familjer, 'anthropic', ['index.html'])
+            self.assertEqual([a['las_familjer'] for a in k.anrop], [familjer, familjer, ['deepseek']])
+
+    def omprova(self, *domar, prov=None, sida='<p>tre badplatser</p>', fore=None):
+        """K1 har ett prov som är rött även mot rätt kod. domar = domarens svar i ordning: (fel_i, skäl, prov)."""
+        prov = prov or LAS.replace('/tre badplatser/', '/Tre stycken badplatser/')
+        if fore:
+            (self.wt / 'index.html').write_text(fore, encoding='utf-8')
+        ko, anrop = list(domar), []
+
+        class K:
+            total_sek, modeller = 0.0, set()
+
+            def create(k, **kw):
+                k.total_sek += 0.5
+                if kw['tools'][0]['name'] == 'kravprov':
+                    return {'content': [{'type': 'tool_use', 'name': 'kravprov',
+                                         'input': {'prov': [{'id': 'K1', 'innehall': prov}]}}]}
+                anrop.append(kw)
+                fel_i, skal, nytt = ko.pop(0)
+                return {'content': [{'type': 'tool_use', 'name': 'provdom',
+                                     'input': {'fel_i': fel_i, 'skal': skal, 'innehall': nytt}}]}
+        kr = kpm.Kravprov(dict(KP, krav=KP['krav'][:1]), self.wt, node_sandbox).forbered(
+            lambda *a: K(), lambda: ['anthropic', 'xiaomi_mimo'], 'anthropic', ['index.html'])
+        (self.wt / 'index.html').write_text(sida, encoding='utf-8')
+        kr.domaranrop = anrop
+        return kr
+
+    def test_fel_prov_skrivs_om_efter_bygget_utan_att_delen_stannar(self):
+        kr = self.omprova(('prov', 'provet kräver ordet stycken', LAS))
+        # Byggaren får alltid rätta koden en gång först, och får veta att provet kan prövas.
+        self.assertIn('anropa klar igen', kr.forhand())
+        self.assertEqual(kr.domaranrop, [])
+        self.assertIsNone(kr.forhand())
+        fraga = kr.domaranrop[0]
+        self.assertEqual(fraga['las_familjer'], ['xiaomi_mimo'])
+        for bit in ('Sidan visar tre badplatser', 'Tre stycken badplatser', '<<<FIL index.html', 'not ok 1'):
+            self.assertIn(bit, fraga['messages'][0]['content'])
+        ut = kr.kontrollera([('A', '100644', fil_('K1')), ('A', '100644', 'index.html')])
+        self.assertEqual((ut['efter'], ut['omskrivna'], kr.kostnad_sek),
+                         ({'K1': True}, {'K1': 'provet kräver ordet stycken'}, 1.0))
+        self.assertEqual(kr.skrivna[fil_('K1')], (self.wt / fil_('K1')).read_text(encoding='utf-8'))
+        self.assertEqual(kr.skrivna[fil_('K1')], kpm.markor(KP['krav'][0]) + LAS)
+
+    def test_omprovas_ocksa_nar_klar_aldrig_nekades(self):
+        kr = self.omprova(('prov', 'provet är fel', LAS))
+        self.assertIn('K1', kr.kontrollera([('A', '100644', 'index.html')])['omskrivna'])
+
+    def test_koden_ar_fel_enligt_domaren_da_stoppas_delen(self):
+        kr = self.omprova(('kod', 'sidan visar bara två', None), sida='<p>två badplatser</p>')
+        kr.forhand()
+        self.assertIn('sidan visar bara två', kr.forhand())
+        with self.assertRaises(pb.ByggFel) as cm:
+            kr.kontrollera([('A', '100644', 'index.html')])
+        # 441 räknar stoppet på texten före "Kraven i tests/krav/"; skälet står efter den.
+        self.assertRegex(str(cm.exception), r'^kravprov: orderns krav går inte igenom: K1\. Kraven i tests/krav/.* '
+                                            r'Omprövat: K1: sidan visar bara två$')
+        self.assertEqual(len(kr.domaranrop), 1)
+
+    def test_ett_uppmjukat_prov_godtas_aldrig(self):
+        delar = LAS.replace('/tre badplatser/', '/Tre stycken/') + (
+            "test('pris', () => assert.match(fs.readFileSync('index.html', 'utf8'), /kr/));\n")
+        tomt = LAS.replace('assert.match(', 'assert.doesNotMatch(').replace('/tre badplatser/', '/fyra/')
+        fall = [
+            ('rött mot koden', LAS.replace('tre', 'sju'), {}),
+            ('alla filer är tomma', tomt, {}),
+            ('redan före bygget', LAS.replace('/tre badplatser/', '/<p>/'), {'fore': '<p>kommer snart</p>'}),
+            ('borttaget, tillagt', LAS, {'prov': delar, 'sida': 'tre badplatser, 5 kr'}),
+            ('inte var rött är ändrat', delar.replace('Tre stycken', 'tre badplatser').replace('/kr/', '/k/'),
+             {'prov': delar, 'sida': 'tre badplatser, 5 kr'}),
+            # Det gröna testet i filen får inte dölja att det röda har blivit tomt.
+            ('alla filer är tomma', delar[:delar.index("test('k'")] + "test('k', () => assert.ok(true));\n"
+             + delar[delar.index("test('pris'"):], {'prov': delar, 'sida': 'tre badplatser, 5 kr'}),
+            ('raderna före första', LAS.replace("test('k'", "const x = 1;\ntest('k'"), {}),
+            ('översta nivån', LAS, {'prov': "import {describe, it} from 'node:test';\n" + LAS.split('\n', 1)[1]
+                                    .replace("test('k'", "describe('d', () => it('k'").replace('/tre badplatser/', '/Tre/')
+                                    .replace('));\n', ')));\n')}),
+            # Hjälpfunktionen ligger efter testet: ensamt är testet rött för att den saknas, inte för att det prövar kravet.
+            ('när det körs för sig', *(LAS.split("test('k'")[0] + "test('k', () => assert.ok(sida()%s));\n"
+                                       "test('p', () => assert.ok(true));\n"
+                                       "function sida() { return fs.readFileSync('index.html', 'utf8'); }\n" % v
+                                       for v in ('.length >= 0', ".includes('Tre stycken')"))),
+            ('förbjudet', LAS + "import('./x.js');\n", {}),
+        ]
+        for text, nytt, kw in fall:
+            kw = {'prov': kw} if isinstance(kw, str) else kw
+            with self.subTest(text):
+                shutil.rmtree(self.wt / 'tests', ignore_errors=True)
+                (self.wt / 'index.html').unlink(missing_ok=True)
+                kr = self.omprova(('prov', 'x', nytt), ('prov', 'x', nytt), **kw)
+                gammalt = (self.wt / fil_('K1')).read_text(encoding='utf-8')
+                with self.assertRaisesRegex(pb.ByggFel, 'dög inte: .*' + text):
+                    kr.kontrollera([('A', '100644', 'index.html')])
+                self.assertIn(text, kr.domaranrop[1]['messages'][0]['content'])
+                self.assertEqual((self.wt / fil_('K1')).read_text(encoding='utf-8'), gammalt)
+
+    def test_domaren_far_bara_den_tid_som_ar_kvar(self):
+        kr = self.omprova(('kod', 'x', None))
+        kr.dom_tid = kpm.OMPROVA_TID - 40
+        with self.assertRaises(pb.ByggFel):
+            kr.kontrollera([('A', '100644', 'index.html')])
+        klienter = getattr(kr.skribent, 'alla', (kr.skribent,))
+        self.assertTrue(all(10 <= k.svarstid_s <= 40 for k in klienter))
+        # Tar kodmodellen all tid får textmodellen bara det som är kvar.
+        text, kod = unittest.mock.Mock(), unittest.mock.Mock()
+        kod.create.side_effect = pb.ByggFel('tyst')
+        k = kpm.Kodskribent(text, kod)
+        k.slut = time.monotonic() - 1
+        k.create(las_familjer=[kpm.KODFAMILJ])
+        self.assertEqual(text.svarstid_s, 10)
+
+    def test_ett_krav_som_var_gront_fore_bygget_omprovas_inte(self):
+        kr = self.omprova(prov=LAS, fore='<p>tre badplatser</p>', sida='tomt')
+        with self.assertRaisesRegex(pb.ByggFel, 'orderns krav går inte igenom: K1'):
+            kr.kontrollera([('M', '100644', 'index.html')])
+        self.assertEqual(kr.domaranrop, [])
+
+    def test_fel_i_omprovningen_stoppar_som_forut_men_ett_avbrott_gar_igenom(self):
+        with self.assertRaisesRegex(pb.ByggFel, '^kravprov: orderns krav .*omprövningen gick inte att göra'):
+            self.omprova().kontrollera([('A', '100644', 'index.html')])  # inget svar kvar i kön
+
+        class Avbrott(Exception):
+            avbryter_bygget = True
+        shutil.rmtree(self.wt / 'tests')
+        (self.wt / 'index.html').unlink()
+        kr = self.omprova()
+        kr.skribent.create = unittest.mock.Mock(side_effect=Avbrott)
+        self.assertRaises(Avbrott, kr.kontrollera, [('A', '100644', 'index.html')])
 
     def test_skriver_saknade_kor_fore_och_efter(self):
         self.lagg_prov('K2', GRON)
@@ -533,11 +693,12 @@ class Flode(unittest.TestCase):
         self.assertEqual((kr.fore, kr.rattade), ({'K1': False}, ['K1']))
 
     def test_saknad_fil_doljer_inte_en_senare_egen_lasning(self):
+        prov = (LAS[:LAS.index('test(')] + "const P = 'egen.js';\ntest('k', () => {\n"
+                "  const t = fs.readFileSync('finns-inte.js', 'utf8');\n  assert.ok(t);\n"
+                "  assert.match(fs.readFileSync(P, 'utf8'), /klart/);\n});\n")
         with self.assertRaisesRegex(pb.ByggFel, '^obyggbar: K1 .*finns-inte.js'):
-            self.fast(('koda-liten', LAS[:LAS.index('test(')] + "const P = 'egen.js';\ntest('k', () => {\n"
-                     "  const t = fs.readFileSync('finns-inte.js', 'utf8');\n  assert.ok(t);\n"
-                     "  assert.match(fs.readFileSync(P, 'utf8'), /klart/);\n});\n"))
-        self.assertEqual(len(self.anrop), 1)
+            self.fast(*[('koda-liten', prov)] * (1 + kpm.OMSKRIVNINGAR))
+        self.assertFalse(any('Proven är röda före bygget' in a[1] for a in self.anrop))
 
     def test_rattning_far_inte_andra_huvudet_eller_gomma_egna_test(self):
         eget = "test('eget', () => assert.match(fs.readFileSync(P, 'utf8'), /klart/));\n"
