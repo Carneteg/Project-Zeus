@@ -28,11 +28,11 @@ begin
   end if;
 end $sparr522$;
 
--- Hann provaren börja? Då är koden mergad och K1 godkänd (cloud/projektpr.py). Övriga hinder som börjar "Provaren kunde inte starta"
--- anmäls före mergen.
+-- Hann provaren börja? Då är koden mergad och K1 godkänd (cloud/projektpr.py). Hindret "Provaren kunde inte starta"
+-- anmäls bara före mergen.
 create function public.zeus_provad_522(p_utfall text) returns boolean
 language sql immutable set search_path = public, pg_temp as $fn$
-  select coalesce(p_utfall ~ '^(Provaren: |Granskningshinder \(365\): Provaren (?!kunde inte starta: (?!Vercel)))', false)
+  select coalesce(p_utfall ~ '^(Provaren: |Granskningshinder \(365\): Provaren (?!kunde inte starta))', false)
 $fn$;
 revoke all on function public.zeus_provad_522(text) from public, anon, authenticated, service_role;
 

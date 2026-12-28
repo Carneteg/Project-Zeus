@@ -34,7 +34,7 @@ class Migration522(unittest.TestCase):
         self.assertIn(f"like '{provare.PREFIX}%'", MIG)
         # Molnets texter när provet inte gick att göra; de skiljer ett prov som inte kunde börja från ett som hann börja.
         kalla = ''.join((ROOT / 'cloud' / f).read_text(encoding='utf-8') for f in ('projektpr.py', 'provare.py'))
-        for text in ('Provaren kunde inte starta: Vercel blev inte klar', 'Provaren kunde inte starta: ingen modell',
+        for text in ('Provaren kunde inte starta: ingen modell',
                      'Provaren kunde inte genomföra provet', 'Provaren stannade med ett oväntat fel'):
             self.assertIn(text, kalla)
 

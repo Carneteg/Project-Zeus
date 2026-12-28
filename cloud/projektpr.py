@@ -1838,6 +1838,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 f'PR #{pr} godkänd av granskaren; väntar på ägarens merge i beslutskön: {mot}'}
     def provhinder(skal, mergad):
         """514: provet gick inte att göra. Delen är varken godkänd eller underkänd; hindret får ett ärende (365)."""
+        if mergad:  # 522 läser på texten om en version redan är inlagd: "kunde inte starta" sägs bara före mergen
+            skal = skal.replace('Provaren kunde inte starta', 'Provaren kunde inte genomföra provet', 1)
         skal = skydd.dolj(skal)[:2000]
         historik['verifieringsarbete'] = 'provare_saknas'
         db.rpc('zeus_byggorder_granskningshinder', {'p_order': order['order_id'], 'p_head': head, 'p_motivering': skal})

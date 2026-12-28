@@ -168,7 +168,7 @@ declare
   n int := 0; f text;
   alla text[] := array[s, k, p, 'CI är röd: x', 'Godkänd men PR #7 kunde inte mergas', 'K1 kunde inte verifiera bygget. APIError',
     'Granskaren: Sakfel: b.js: annat fel.', 'Granskningshinder (365): Ingen modell kunde granska', 'Byggaren stoppade (424): x',
-    h || 'kunde inte starta: ingen modell', h || 'kunde inte starta: Vercel blev inte klar', h || 'stannade med ett oväntat fel'];
+    h || 'kunde inte starta: ingen modell', h || 'kunde inte genomföra provet: Vercel blev inte klar', h || 'stannade med ett oväntat fel'];
 begin
   perform set_config('session_replication_role', 'replica', true);
   for r in select * from (values
@@ -176,7 +176,7 @@ begin
       (6, p, 'Godkänd men PR #7 kunde inte mergas', p), (7, s, 'Godkänd men PR #7 kunde inte mergas', null),
       (8, k, 'Godkänd men PR #7 kunde inte mergas', null), (9, p, 'K1 kunde inte verifiera bygget. APIError', p),
       (10, s, h || 'kunde inte starta: ingen modell', null), (11, k, h || 'kunde inte starta: ingen modell', k),
-      (12, k, h || 'kunde inte starta: Vercel blev inte klar', null), (13, k, h || 'stannade med ett oväntat fel', null),
+      (12, k, h || 'kunde inte genomföra provet: Vercel blev inte klar', null), (13, k, h || 'stannade med ett oväntat fel', null),
       (14, s, 'Granskningshinder (365): Ingen modell kunde granska', s), (15, k, 'Granskningshinder (365): Ingen modell kunde granska', k)
     ) x(nr, forra, sista, vantat) loop
     update zeus_byggorder set utfall = case forsok when 0 then 'CI är röd: x' when 1 then r.forra else r.sista end where plan_id = o.plan_id;
@@ -202,7 +202,7 @@ begin
       raise exception '522: provarens fel tappades: %', r;
     end if;
     f := zeus_omstart_text_513(o.id) ->> 'forklaring';
-    if v is not null and (f like '%Inget av koden är inlagt%') <> (concat(r.t1, r.t2, r.t3) !~ 'Provaren(: | stannade| kunde inte starta: Vercel)') then
+    if v is not null and (f like '%Inget av koden är inlagt%') <> (concat(r.t1, r.t2, r.t3) !~ 'Provaren(: | stannade| kunde inte genomföra)') then
       raise exception '522: kortet säger fel om vad som är inlagt: %, %', r, f;
     end if;
     if p = any(array[r.t1, r.t2, r.t3]) and strpos(f, 'Bokningen sparas') = 0 then raise exception '522: kortet nämner inte provarens fel: %, %', r, f; end if;
