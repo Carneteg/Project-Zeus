@@ -1463,6 +1463,13 @@
       "sql_sha256": "7aa523b2030d49aad5b4bf76d20fb99ca29acfa085201467f9aad0da681ec5f8",
       "rollback_sha256": "30a7ad3e74cb931a0ad08dd6c015719b237841f4db74483acc3428bd686d9635"
     },
+    "514": {
+      "datum": "2026-12-28",
+      "citat": "Ja, installera avstängd",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-28 06:21 UTC, på frågan \"Installera provarloopen i Zeus databas, fortfarande avstängd?\". Kortet visade SQL-filens sha256. 514 lägger till inställningen provarloop.aktiv (av) och en läsfunktion som bara molnet får använda. Påslaget ingår inte och kräver ett eget ja. PR #1807, head 843b5be686202019818712233483023bae8f168c, squash-merge 9fd2fd53232adb5c83d0b6b8315cba37cc8cc2d7, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "7ef107203fee11b0f090e5fbf9f02a2b149c18a61220c93ef4f28da794beef8f",
+      "rollback_sha256": "fcadfabcc278b92cfdea728fdc631f96161ad39af41b8df69cdcdf1289b930a5"
+    },
     "520": {
       "datum": "2026-12-27",
       "citat": "Ja, samma ja gäller 520",
