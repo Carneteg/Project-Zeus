@@ -685,7 +685,7 @@ class Flodet(unittest.TestCase):
                 self.assertNotIn('zeus_byggorder_granskad', db.namn())
                 self.assertEqual(db.namn().count('zeus_byggorder_granskningshinder'), 1)
                 self.assertNotIn('hemligt', json.dumps(db.rpcs, ensure_ascii=False))
-                # Migration 522 läser "kunde inte starta" som att inget är mergat.
+                # Migration 523 läser "kunde inte starta" som att inget är mergat.
                 self.assertRegex(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskningshinder')['p_motivering'],
                                  '^Provaren (kunde inte genomföra provet|stannade)')
 

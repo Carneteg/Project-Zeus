@@ -1,4 +1,4 @@
-"""522: Zeus känner igen provarens stopp i omstarten och i frågan till ägaren."""
+"""523: Zeus känner igen provarens stopp i omstarten och i frågan till ägaren."""
 import hashlib
 import json
 from pathlib import Path
@@ -12,14 +12,14 @@ sys.path.insert(0, str(ROOT / 'cloud'))
 import migrationsstatus  # noqa: E402
 import provare  # noqa: E402
 
-NAMN = '522_provarstopp.sql'
+NAMN = '523_provarstopp.sql'
 MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
-NYA = ['zeus_provad_522', 'zeus_inlagd_522', 'zeus_selftest_provarstopp_522']
+NYA = ['zeus_provad_523', 'zeus_inlagd_523', 'zeus_selftest_provarstopp_523']
 BYTE = r"\('public\.(\w+)\([^)]*\)', '(\w{32})', '(\w{32})', array\["
 
 
-class Migration522(unittest.TestCase):
+class Migration523(unittest.TestCase):
     def test_tio_funktioner_byts_och_aterstallningen_ar_omvand(self):
         fram, ater = re.findall(BYTE, MIG), re.findall(BYTE, ATER)
         self.assertEqual(len(fram), 10)
@@ -39,13 +39,13 @@ class Migration522(unittest.TestCase):
             self.assertIn(text, kalla)
 
     def test_registrerad_och_provad_i_kedjan(self):
-        res = json.loads((ROOT / 'docs/zeus/reservationer/migrationer/522.json').read_text(encoding='utf-8'))
-        self.assertEqual((res['nummer'], res['agare']), (522, 'claude'))
-        text = migrationsstatus.las()['driftordning']['522']
+        res = json.loads((ROOT / 'docs/zeus/reservationer/migrationer/523.json').read_text(encoding='utf-8'))
+        self.assertEqual((res['nummer'], res['agare']), (523, 'claude'))
+        text = migrationsstatus.las()['driftordning']['523']
         if text.startswith('Ej i drift.'):
             for mapp in ('supabase/migrations', 'supabase/rollback'):
                 self.assertIn(hashlib.sha256((ROOT / mapp / NAMN).read_bytes()).hexdigest(), text)
-        self.assertIn('provarstopp_522.sql', (ROOT / 'tests/db/incidentprov_907.sh').read_text(encoding='utf-8'))
+        self.assertIn('provarstopp_523.sql', (ROOT / 'tests/db/incidentprov_907.sh').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

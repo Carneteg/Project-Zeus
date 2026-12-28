@@ -146,8 +146,8 @@ EFTER["520"] = "516"
 EFTER["514"] = "520"
 # 521 hänger på 513:s svep och läser 515:s stoppkoder. Den läggs sist, efter 514.
 EFTER["521"] = "514"
-# 522 byter källor från 508, 513, 515 och 521.
-EFTER["522"] = "521"
+# 523 byter källor från 508, 513, 515 och 521.
+EFTER["523"] = "521"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
