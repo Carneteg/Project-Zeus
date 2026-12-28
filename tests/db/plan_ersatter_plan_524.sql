@@ -95,8 +95,11 @@ begin
 end $f$;
 create function pg_temp.nya_delar(variadic p jsonb[]) returns void language sql as $f$
   update zeus_byggplaner set delar = to_jsonb(p) where id = (select ny from p524) $f$;
-create function pg_temp.zeusja(p_typ text) returns void language sql as $f$
-  insert into agent_events (event_type, data, created_at) select p_typ, jsonb_build_object('utfall', 'godkand', 'project_id', pid), now() - interval '1 day' from p524 $f$;
+create function pg_temp.zeusja(p_nr int, p_av text) returns void language sql as $f$
+  with y as (insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
+             select pid, p_nr, '[]', 1, repeat('8', 64), 'ersatt', 'Prov 524: Zeus sa ja.', now() - interval '1 day' from p524 returning id, project_id)
+  insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, byggplan_id, status, svar, svar_av, besvarad_at, fragat_av)
+  select 'ovrigt', 'Prov 524: Zeus ja', 'Prov 524: ett plankort.', 'Ja.', 'Nej.', project_id, id, 'verkstalld', 'ja', p_av, now() - interval '1 day', 'zeus' from y $f$;
 
 select pg_temp.prova('grundfallet: det enda krav som återstår finns i planen', 'select 1', null);
 select pg_temp.prova('ett återstående krav saknas', $$select pg_temp.nya_delar(pg_temp.del(1, 10, array['npm test är grönt']))$$,
@@ -124,7 +127,7 @@ select pg_temp.prova('samma tjänst i en plan som bara Zeus sa ja till', $y$do $
   update zeus_byggplaner set delar = jsonb_set(delar, '{0,mal}', '"Hämta från api.nykalla.se."') where id = (select gammal from p524);
   update zeus_agarbeslut set svar_av = 'agarkort_408: prov' where byggplan_id = (select gammal from p524); end $x$ $y$, 'planen nämner värdar%');
 select pg_temp.prova('ägarens senaste ja hade en kommentar', $$update zeus_agarbeslut set kommentar = 'Lägg till en karta.' where byggplan_id = (select gammal from p524)$$,
-  'ägarens senaste ja på en plan hade en kommentar');
+  'ägarens senaste ja hade en kommentar');
 select pg_temp.prova('ägaren har sagt nej efter sitt senaste ja', $$insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
   select pid, 3, '[]', 5, repeat('7', 64), 'avslagen', 'Prov 524: nekad.', now() - interval '1 day' from p524$$, 'ägaren har sagt nej%');
 select pg_temp.prova('ett nej före ägarens senaste ja', $$insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at)
@@ -134,9 +137,40 @@ select pg_temp.prova('stopp av pengar', $$update zeus_byggorder set utfall = 'St
   'den gällande planen stoppades av pengar%');
 select pg_temp.prova('stopp av en skyddsregel bakom ett annat fel', $$update zeus_byggorder set utfall = 'CI är röd. Skyddsregeln stoppade ändringen.'
   where plan_id = (select gammal from p524) and del_nr = 2$$, 'den gällande planen stoppades av pengar%');
-select pg_temp.prova('ett ja från Zeus före', $$select pg_temp.zeusja('plan_teknisk_omplanering_426')$$, null);
-select pg_temp.prova('två ja från Zeus i rad', $y$do $x$ begin perform pg_temp.zeusja('plan_teknisk_omplanering_426'); perform pg_temp.zeusja('plan_produktforslag_433'); end $x$ $y$,
+select pg_temp.prova('ett ja från Zeus före', $$select pg_temp.zeusja(11, 'zeus_teknisk_omplanering_426: prov')$$, null);
+select pg_temp.prova('två ja från Zeus i rad', $y$do $x$ begin perform pg_temp.zeusja(11, 'zeus_teknisk_omplanering_426: prov'); perform pg_temp.zeusja(12, 'produktforslag_433: prov'); end $x$ $y$,
   'Zeus har redan godkänt två planer i rad%');
+-- Granskningens motprov (runda 1).
+select pg_temp.prova('målet ändrat efter ägarens senaste ja', $$update zeus_malprofil set skapad_at = now() - interval '1 day' where project_id = (select pid from p524)$$,
+  'projektets mål har ändrats%');
+select pg_temp.prova('gällande plan från före förslaget, delar byggda under det', $y$do $x$ begin
+  update zeus_byggplaner set beslutad_at = now() - interval '8 days' where id = (select gammal from p524);
+  update zeus_byggplaner set total_sek = 11 where id = (select ny from p524); update zeus_agarbeslut set kostnad_sek = 11 where id = (select kort from p524); end $x$ $y$,
+  'planen kostar 11.00 kr, mer än de 10.00 kr%');
+select pg_temp.prova('en gammal plan som ägaren sa ja till före förslaget', $y$do $x$ begin
+  perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], 'Lägg till inloggning.'));
+  perform pg_temp.zeusja(11, 'agaren@prov.invalid');
+  update zeus_byggplaner set delar = jsonb_build_array(pg_temp.del(1, 1, array['x'], 'Inloggning.')) where project_id = (select pid from p524) and version = 11;
+  update zeus_agarbeslut set besvarad_at = now() - interval '20 days' where byggplan_id = (select id from zeus_byggplaner where project_id = (select pid from p524) and version = 11); end $x$ $y$,
+  'planen nämner kanaler%inlogg%');
+select pg_temp.prova('förslaget säger utan inloggning', $y$do $x$ begin perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], 'Lägg till inloggning.'));
+  update zeus_produktforslag set vad = 'En sida utan inloggning. Inga personuppgifter sparas.' where id = (select forslag from p524); end $x$ $y$, 'planen nämner kanaler%inlogg%');
+select pg_temp.prova('ett krav som säger utan inloggning får stå i planen', $y$do $x$ begin
+  update zeus_produktforslag set krav = jsonb_set(krav, '{2,text}', '"Sidan fungerar \"direkt\" utan inloggning"') where id = (select forslag from p524);
+  perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar "direkt" utan inloggning'])); end $x$ $y$, null);
+select pg_temp.prova('ett nej på en stoppad del', $$insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, bunt, status, svar, svar_av, besvarad_at, fragat_av)
+  select 'ovrigt', 'Prov 524: stoppad del', 'Prov 524: en stoppad del.', 'Ja.', 'Nej.', pid, 'stopp339:prov', 'verkstalld', 'nej', 'agaren@prov.invalid', now() - interval '1 day', 'zeus' from p524$$,
+  'ägaren har sagt nej i projektet%');
+select pg_temp.prova('ett nej på en nyare version av förslaget', $$insert into zeus_produktforslag (project_id, version, vad, for_vem, funktioner, krav, status, agarens_svar, besvarad_at)
+  select pid, 2, 'En annan sida helt.', 'Badande', '["a"]', '[{"text":"abc","matt":"x"}]', 'avslagen', 'nej', now() - interval '1 day' from p524$$, 'ägaren har sagt nej i projektet%');
+select pg_temp.prova('förslagets ja hade en kommentar', $y$do $x$ begin update zeus_agarbeslut set svar_av = 'agarkort_408: prov' where byggplan_id = (select gammal from p524);
+  update zeus_produktforslag set agarens_kommentar = 'Visa också vågor.' where id = (select forslag from p524); end $x$ $y$, 'ägarens senaste ja hade en kommentar');
+select pg_temp.prova('ägaren har styrt om', $$insert into zeus_overstyrningar (project_id, kontroll, kalla, orsak, skapad_at, skapad_av)
+  select pid, 'riktning', 'prov', 'Prov 524: ny riktning.', now() - interval '1 day', 'agaren' from p524$$,
+  'ägaren har styrt om%');
+select pg_temp.prova('kostnadstak i ett avbrutet uppdrag', $y$do $x$ begin update agent_tasks set status = 'cancelled', error = 'Stoppad vid kostnadstak' where id = (select uppdrag from p524);
+  update zeus_byggorder set task_id = (select uppdrag from p524) where plan_id = (select gammal from p524) and del_nr = 2; end $x$ $y$, 'den gällande planen stoppades av pengar%');
+
 select pg_temp.prova('planeringsuppdraget bär ägarens riktning', $$update agent_tasks set goal = goal || ' ÄGARENS RIKTNING' where id = (select uppdrag from p524)$$, '%ägarens riktning');
 select pg_temp.prova('kraven har ändrats efter förslaget', $$update zeus_projektmandat set godkand_at = now() where project_id = (select pid from p524)$$, 'mandatet har ändrats%');
 
@@ -152,8 +186,10 @@ begin
   if v is not null then
     raise exception '524: 426 godkänner inte grundfallet: %', v;
   end if;
-  perform pg_temp.zeusja('plan_produktforslag_433');
-  perform pg_temp.zeusja('plan_teknisk_omplanering_426');
+  perform set_config('session_replication_role', 'replica', true);
+  perform pg_temp.zeusja(11, 'produktforslag_433: prov');
+  perform pg_temp.zeusja(12, 'zeus_teknisk_omplanering_426: prov');
+  perform set_config('session_replication_role', 'origin', true);
   v := zeus_teknisk_plan_jamfor_426(p.kort) ->> 'hinder';
   if v is null or v not like 'Zeus har redan godkänt två planer i rad%' then
     raise exception '524: 426 räknar inte 433:s ja: %', v;
@@ -171,6 +207,9 @@ begin
   m := zeus_produktforslag_planmal_433(p.pid);
   if m not like E'%Krav som planen måste bära (433)%klart_nar för minst en del.\n- Sidan fungerar i mobil (mäts: 390 px)\nRedan byggda krav (524%\n- Sidan visar tre platser\n- Källan står vid varje värde\n%' then
     raise exception '524: 433:s mål: %', m;
+  end if;
+  if m not like '%Summan av delarna får inte vara högre än 10.00 kr (förslagets kostnad 30.00 kr%' then
+    raise exception '524: målet säger en annan ram än jämförelsen: %', m;
   end if;
   v := zeus_projekt_byggstopp_425(p.pid, true);
   if v is null or v like '%(524%' then
@@ -191,6 +230,14 @@ begin
   m := zeus_byggplan_planeringsmal(p.pid);
   if v not like '%' || zeus_forslag_kravstycke_524(p.pid) || '%' or length(m) > 8000 or right(m, 3) <> '}]}' then
     raise exception '524: kraven fick inte plats (% och % tecken): %', length(v), length(m), v;
+  end if;
+  -- Får kraven inte plats ens utan delarna står delarna kvar som före 524.
+  perform set_config('session_replication_role', 'replica', true);
+  update zeus_produktforslag set krav = (select jsonb_agg(jsonb_build_object('text', repeat('å', 1500) || i, 'matt', 'm')) from generate_series(1, 5) i) where id = p.forslag;
+  perform set_config('session_replication_role', 'origin', true);
+  v := zeus_projekt_byggstopp_425(p.pid, true);
+  if v like '%(524%' or v not like '%"nr": 2,%' then
+    raise exception '524: delarna försvann utan att kraven fick plats: %', v;
   end if;
   perform set_config('zeus.omplanering_367', '', true);
   raise notice '524 OK: kraven når planeraren i båda målen, och målet är högst 8000 tecken';
