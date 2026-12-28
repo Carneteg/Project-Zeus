@@ -17209,7 +17209,7 @@ const znLoggOk=r=>!!r&&typeof r.id==='string'&&typeof r.provider==='string'&&typ
 let znLogg=null;
 async function znLasLogg(nu=Date.now()){
  const las=fran=>znLasSidor(()=>sb.from('zeus_vaxel_log').select('id,provider,model,status,kostnad_sek,created_at').neq('status','hoppad')
-  .gte('created_at',new Date(fran).toISOString()).order('created_at',{ascending:false}).order('id'),znLoggOk);
+  .gte('created_at',new Date(fran).toISOString()).lte('created_at',new Date(nu).toISOString()).order('created_at',{ascending:false}).order('id'),znLoggOk);
  if(!znLogg||nu-znLogg.tid>=LASRYTM.BAKGRUND_MS)znLogg={...await las(nu-ZN_FONSTER_MS),tid:nu};
  else for(const [id,r] of (await las(nu-ZN_OVERLAPP_MS)).rader)znLogg.rader.set(id,r);
  return {kapad:znLogg.kapad,rader:[...znLogg.rader.values()].filter(r=>nu-Date.parse(r.created_at)<ZN_FONSTER_MS)};
@@ -17230,20 +17230,24 @@ function znModeller(d,nu=Date.now()){
  for(const r of d.logg.data?.rader||[])post(znFamilj(r.provider)).rader.push(r);
  return [...per.values()].map(p=>{
   const kand=ZN_MODELLER.find(m=>m[0]===p.id),namn=kand?.[1]||p.lev[0]?.namn||p.id;
-  const senast=p.rader.reduce((a,r)=>!a||Date.parse(r.created_at)>Date.parse(a.created_at)?r:a,null);
-  // Arbetar: ett anrop som har startat nyss och inte är avslutat. Efter ett läsfel vet vi inte, och då rör sig inget.
-  const arbetar=!d.logg.fel&&!d.gammal&&p.rader.some(r=>r.status==='reserverad'&&nu-Date.parse(r.created_at)<LIVSSIGNAL_MAX_S*1000);
-  const avslutade=p.rader.filter(r=>r.status!=='reserverad'),belopp=r=>IDAG_KOSTNAD_KLAR.has(r.status)&&r.kostnad_sek!==null&&r.kostnad_sek!==''?Number(r.kostnad_sek):NaN;
+  const giltiga=p.rader.filter(r=>{const alder=nu-Date.parse(r.created_at);return alder>=0&&alder<ZN_FONSTER_MS;});
+  // Växeln reserverar budget före nätanropet. Den här loggen har inget separat, auktoritativt transport-startkvitto.
+  // Använd inte projektets livssignal eller en reservation för att gissa vilken modell som jobbar.
+  const arbetar=false;
+  const reserverad=!d.logg.fel&&!d.gammal&&giltiga.some(r=>r.status==='reserverad'&&nu-Date.parse(r.created_at)<LIVSSIGNAL_MAX_S*1000);
+  const senast=giltiga.filter(r=>r.status==='klar').reduce((a,r)=>!a||Date.parse(r.created_at)>Date.parse(a.created_at)?r:a,null);
+  const avslutade=giltiga.filter(r=>r.status!=='reserverad'),belopp=r=>IDAG_KOSTNAD_KLAR.has(r.status)&&r.kostnad_sek!==null&&r.kostnad_sek!==''?Number(r.kostnad_sek):NaN;
   const kanda=avslutade.map(belopp).filter(Number.isFinite),okand=!d.logg.data;
   const minst=!!d.logg.data?.kapad;
   const avstangd=p.lev.length>0&&p.lev.every(l=>l.aktiv===false);
+  const okomplett='Okänt – ofullständig logg';
   return {id:p.id,namn,bokstav:kand?.[2]||namn.slice(0,1).toUpperCase(),farg:znFarg(p.id),arbetar,anvand:!!senast,
    senast:senast?Date.parse(senast.created_at):0,
-   lage:okand?'Okänt':arbetar?'Arbetar nu':senast?psTid(senast.created_at):avstangd?'Avstängd':'Inte använd på '+ZN_DYGN+' dagar',
-   rader:[['Senast använd',okand?'Okänt':arbetar?'Arbetar nu':senast?psTid(senast.created_at):'Inte de senaste '+ZN_DYGN+' dagarna'],
-    ['Klara anrop, '+ZN_DYGN+' dagar',okand?'Okänt':(minst?'minst ':'')+p.rader.filter(r=>r.status==='klar').length],
+   lage:okand?'Okänt':reserverad?'Reserverat – start ej bekräftad':senast?psTid(senast.created_at):minst?okomplett:avstangd?'Avstängd':'Inget bekräftat anrop på '+ZN_DYGN+' dagar',
+   rader:[[minst?'Senast bekräftat i läst logg':'Senast bekräftat anrop',okand?'Okänt':senast?psTid(senast.created_at):minst?okomplett:'Inget de senaste '+ZN_DYGN+' dagarna'],
+    ['Klara anrop, '+ZN_DYGN+' dagar',okand?'Okänt':(minst?'minst ':'')+giltiga.filter(r=>r.status==='klar').length],
     ['Kostnad, '+ZN_DYGN+' dagar',okand||(avslutade.length&&!kanda.length)?'Okänd':znBelopp(kanda.reduce((a,b)=>a+b,0),minst||kanda.length<avslutade.length)],
-    ['Modeller',[...new Set(p.rader.map(r=>r.model))].join(', ')||p.lev.map(l=>/\(([^)]+)\)/.exec(l.namn)?.[1]).filter(Boolean).join(' och ')||namn]]};
+    ['Modeller',[...new Set(giltiga.map(r=>r.model))].join(', ')||p.lev.map(l=>/\(([^)]+)\)/.exec(l.namn)?.[1]).filter(Boolean).join(' och ')||namn]]};
  });
 }
 function znProjekt(d){
@@ -17282,7 +17286,7 @@ function znModellerHtml(d,lista){
  const n=lista.filter(m=>m.arbetar).length;
  const pos=lista.map((m,i)=>{const t=-Math.PI/2+2*Math.PI*i/lista.length;return [50+38*Math.cos(t),292+226*Math.sin(t)].map(v=>Math.round(v*10)/10);});
  return '<div class="zn-yta">'+znLinjer(640,lista.map((m,i)=>znLinje(500,310,pos[i][0]*10,pos[i][1],m.arbetar?'arbetar':m.anvand?'':'vilar',m.farg)))
-  +znHub('stor',d.logg.fel||d.gammal?'Okänt vem som arbetar':n?n+(n===1?' modell arbetar':' modeller arbetar'):'Ingen arbetar nu',n>0)
+  +znHub('stor',d.logg.fel||d.gammal?'Okänt vem som arbetar':n?n+(n===1?' modell arbetar':' modeller arbetar'):'Aktiva modeller kan inte verifieras',n>0)
   +lista.map((m,i)=>znKnapp('m',m,m.arbetar?'arbetar':'','left:'+pos[i][0]+'%;top:'+pos[i][1]+'px;--farg:'+m.farg)+'<span class="zn-cirkel" aria-hidden="true">'+esc(m.bokstav)+'</span>'+znText(m.namn,m.lage)+'</button>').join('')+'</div>';
 }
 function znProjektHtml(d,lista){
@@ -17335,9 +17339,19 @@ function znBild(d){
  return {karta:l.length?znRollerHtml(d,l):tomt('Ingen roll har varit aktiv de senaste '+ZN_DYGN+' dagarna.'),val,pid:val?.pid,
   not:d.roller.data.oklara?'<p role="status">'+d.roller.data.oklara+(d.roller.data.oklara===1?' händelse':' händelser')+' i loggen kunde inte tolkas och visas inte.</p>':''};
 }
+// En tjänsteadress visar var tjänsten finns, inte att senaste version eller flöde har provats.
+function znKundProvHtml(b,d){
+ if(znVy!=='p'||!b.pid||d?.projekt?.fel||!Array.isArray(d?.projekt?.data))return '';
+ const projekt=d.projekt.data.find(p=>p.id===b.pid);
+ if(!projekt)return '';
+ const drift=projekt.slug==='elpriskollen'&&!d.gammal&&!d.drift?.fel&&Array.isArray(d.drift?.data)
+  &&d.drift.data.some(r=>r?.project_id===b.pid&&typeof r.publicerad_at==='string'&&Number.isFinite(Date.parse(r.publicerad_at))&&/^https:\/\/zeus-elpriskollen\.vercel\.app\/?$/.test(r.url??''));
+ return '<section aria-label="Det kunden ser"><h3>Det kunden ser</h3>'+(drift?'<p><a href="https://zeus-elpriskollen.vercel.app/" target="_blank" rel="noopener noreferrer">Öppna tjänsten</a></p>':'')+'<p>Aktuell kundversion ej verifierad.</p></section>'
+  +'<section aria-label="Det som testas"><h3>Det som testas</h3><p>Inget verifierat testkvitto i den här vyn.</p></section>';
+}
 function znInfoHtml(b){
  return (znData?.gammal?znData.laser?'<p role="status">Läser in det senaste. Vad som pågår nu är inte känt än.</p>':'<p role="alert">Sidan har inte kunnat uppdateras sedan '+esc(psTid(new Date(znData.tid).toISOString()))+'. Vad som pågår nu är okänt.</p>':'')+b.not+(b.val?'<h2>'+esc(b.val.namn)+'</h2><dl>'+b.val.rader.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'
-  +(b.pid?'<a href="#projektsida/'+esc(b.pid)+'">Öppna projektet</a>':''):'');
+  +(b.pid?'<a href="#projektsida/'+esc(b.pid)+'">Öppna projektet</a>':'')+znKundProvHtml(b,znData):'');
 }
 // Det som lagas först: hälsans röda regler, med samma ord och i samma ordning som på Idag. Sedan backloggens pågående och ej påbörjade.
 function znNastaHtml(d){
