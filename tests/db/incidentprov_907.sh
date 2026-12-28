@@ -62,6 +62,7 @@ for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
   grep -q "^supabase/migrations/$m.sql\$" "$TMP/ordning" || fel "basen saknar $m"
 done
 while read -r f; do
+  case "$f" in */522_budgetvakt.sql) continue ;; esac  # provas sist i egen transaktion
   # 474 ligger redan i basen. Behåll ordinarie kedja med 456 och pröva
   # också 464 utan 456 både före och efter 472–473 i en kastbar kopia.
   case "$f" in
@@ -146,6 +147,7 @@ $Q -d "$DB" -f "$DIR/sjalvstart_521.sql" || fel "Zeus startar om en stoppad del 
 kopia "$DB" "${DB}_521"
 sh "$DIR/sjalvstart_samtidigt_521.sh" "${DB}_521" || fel "Samtidigt svar från ägaren 521"
 mig "$DB" "$REPO"/supabase/migrations/521_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '521 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/budgetvakt_522.sql" || fel "Budgetvakt 522"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 
