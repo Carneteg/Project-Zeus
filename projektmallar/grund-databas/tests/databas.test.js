@@ -19,10 +19,11 @@ test('migrationerna är numrerade 001, 002 … utan luckor och dubbletter', () =
 
 test('varje tabell har radskydd (enable row level security)', () => {
   const allt = sql.join('\n');
-  const skyddade = new Set([...allt.matchAll(/alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?([\w."]+)\s+enable\s+row\s+level\s+security/gi)]
+  const skyddade = new Set([...allt.matchAll(/alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?([\w."]+)\s+(?:[^;]*,\s*)?enable\s+row\s+level\s+security/gi)]
     .map((m) => namn(m[1])));
+  const borttagna = new Set([...allt.matchAll(/drop\s+table\s+(?:if\s+exists\s+)?([\w."]+)/gi)].map((m) => namn(m[1])));
   for (const m of allt.matchAll(/create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?([\w."]+)/gi)) {
-    assert.ok(skyddade.has(namn(m[1])), `${m[1]} saknar radskydd`);
+    assert.ok(skyddade.has(namn(m[1])) || borttagna.has(namn(m[1])), `${m[1]} saknar radskydd`);
   }
 });
 

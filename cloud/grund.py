@@ -11,6 +11,9 @@ from pathlib import Path
 
 from cloud import projektbygge as pb
 
+# Provet av .vercelignore i repon från före 2026-12-25 fäller package.json också med byggskript. Då följer dagens fil med.
+IGNOREPROV = 'tests/vercelignore.js'
+MALL = Path(__file__).resolve().parents[1] / 'projektmall'
 KALLA = Path(__file__).resolve().parents[1] / 'projektmallar' / 'grund-databas'
 MIGRATIONER = 'db/migrationer/'
 NYCKELFIL = 'api/_db.js'
@@ -24,7 +27,9 @@ DATABASPAKET = {'pg', 'postgres', 'mysql2', 'mongodb', 'drizzle-orm', 'prisma', 
 
 
 def ror_databas(sokvagar):
-    return any(isinstance(v, str) and (v.lstrip('/').startswith('db/') or v.lstrip('/') == NYCKELFIL) for v in sokvagar)
+    """Sant när delen får skriva en migration där grunden läser dem."""
+    return (pb.path_allowed(MIGRATIONER + '001_skapa.sql', sokvagar)
+            or any(isinstance(v, str) and v.startswith(MIGRATIONER) for v in sokvagar))
 
 
 def _json(wt, namn):
@@ -43,11 +48,10 @@ def _text(varde):
 
 def slapp_ut(ignore, regler):
     """.vercelignore med reglerna tillagda, eller None när filen inte är mallens tillåtelselista."""
-    rader = ignore.rstrip('\n').split('\n')
+    rader = [r.rstrip('/') if r.rstrip('/') in regler else r for r in ignore.rstrip('\n').split('\n')]
     if '/*' not in rader:
         return None
-    finns = {r.rstrip('/') for r in rader}
-    return '\n'.join(rader + [r for r in regler if r not in finns]) + '\n'
+    return '\n'.join(rader + [r for r in regler if r not in rader]) + '\n'
 
 
 def bara_api(wt):
@@ -92,6 +96,9 @@ def filer(wt):
     vercel.setdefault('regions', [REGION])
     ut = {**kallor, 'package.json': _text(paket), 'package-lock.json': _text(las), 'vercel.json': _text(vercel),
           '.vercelignore': slapp_ut(ignore, SLAPPS_UT)}
+    prov = wt / IGNOREPROV
+    if prov.is_file() and 'paketFar' not in prov.read_text(encoding='utf-8', errors='replace'):
+        ut[IGNOREPROV] = (MALL / IGNOREPROV).read_text(encoding='utf-8')
     if 'public/' not in gitignore.split('\n'):
         ut['.gitignore'] = gitignore + ('' if not gitignore or gitignore.endswith('\n') else '\n') + 'public/\n'
     return ut
@@ -153,11 +160,12 @@ class Grund:
 
 def planeringstext(sokvagar):
     """Till planeraren, om ett repo från Zeus mall som ännu saknar databas."""
-    if 'ZEUS-PROJECT.json' not in sokvagar or NYCKELFIL in sokvagar or any(v.startswith('db/') for v in sokvagar):
+    if 'ZEUS-PROJECT.json' not in sokvagar or NYCKELFIL in sokvagar or any(v.startswith(('db/', 'public/')) for v in sokvagar):
         return ''
     return ('\n\nDATABAS: behöver produkten spara data på servern lägger Zeus själv in anslutningen, migreringskörningen, '
             'byggskriptet, paketlistan och .vercelignore i den första del vars sökvägar innehåller ' + MIGRATIONER + '. '
             'Ge den delen ' + MIGRATIONER + '001_skapa.sql och de api-filer som läser och skriver, och planera ingen egen '
-            'del för grunden. Senare delar lägger sina tabelländringar i ' + MIGRATIONER + '002_… och framåt. Behövs ingen '
+            'del för grunden. Det gäller inte om package.json redan har ett byggskript eller ett databaspaket: då bygger delarna '
+            'vidare på det som finns. Senare delar lägger sina tabelländringar i ' + MIGRATIONER + '002_… och framåt. Behövs ingen '
             'databas ska ingen sökväg börja med db/. Databasen är ett konto som ägaren kopplar: säg i motiveringen att den '
             'ska vara kopplad till projektet i Vercel innan delen publiceras.')

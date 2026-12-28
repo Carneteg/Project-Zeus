@@ -349,7 +349,16 @@ class Flode(unittest.TestCase):
             ('rött mot koden', LAS.replace('tre', 'sju'), {}),
             ('alla filer är tomma', tomt, {}),
             ('redan före bygget', LAS.replace('/tre badplatser/', '/<p>/'), {'fore': '<p>kommer snart</p>'}),
-            ('ändrat eller borttaget', LAS, {'prov': delar, 'sida': 'tre badplatser, 5 kr'}),
+            ('borttaget, tillagt', LAS, {'prov': delar, 'sida': 'tre badplatser, 5 kr'}),
+            ('inte var rött är ändrat', delar.replace('Tre stycken', 'tre badplatser').replace('/kr/', '/k/'),
+             {'prov': delar, 'sida': 'tre badplatser, 5 kr'}),
+            # Det gröna testet i filen får inte dölja att det röda har blivit tomt.
+            ('alla filer är tomma', delar[:delar.index("test('k'")] + "test('k', () => assert.ok(true));\n"
+             + delar[delar.index("test('pris'"):], {'prov': delar, 'sida': 'tre badplatser, 5 kr'}),
+            ('raderna före första', LAS.replace("test('k'", "const x = 1;\ntest('k'"), {}),
+            ('översta nivån', LAS, {'prov': "import {describe, it} from 'node:test';\n" + LAS.split('\n', 1)[1]
+                                    .replace("test('k'", "describe('d', () => it('k'").replace('/tre badplatser/', '/Tre/')
+                                    .replace('));\n', ')));\n')}),
             ('förbjudet', LAS + "import('./x.js');\n", {}),
         ]
         for text, nytt, kw in fall:

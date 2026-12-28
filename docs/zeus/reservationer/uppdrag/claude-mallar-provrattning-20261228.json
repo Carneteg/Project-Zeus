@@ -12,5 +12,5 @@
   "kraver_tobias": "Ja: koden gäller direkt när den är mergad, så merge kräver hans ja (Tobias 2026-12-28 gav ja till bygget).",
   "lage": "Byggs 2026-12-28. Ingen migration.",
   "gren": "claude/project-thread-d6uizx",
-  "pr": null
+  "pr": 1843
 }

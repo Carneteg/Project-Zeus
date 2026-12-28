@@ -1508,6 +1508,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             # Kraven först: byggaren får bara början av texten.
             fel = [x for x in (krav.forhand() if krav is not None else None, pb.npm_prov(wt, sandbox)) if x]
             return '\n\n'.join(fel) or None
+        # Domarens tid är Zeus egen och räknas inte mot byggarens tak.
+        provkontroll.vantetid = lambda: krav.dom_tid if krav is not None else 0
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
                      brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
@@ -1556,7 +1558,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         if automerge:
             orderfil_blob = git(gitdir, wt, 'hash-object', '--no-filters', str(p), run=run).strip()
     entries = changed_entries(gitdir, wt, base, run=run)
-    if not any(path not in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+    # Zeus egna filer är inte byggarens leverans.
+    inte_leverans = {pb.ORDERFIL, orderfil, journal, *(grund.zeus_filer() if grund is not None else ())}
+    if not any(path not in inte_leverans for _, _, path in entries):
         raise pb.ByggFel('byggaren ändrade inga filer')
     if krav is not None:
         # Zeus kan ha skrivit om ett felaktigt prov medan byggaren arbetade.
@@ -1593,7 +1597,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 vakt([e[2] for e in entries])
     # Pröva slutdiffen: en ombyggnad kan ha återställt den enda produktfilen.
     # Den obligatoriska byggjournalen är ett kvitto, inte själva leveransen.
-    if not any(path not in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+    if not any(path not in inte_leverans for _, _, path in entries):
         raise pb.ByggFel('byggaren ändrade inga filer')
     meddelande = f"Del {order['del_nr']}: {order['titel']}\n\nByggorder {order['order_id']}, försök {order['forsok']}."
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',

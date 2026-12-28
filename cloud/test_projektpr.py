@@ -318,6 +318,9 @@ class Flodet(unittest.TestCase):
                                       sokvagar=tg.VAGAR)
         self.assertTrue(res['ok'], res)  # skyddsreglerna och sökvägsspärren släpper fram Zeus egna filer
         self.assertIn('api/_db.js', historik['grund'])
+        with self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):  # Zeus grund är ingen leverans
+            shutil.rmtree(self.work / 'r')
+            self.kor([self.BYGG[1]], FakeGitHub(), typad=True, familjer=self.FAMILJER, sokvagar=tg.VAGAR, run_id=124)
         visa = lambda f: subprocess.run(['git', 'show', f"{res['head']}:{f}"], cwd=self.bare, capture_output=True, text=True).stdout
         self.assertIn("import pg from 'pg'", visa('api/_db.js'))  # byggaren fick inte skriva över den
         self.assertEqual(visa('db/migrationer/001_skapa.sql'), tg.SQL)

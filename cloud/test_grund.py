@@ -68,7 +68,9 @@ class Grund(unittest.TestCase):
         # Behövs databasen först i en senare del läggs grunden in då, också när api/ redan finns.
         (self.wt / 'api').mkdir()
         (self.wt / 'api/rad.js').write_text('export default () => {};\n', encoding='utf-8')
+        (self.wt / '.vercelignore').write_text(self.las('.vercelignore').replace('!/api\n', '!/api/\n'), encoding='utf-8')
         self.assertIn('api/_db.js', gr.Grund(self.wt, VAGAR).forbered().skrivna)
+        self.assertNotIn('!/api/', self.las('.vercelignore'))
         self.assertEqual(self.las('.vercelignore').count('!/api\n'), 1)
 
     def test_ett_repo_med_egen_databaskod_eller_annat_bygge_rors_inte(self):
@@ -100,6 +102,18 @@ class Grund(unittest.TestCase):
         g.aterstall()
         self.assertEqual(self.las('api/_db.js'), g.skrivna['api/_db.js'])
         self.assertEqual(self.las('vercel.json'), '{}')
+
+    def test_ett_repo_fran_en_aldre_mall_far_det_nya_provet_av_vercelignore(self):
+        # Före 2026-12-25 fällde provet package.json i .vercelignore också när repot hade ett byggskript.
+        (self.wt / gr.IGNOREPROV).write_text('// äldre version\n', encoding='utf-8')
+        g = gr.Grund(self.wt, VAGAR).forbered()
+        self.assertEqual(self.las(gr.IGNOREPROV), (gr.MALL / gr.IGNOREPROV).read_text(encoding='utf-8'))
+        self.assertIn(gr.IGNOREPROV, g.zeus_filer())
+
+    def test_grunden_foljer_med_nar_delen_far_skriva_migrationer(self):
+        for v, ja in (('db/migrationer/001_skapa.sql', True), ('db/migrationer/', True), ('db/', True), ('db/*', True),
+                      ('db/migrationer/002_mer.sql', True), ('db/schema.sql', False), ('api/_db.js', False)):
+            self.assertEqual(gr.ror_databas([v]), ja, v)
 
     def test_paketlistan_och_vercel_behaller_projektets_egna_rader(self):
         gr.Grund(self.wt, VAGAR).forbered()

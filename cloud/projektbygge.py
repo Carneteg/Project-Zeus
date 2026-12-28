@@ -1054,14 +1054,17 @@ def bygg(order, client, ws, *, max_varv=MAX_VARV, sandbox=run_in_sandbox, now=ti
                 text, s = (f'nekad: lägg först till avsnittet `{journal_rubrik(order)} <titel>` sist i {journal} '
                            '(vad som byggdes, filer, beslut, hur det provas, vad nästa del behöver veta), anropa sedan klar'), None
             elif s and provkontroll is not None and prov_nekad < PROV_NEKAD and slut - now() >= max(PROV_TIDSMARGINAL, 2 * prov_tid):
-                prov_start = now()
+                prov_start, vantat = now(), getattr(provkontroll, 'vantetid', lambda: 0)
+                fore_vantan = vantat()
                 try:
                     fel = provkontroll()
                 except Exception as e:  # H2 får aldrig fälla bygget; CI och 435 dömer efteråt som förut
                     if getattr(e, 'avbryter_bygget', False):
                         raise  # ett avbrott (projektpr.Avbruten) sväljs aldrig
                     fel, prov_rott = None, f'provkontrollen fallerade ({type(e).__name__})'
-                prov_tid = now() - prov_start
+                vantan = vantat() - fore_vantan
+                slut, borjan = slut + vantan, borjan + vantan
+                prov_tid = now() - prov_start - vantan
                 if fel:
                     prov_nekad += 1
                     prov_rott = str(fel)[:300]

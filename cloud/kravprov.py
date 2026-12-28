@@ -369,6 +369,13 @@ FELPLATS = re.compile(r"^ {2}location: '.*:([0-9]+):[0-9]+'$", re.MULTILINE)
 FELRAD = re.compile(r'^ {2}error: (.*(?:\n {4}.*){0,3})', re.MULTILINE)
 STRANG = re.compile(r"""(['"`])((?:(?!\1).)*)\1""")
 TESTSTART = re.compile(r'^test\(')
+ENSAMT = 'ensamt'  # filnamnet när ett test() körs för sig
+
+
+def testnamn(block):
+    """Namnet på ett test() på översta nivån, som det står i provet."""
+    m = STRANG.match(block[len('test('):].lstrip())
+    return m.group(0) if m else block.split('\n', 1)[0]
 
 
 def egen_vag(text, sokvagar):
@@ -536,7 +543,8 @@ DOM_SYSTEM = (
     'Svara prov bara när koden uppfyller hela kravtexten och provet kräver något som kravtexten inte säger, letar i fel fil '
     'eller läser koden fel. Peka i skal ut raden i koden som uppfyller kravet och felet i provet. Vid prov ska innehall '
     'vara hela det rättade provet: ändra bara det som är fel, låt varje test() som inte är rött stå kvar ordagrant, och '
-    'mjuka inte upp något som kravtexten säger. Det rättade provet ska vara grönt mot koden, rött mot koden före bygget '
+    'mjuka inte upp något som kravtexten säger. Raderna före första test() och varje test() namn ska också stå kvar ordagrant, i samma '
+    'ordning; behöver ett test läsa en annan fil läser det den inne i sitt eget test(). Det rättade provet ska vara grönt mot koden, rött mot koden före bygget '
     'och rött om filerna är tomma. Regler för provet: ')
 DOM_TOOL = {
     'name': 'provdom',
@@ -859,7 +867,7 @@ class Kravprov:
             p.write_text(innehall, encoding='utf-8')
 
     def _ror(self, provtext, sokvagar):
-        p = self.wt / KRAVDIR / 'ensamt.krav.mjs'
+        p = self.wt / fil(ENSAMT)
         try:
             p.write_text(provtext, encoding='utf-8')
             return ror_delen(*self.sandbox(self.wt, med_forladdning(LASLOGG) + [f'{KRAVDIR}/{p.name}'])[:2], sokvagar)
@@ -998,7 +1006,7 @@ class Kravprov:
             if fel_i == 'kod':
                 self.domar[kid] = skal
                 return False
-            brist = ogiltigt_prov(nytt) or self._provfel(kid, markor(krav) + nytt, kvar)
+            brist = ogiltigt_prov(nytt) or self._provfel(kid, gammalt, markor(krav) + nytt, kvar)
             if not brist:
                 self.skrivna[fil(kid)] = markor(krav) + nytt
                 self.fore_avtryck = avtryck(self.wt, self.ids)
@@ -1007,24 +1015,42 @@ class Kravprov:
         self.domar[kid] = 'provet bedömdes vara fel, men det rättade provet dög inte: ' + brist
         return False
 
-    def _provfel(self, kid, nytt, kvar):
+    def _provfel(self, kid, gammalt, nytt, kvar):
         """Varför ett omskrivet prov inte duger, eller None. Det nya provet står i arbetskopian efteråt."""
-        block = testblock(nytt)[1].values()
-        if any(b not in block for b in kvar):
-            return 'ett test() som inte var rött är ändrat eller borttaget; det ska stå kvar ordagrant'
+        huvud, block = testblock(nytt)
+        gammalt_huvud, gamla = testblock(gammalt)
+        if not gamla:
+            return 'det gamla provet saknar test() på översta nivån och kan inte jämföras'
+        if huvud != gammalt_huvud:
+            return 'raderna före första test() är ändrade; de ska stå kvar ordagrant'
+        if [testnamn(b) for b in block.values()] != [testnamn(b) for b in gamla.values()]:
+            return 'ett test() är borttaget, tillagt eller har bytt namn'
+        if any(b not in block.values() for b in kvar):
+            return 'ett test() som inte var rött är ändrat; det ska stå kvar ordagrant'
         (self.wt / fil(kid)).write_text(nytt, encoding='utf-8')
         code, out = self.sandbox(self.wt, NODE + [fil(kid)])
         if not gron(kid, code, out):
             return 'provet är rött mot koden:\n' + (out or '')[-2000:]
-        if gron(kid, *self.sandbox(self.wt, med_forladdning(TOMLAS) + [fil(kid)])[:2]):
-            return 'provet är grönt fast alla filer är tomma, alltså prövar det inte kravet'
+        # Varje omskrivet test() prövas ensamt: annars döljer ett annat test i filen att det har blivit tomt.
         bas = Path(self.bas.name) / 'w'
-        (bas / KRAVDIR).mkdir(parents=True, exist_ok=True)
-        (bas / fil(kid)).write_text(nytt, encoding='utf-8')
-        if (gron(kid, *self.sandbox(bas, NODE + [fil(kid)])[:2])
-                and self._ror(nytt, self.sokvagar)):
-            return 'provet är grönt redan före bygget, alltså prövar det inte det som delen bygger'
+        for b in block.values():
+            if b in gamla.values():
+                continue
+            ensamt = huvud + '\n' + b + '\n'
+            if self._ensamt_gront(self.wt, ensamt, med_forladdning(TOMLAS)):
+                return f'{testnamn(b)} är grönt fast alla filer är tomma, alltså prövar det inte kravet'
+            if self._ensamt_gront(bas, ensamt, NODE) and self._ror(ensamt, self.sokvagar):
+                return f'{testnamn(b)} är grönt redan före bygget, alltså prövar det inte det som delen bygger'
         return None
+
+    def _ensamt_gront(self, rot, provtext, kommando):
+        p = rot / fil(ENSAMT)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            p.write_text(provtext, encoding='utf-8')
+            return gron(ENSAMT, *self.sandbox(rot, kommando + [fil(ENSAMT)])[:2])
+        finally:
+            p.unlink(missing_ok=True)
 
     def _byggd_kod(self, kid):
         """Koden efter bygget: först filerna som provet läser, sedan övriga produktfiler."""
