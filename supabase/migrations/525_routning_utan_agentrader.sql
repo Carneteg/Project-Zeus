@@ -1,8 +1,9 @@
 -- 525: tre modellval som aldrig kan köras tas bort ur koda-stor (idékö 21).
 --
 -- claude-code, codex och jules är abonnemangsagenter. Växeln kan inte anropa dem och har hoppat över dem i varje anrop.
--- De modeller som används ligger kvar med samma ordning (4 och uppåt). Priser och förmågor för agenterna rörs inte.
--- Tar bort tre rader ur zeus_routing; ändringen syns i zeus_installning_logg. Ett nytt självtest utan API-roll.
+-- Övriga modeller behåller sin inbördes ordning och flyttas upp tre platser, eftersom 303:s och 326:s självtester kräver
+-- en ordning utan hål. Priser och förmågor för agenterna rörs inte.
+-- Tar bort tre rader ur zeus_routing; varje ändring syns i zeus_installning_logg. Ett nytt självtest utan API-roll.
 -- Återställning: supabase/rollback/525_routning_utan_agentrader.sql. Kör i en transaktion.
 
 do $m525$
@@ -19,18 +20,21 @@ begin
   if n <> 3 then
     raise exception '525: väntade 3 rader, fann %', n;
   end if;
+  -- Unikvillkoret (klass, ordning) prövas per rad, så raderna flyttas via en ledig rymd.
+  update zeus_routing set ordning = ordning + 10000 where klass = 'koda-stor';
+  update zeus_routing set ordning = ordning - 10003 where klass = 'koda-stor';
 end $m525$;
 
-create function public.zeus_selftest_routning_agentrader_525() returns table (test text, status text, detalj text)
+create function public.zeus_selftest_routning_agentrader_525() returns table (test text, ok boolean, detalj text)
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare n int;
 begin
   select count(*) into n from zeus_routing r join zeus_model_prices p using (provider, model) where p.tier = 'abonnemang';
-  test := '1 ingen abonnemangsagent i routningen'; status := case when n = 0 then 'OK' else 'FEL' end; detalj := n || ' rader';
+  test := '1 ingen abonnemangsagent i routningen'; ok := n = 0; detalj := n || ' rader';
   return next;
   select count(*) into n from zeus_routing r join zeus_model_prices p using (provider, model)
    where r.klass = 'koda-stor' and p.aktiv and p.tier <> 'abonnemang';
-  test := '2 koda-stor har modeller som växeln anropar'; status := case when n > 0 then 'OK' else 'FEL' end; detalj := n || ' modeller';
+  test := '2 koda-stor har modeller som växeln anropar'; ok := n > 0; detalj := n || ' modeller';
   return next;
 end $fn$;
 revoke all on function public.zeus_selftest_routning_agentrader_525() from public, anon, authenticated, service_role;

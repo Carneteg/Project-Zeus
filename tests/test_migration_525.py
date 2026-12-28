@@ -22,7 +22,8 @@ class Migration525(unittest.TestCase):
         self.assertEqual(MIG.count('delete from'), 1)
         self.assertIn('n <> 3', MIG)
         for model in ('claude-code', 'codex', 'jules'):
-            self.assertIn(f"'{model}', '{{}}'", ATER)
+            self.assertIn(f"'{model}', '{{}}', '2026-10-11 17:49:49.903323+00'", ATER)
+        self.assertIn('(test text, ok boolean, detalj text)', MIG)
 
     def test_registrerad_och_provad(self):
         res = json.loads((ROOT / 'docs/zeus/reservationer/migrationer/525.json').read_text(encoding='utf-8'))
