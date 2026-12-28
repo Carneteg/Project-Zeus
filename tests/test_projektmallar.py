@@ -2,8 +2,7 @@
 
 Mallarnas egna prov (`npm test`) körs här på en provisionerad kopia (template_files med mallens rot), utan nycklar
 och utan nätverk, och de gemensamma verktygens prov (projektmallar/prov/verktyg.test.mjs) körs med node.
-Valet av mall är inte kopplat än: byggare 3 kopplar registret projektmallar/mallar.json till provisioneringen
-(cloud/provision.py, mall_for_plan). Tills dess provisioneras alltid statisk.
+Nya repon får alltid statisk; databas och funktioner läggs in vid ordern (cloud/grund.py, cloud/test_grund.py).
 """
 from __future__ import annotations
 
@@ -84,7 +83,7 @@ class Projektmallar(unittest.TestCase):
     def test_serverlosa_mallar_slapper_ut_api_och_aldrig_supabase(self):
         for namn in ('vercel-api', 'supabase-app'):
             regler = (MALLAR[namn] / '.vercelignore').read_text(encoding='utf-8').split()
-            self.assertIn('!/api/', regler)
+            self.assertIn('!/api', regler)  # med snedstreck sist bygger Vercel inga funktioner
             self.assertFalse(any('supabase' in r for r in regler if r.startswith('!')))
 
     @kraver('node')

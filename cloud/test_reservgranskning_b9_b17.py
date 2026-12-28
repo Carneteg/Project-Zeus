@@ -70,7 +70,7 @@ KRAVFIL = 'tests/krav/K1.krav.mjs'
 
 class FakeKravprov:
     """Kravprov som Zeus skrev före bygget (435), utan modell och node."""
-    ids, fore, kostnad_sek = ['K1'], {'K1': False}, 0.0
+    ids, fore, kostnad_sek, omskrivna, dom_tid = ['K1'], {'K1': False}, 0.0, {}, 0
 
     def __init__(self, kp, wt, sandbox):
         self.wt, self.skrivna = wt, {KRAVFIL: "// krav å\nimport test from 'node:test';\n"}
