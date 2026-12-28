@@ -3,5 +3,6 @@
   "agare": "claude",
   "gren": "claude/provarstopp-522",
   "syfte": "Zeus känner igen provarens stopp (514) i omstarten (521) och i frågan till ägaren (508, 513, 515)",
-  "status": "reserverad"
+  "status": "reserverad",
+  "pr": 1849
 }

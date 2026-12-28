@@ -11,5 +11,6 @@
   "beroenden": "515 och 521 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256.",
   "gren": "claude/provarstopp-522",
-  "lage": "Byggd och testad lokalt 2026-12-28."
+  "lage": "Byggd och testad lokalt 2026-12-28.",
+  "pr": 1849
 }
