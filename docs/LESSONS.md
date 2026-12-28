@@ -1734,3 +1734,9 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   byggverktyg (`vercel build` med en påhittad `.vercel/project.json` räcker), inte bara med egna textprov.
 - En modell som ska döma om koden uppfyller ett krav måste se koden utan luckor. Rader som doldes för provskribenten (`export const`)
   gjorde att domaren inte såg priset och sade nej. Pröva domaren både mot rätt kod och mot kod med inlagda fel.
+
+## 2026-12-28: kräv inte av modellen det som koden kan göra själv (idékö 57)
+- Sex av sex expert- och domaruppdrag 21–22 december underkändes för att filen inte lästes tillbaka efter skrivningen. Regeln fanns
+  bara i verifierarens instruktion, uppdraget sade inget om den, och rådet har ett enda verifieringsförsök. Panelens roller saknar
+  dessutom läsverktyget. Ett beviskrav som koden kan uppfylla ska koden uppfylla (`board_memo.ReportReceipt`).
+- Ett läskvitto gäller bara den senaste skrivningen. Glöm det gamla innan en ny skrivning prövas, och läs filen på nytt före domen.
