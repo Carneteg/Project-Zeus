@@ -1734,3 +1734,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   byggverktyg (`vercel build` med en påhittad `.vercel/project.json` räcker), inte bara med egna textprov.
 - En modell som ska döma om koden uppfyller ett krav måste se koden utan luckor. Rader som doldes för provskribenten (`export const`)
   gjorde att domaren inte såg priset och sade nej. Pröva domaren både mot rätt kod och mot kod med inlagda fel.
+
+## 2026-12-28: en ny sorts stopp måste läggas in överallt där stopptexten läses
+- Databasen skiljer stoppen åt på textens inledning ("Granskaren: Sakfel", "K1 stoppar"). Provarens "Provaren: ..." lades till i molnet
+  (514) utan att frågan till ägaren (508, 513, 515) och omstarten (521) kände igen den. Sök efter de gamla inledningarna i alla
+  funktioner i G0 (`pg_proc.prosrc`) när en ny läggs till, och pröva ordningen mellan stoppen, inte bara varje stopp för sig (523).
+- Handvalda fall missade att ett rättat, nyare fel dolde ett äldre orättat. Kör alla ordningar av tre stopp mot två fasta regler i
+  stället: det är billigt i databasen (1 728 ordningar på sex sekunder) och hittar det direkt.
