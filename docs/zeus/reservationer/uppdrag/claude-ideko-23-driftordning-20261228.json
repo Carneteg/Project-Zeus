@@ -11,6 +11,6 @@
   "beroenden": "Inget driftkvitto får vänta, eftersom det ändrar samma fil.",
   "kraver_tobias": "Merge-ja: STATUS.json ligger på C-listan. Ja till punkten 2026-12-28.",
   "gren": "claude/ideko-23",
-  "pr": null,
+  "pr": 1852,
   "lage": "Byggd och testad lokalt 2026-12-28."
 }
