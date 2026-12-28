@@ -9,7 +9,7 @@
 --   ägaren     Till ägaren om hen har sagt nej till något i projektet, styrt om det eller ändrat målet efter sitt senaste ja
 --              (förslaget eller en plan), om det jaet hade en kommentar, om den gällande planen är spärrad, eller om den
 --              stoppades av pengar, tak eller en skyddsregel.
---   nytt       Webbadresser och 426:s kanalord ska finnas i förslaget eller i en plan som ägaren själv har sagt ja till under
+--   nytt       Webbadresser, 426:s kanalord och fler ord för inloggning, betalning och personuppgifter ska finnas i förslaget eller i en plan som ägaren själv har sagt ja till under
 --              förslaget. Listan "ingår inte", ägarens kommentar och varje textfält med "utan", "inte" eller liknande räknas inte
 --              längre som känt. En ny tjänst som bara nämns vid namn, utan adress, upptäcks inte (som i 426).
 --   två i rad  Har Zeus godkänt två planer sedan ägarens senaste ja går nästa till ägaren. 426 räknar nu likadant; före 524
@@ -17,7 +17,7 @@
 -- Planeraren får veta vilka krav som återstår: 433:s mål listar bara dem, och 367:s omplaneringsmål, som inte hade några alls,
 -- får dem genom 425:s stycke.
 --
--- Fyra funktioner byts med md5-kontroll före och efter. Sju nya funktioner utan API-roll. Inga tabeller, triggrar, policyer,
+-- Fyra funktioner byts med md5-kontroll före och efter. Åtta nya funktioner utan API-roll. Inga tabeller, triggrar, policyer,
 -- inställningar eller cron-jobb. Redan prövade kort prövas inte om. Kör i en transaktion.
 -- Återställning: supabase/rollback/524_plan_ersatter_plan.sql. Prov: tests/db/plan_ersatter_plan_524.sql.
 
@@ -102,9 +102,21 @@ language sql immutable set search_path = public, pg_temp as $fn$
   select coalesce(string_agg(t.x, E'\n'), '')
     from (select lower(j #>> '{}') as x from jsonb_path_query(p_json, 'strict $.** ? (@.type() == "string")') j) t
    where not p_bara_godkant
-      or t.x !~ '\m(utan|ingen|inga|inget|inte|ej|icke|aldrig|varken|saknar?|saknas|slipper|slippa|utelämna\w*|undvik\w*|undanta\w*|förutom|exkl\w*|senare|framtida|ta bort|tas bort|tar bort|borttag\w*)\M|\w-?fri(a|tt)?\M'
+      or t.x !~ '\m(utan|ingen|inga|inget|inte|ej|icke|aldrig|varken|saknar?|saknas|slipper|slippa|utelämna\w*|undvik\w*|undanta\w*|förutom|exkl\w*|senare|framtida|ta bort|tas bort|tar bort|borttag\w*|utanför|nej|i stället|istället|hoppar? över|slopa\w*|version \d+)\M|\w-?fri(a|tt)?\M'
 $fn$;
 revoke all on function public.zeus_texter_524(jsonb, boolean) from public, anon, authenticated, service_role;
+
+-- Ord för inloggning, betalning och personuppgifter som 426:s lista saknar, och adresser med ovanlig toppdomän.
+create function public.zeus_agarord_524(p_text text) returns text[]
+language sql immutable set search_path = public, pg_temp as $fn$
+  select coalesce(array_agg(distinct x order by x), '{}')
+    from (select k as x from unnest(array['\mlogga\w*\s+in\M', 'lösenord', '\mbank-?id\M', '\w+konto(t|n|na)?\M', 'användarnamn', '\w+betalning', 'betalkort',
+                                          '\mköp(a|er|et|en)?\M', '\mkassan?\M', 'kortnummer', 'telefonnummer', 'mobilnummer', 'personnummer',
+                                          'födelse(datum|dag|år)', '(post|hem)adress', '(användar|kund|besökar)\w*\s+namn\M', 'för- och efternamn']) k
+           where p_text ~ k
+          union all select m[1] from regexp_matches(p_text, 'https?://([^/\s"<>)]+)', 'g') m) t
+$fn$;
+revoke all on function public.zeus_agarord_524(text) from public, anon, authenticated, service_role;
 
 -- Stycket om kraven i 367:s omplaneringsmål. Null utanför 367, utan förslag och när alla krav är byggda.
 create function public.zeus_forslag_kravstycke_524(p_projekt uuid) returns text
@@ -138,7 +150,7 @@ begin
   end if;
 end $byt$;
 
-select pg_temp.byt524('public.zeus_produktforslag_plan_jamfor_433(uuid)', '6202ad1019f0c600f94763501f746371', 'c7c2abe2f0ab4fb7edefbcf0fa7348fc',
+select pg_temp.byt524('public.zeus_produktforslag_plan_jamfor_433(uuid)', '6202ad1019f0c600f94763501f746371', '5b0a90baa88c6681e50997ebeb245120',
 $a$  v_nya text[];
 begin$a$, $b$  v_nya text[];
   g zeus_byggplaner;
@@ -190,10 +202,12 @@ $a$, $b$  -- Ägarens ord sedan hens senaste egna ja (524), och högst två plan
   if exists (select 1 from zeus_malprofil m where m.project_id = pl.project_id and m.status = 'gallande' and m.skapad_at > v_ja.ja_at) then
     return v_info || jsonb_build_object('hinder', 'projektets mål har ändrats sedan ägarens senaste ja');
   end if;
-  if exists (select 1 from zeus_agarbeslut y where y.project_id = pl.project_id and y.svar = 'nej' and y.besvarad_at > v_ja.ja_at)
+  -- Ett ja med kommentar på en annan fråga kan vara en ny riktning som planeraren aldrig fick se.
+  if exists (select 1 from zeus_agarbeslut y where y.project_id = pl.project_id and y.besvarad_at > v_ja.ja_at
+               and (y.svar = 'nej' or (y.svar = 'ja' and btrim(y.kommentar) <> '')))
      or exists (select 1 from zeus_produktforslag y where y.project_id = pl.project_id and y.agarens_svar <> 'godkann'
                   and y.besvarad_at > v_ja.ja_at) then
-    return v_info || jsonb_build_object('hinder', 'ägaren har sagt nej i projektet sedan sitt senaste ja');
+    return v_info || jsonb_build_object('hinder', 'ägaren har sagt nej eller skrivit en kommentar i projektet sedan sitt senaste ja');
   end if;
   if zeus_ja_i_rad_524(pl.project_id, v_ja.ja_at) >= 2 then
     return v_info || jsonb_build_object('hinder', 'Zeus har redan godkänt två planer i rad i projektet; nästa går till ägaren');
@@ -236,12 +250,16 @@ $a$, $b$  -- Inga nya värdar eller kanalord jämfört med förslaget och de pla
   end loop;
 $b$,
 $a$zeus_teknisk_plan_vardar_426(lower(pl.delar::text))$a$, $b$zeus_teknisk_plan_vardar_426(v_ptext)$b$,
-$a$zeus_teknisk_plan_kanaler_426(lower(pl.delar::text))$a$, $b$zeus_teknisk_plan_kanaler_426(v_ptext)$b$);
+$a$unnest(zeus_teknisk_plan_kanaler_426(lower(pl.delar::text)))
+               except select unnest(zeus_teknisk_plan_kanaler_426(v_ftext)))$a$, $b$unnest(zeus_teknisk_plan_kanaler_426(v_ptext) || zeus_agarord_524(v_ptext))
+               except select unnest(zeus_teknisk_plan_kanaler_426(v_ftext) || zeus_agarord_524(v_ftext)))$b$);
 revoke all on function public.zeus_produktforslag_plan_jamfor_433(uuid) from public, anon, authenticated, service_role;
 
-select pg_temp.byt524('public.zeus_teknisk_plan_jamfor_426(uuid)', '564b66db13f7a658f4f366706ecac1a2', '12aaa6bb3cc050091b1690b7e01e3db5',
+select pg_temp.byt524('public.zeus_teknisk_plan_jamfor_426(uuid)', '564b66db13f7a658f4f366706ecac1a2', '71a6cc56ea1aea8496f9ea27f4a8a16e',
 $a$  v_text_ny := lower(pl.delar::text);
+  v_text_gammal := lower(g.delar::text);
 $a$, $b$  v_text_ny := zeus_texter_524(pl.delar, false);  -- 524: "\nBetalning" i JSON-text är inte ordet betalning
+  v_text_gammal := zeus_texter_524(g.delar, false);
 $b$,
 $a$  -- k. kedjetak: högst två godkännanden av 426 i rad utan ett annat ja på en plan i projektet
 $a$, $b$  -- k. kedjetak: högst två godkännanden i rad av 426 eller 433 utan ett annat ja på en plan eller ett förslag (524)
@@ -320,7 +338,7 @@ create function public.zeus_selftest_plan_ersatter_plan_524() returns table(test
 language plpgsql set search_path = public, pg_temp as $prov524$
 begin
   return query select '1. Ingen API-roll får de nya eller ändrade funktionerna',
-    (select count(*) = 7 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_524$')
+    (select count(*) = 8 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_524$')
       and not exists (select 1 from pg_proc p cross join unnest(array['anon', 'authenticated', 'service_role']) r
                        where p.pronamespace = 'public'::regnamespace and has_function_privilege(r, p.oid, 'execute')
                          and (p.proname ~ '_524$' or p.proname in ('zeus_produktforslag_plan_jamfor_433', 'zeus_teknisk_plan_jamfor_426',
@@ -333,13 +351,18 @@ begin
     zeus_texter_524('["Inga externa tjänster, t.ex. betalning.", "Ingår inte:\n- inloggning", "Sidan saknar cookies", "Inloggningsfri sida",
                       "Betalning kommer senare", {"text": "Skicka e-post"}]', true) = 'skicka e-post'
       and zeus_teknisk_plan_kanaler_426(zeus_texter_524('[{"mal": "Bygg.\nBetalning med kort."}]', false)) = array['\mbetal'], null::text;
-  return query select '4. 433 och 426 räknar varandras godkännanden, och 433 prövar bara de krav som återstår',
+  return query select '4. Orden för inloggning, betalning och personuppgifter',
+    zeus_agarord_524('sidan visar ett konto på kontoret. källan: vattenstånd.') = '{}'
+      and (select bool_and(cardinality(zeus_agarord_524(x)) > 0)
+             from unnest(array['användaren kan logga in', 'loggar in med bankid', 'användarkonto skapas', 'köp premium', 'kortbetalning',
+                               'spara användarens namn', 'telefonnummer sparas', 'hämta https://api.nykalla.cc/a']) x), null::text;
+  return query select '5. 433 och 426 räknar varandras godkännanden, och 433 prövar bara de krav som återstår',
     (select prosrc like '%zeus_forslag_kvarkrav_524(%' and prosrc like '%zeus_agarens_ja_524(%' and prosrc like '%zeus_ja_i_rad_524(%'
             and prosrc not like '%ingar_inte::text%'
        from pg_proc where oid = 'public.zeus_produktforslag_plan_jamfor_433(uuid)'::regprocedure)
       and (select prosrc like '%zeus_ja_i_rad_524(%' from pg_proc where oid = 'public.zeus_teknisk_plan_jamfor_426(uuid)'::regprocedure),
     null::text;
-  return query select '5. Kraven når planeraren i båda målen',
+  return query select '6. Kraven når planeraren i båda målen',
     (select prosrc like '%zeus_forslag_kvarkrav_524(%' from pg_proc where oid = 'public.zeus_produktforslag_planmal_433(uuid)'::regprocedure)
       and (select prosrc like '%zeus_forslag_kravstycke_524(%' from pg_proc where oid = 'public.zeus_projekt_byggstopp_425(uuid,boolean)'::regprocedure),
     null::text;

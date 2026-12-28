@@ -14,7 +14,8 @@ NAMN = '524_plan_ersatter_plan.sql'
 MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
 NYA = {'zeus_forslag_kvarkrav_524', 'zeus_agarens_ja_524', 'zeus_forslag_kravstycke_524', 'zeus_ja_i_rad_524',
-       'zeus_forslag_ram_524', 'zeus_texter_524', 'zeus_selftest_plan_ersatter_plan_524'}
+       'zeus_forslag_ram_524', 'zeus_texter_524', 'zeus_agarord_524',
+       'zeus_selftest_plan_ersatter_plan_524'}
 BYTTA = {'zeus_produktforslag_plan_jamfor_433', 'zeus_teknisk_plan_jamfor_426', 'zeus_produktforslag_planmal_433',
          'zeus_projekt_byggstopp_425'}
 BYTE = r"byt524\('public\.(\w+)\([^']*', '(\w{32})', '(\w{32})'"

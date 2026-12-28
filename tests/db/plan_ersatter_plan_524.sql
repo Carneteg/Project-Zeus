@@ -171,9 +171,15 @@ select pg_temp.prova('ett krav som säger utan inloggning får stå i planen', $
   perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar "direkt" utan inloggning'])); end $x$ $y$, null);
 select pg_temp.prova('ett nej på en stoppad del', $$insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, bunt, status, svar, svar_av, besvarad_at, fragat_av)
   select 'ovrigt', 'Prov 524: stoppad del', 'Prov 524: en stoppad del.', 'Ja.', 'Nej.', pid, 'stopp339:prov', 'verkstalld', 'nej', 'agaren@prov.invalid', now() - interval '1 day', 'zeus' from p524$$,
-  'ägaren har sagt nej i projektet%');
+  'ägaren har sagt nej eller skrivit%');
+select pg_temp.prova('ett ja med kommentar på en stoppad del', $$insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, bunt, status, svar, svar_av, kommentar, besvarad_at, fragat_av)
+  select 'ovrigt', 'Prov 524: stoppad del', 'Prov 524: en stoppad del.', 'Ja.', 'Nej.', pid, 'stopp339:prov', 'verkstalld', 'ja', 'agaren@prov.invalid', 'Gör en karta i stället.', now() - interval '1 day', 'zeus' from p524$$,
+  'ägaren har sagt nej eller skrivit%');
+select pg_temp.prova('ett ja utan kommentar på en stoppad del', $$insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, bunt, status, svar, svar_av, besvarad_at, fragat_av)
+  select 'ovrigt', 'Prov 524: stoppad del', 'Prov 524: en stoppad del.', 'Ja.', 'Nej.', pid, 'stopp339:prov', 'verkstalld', 'ja', 'agaren@prov.invalid', now() - interval '1 day', 'zeus' from p524$$, null);
+select pg_temp.prova('logga in i vanliga ord', $$select pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], 'Användaren kan logga in med BankID.'))$$, 'planen nämner kanaler%');
 select pg_temp.prova('ett nej på en nyare version av förslaget', $$insert into zeus_produktforslag (project_id, version, vad, for_vem, funktioner, krav, status, agarens_svar, besvarad_at)
-  select pid, 2, 'En annan sida helt.', 'Badande', '["a"]', '[{"text":"abc","matt":"x"}]', 'avslagen', 'nej', now() - interval '1 day' from p524$$, 'ägaren har sagt nej i projektet%');
+  select pid, 2, 'En annan sida helt.', 'Badande', '["a"]', '[{"text":"abc","matt":"x"}]', 'avslagen', 'nej', now() - interval '1 day' from p524$$, 'ägaren har sagt nej eller skrivit%');
 select pg_temp.prova('förslagets ja hade en kommentar', $y$do $x$ begin update zeus_agarbeslut set svar_av = 'agarkort_408: prov' where byggplan_id = (select gammal from p524);
   update zeus_produktforslag set agarens_kommentar = 'Visa också vågor.' where id = (select forslag from p524); end $x$ $y$, 'ägarens senaste ja hade en kommentar');
 select pg_temp.prova('ägaren har styrt om', $$insert into zeus_overstyrningar (project_id, kontroll, kalla, orsak, skapad_at, skapad_av)
@@ -202,6 +208,12 @@ begin
   v := zeus_teknisk_plan_jamfor_426(p.kort) ->> 'hinder';
   if v is null or v not like 'planen nämner nya kanaler%betal%' then
     raise exception '524: 426 ser inte betalning efter en radbrytning: %', v;
+  end if;
+  -- Samma ord i båda planerna är inte nytt.
+  update zeus_byggplaner set delar = jsonb_set(delar, '{1,mal}', to_jsonb(E'Sidan byggs.\nBetalning med kort.'::text)) where id = p.gammal;
+  v := zeus_teknisk_plan_jamfor_426(p.kort) ->> 'hinder';
+  if v is not null then
+    raise exception '524: 426 stoppar ett ord som fanns i den gamla planen: %', v;
   end if;
   perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil']));
   perform pg_temp.zeusja(11, 'produktforslag_433: prov');

@@ -33,8 +33,8 @@ Tobias 2026-12-08 08:14: "bra då tar vi från skiss till att implementera det i
 
 - Den bär ordagrant varje krav i förslaget som inte är byggt. Är alla krav byggda går planen till ägaren.
 - Den kostar högst det som återstår av förslagets kostnad. Den ersatta planen räknas med det som är byggt, och planerarens mål anger samma belopp.
-- Den nämner inga webbadresser eller kanalord (426:s lista: betalning, inloggning, e-post, personuppgifter med flera) som saknas både i förslaget och i de planer ägaren själv har sagt ja till under förslaget. Listan "ingår inte", ägarens kommentar och varje textfält med "utan", "inte" eller liknande räknas inte som godkända. Gräns: en ny extern tjänst som bara nämns vid namn, utan webbadress, upptäcks inte.
-- Ägaren har inte sagt nej till något i projektet, styrt om det eller ändrat målet sedan sitt senaste ja, och det jaet hade ingen kommentar. Kraven och mandatet är oförändrade sedan förslaget.
+- Den nämner inga webbadresser eller kanalord (426:s lista och 524:s egna ord för betalning, inloggning och personuppgifter) som saknas både i förslaget och i de planer ägaren själv har sagt ja till under förslaget. Listan "ingår inte", ägarens kommentar och varje textfält med "utan", "inte" eller liknande räknas inte som godkända. Gräns: en ny extern tjänst som bara nämns vid namn, utan webbadress, upptäcks inte, och ett ovanligt ord för till exempel betalning kan missas.
+- Ägaren har inte sagt nej eller skrivit en kommentar på någon fråga i projektet, styrt om det eller ändrat målet sedan sitt senaste ja, och det jaet hade ingen kommentar. Kraven och mandatet är oförändrade sedan förslaget.
 - Den gällande planen är inte spärrad och stoppades inte av pengar, ett tak eller en skyddsregel.
 - Ingen del i projektet byggs eller granskas just nu, och planeringen började efter ägarens senaste ja.
 - Zeus har inte redan godkänt två planer sedan ägarens senaste ja. 426 och 433 räknar samma kedja.

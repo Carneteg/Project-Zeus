@@ -80,7 +80,7 @@ begin$b$, $a$  ram jsonb := zeus_produktforslag_planram_433(p_projekt);
 begin$a$);
 revoke all on function public.zeus_produktforslag_planmal_433(uuid) from public, anon, authenticated, service_role;
 
-select pg_temp.byt524('public.zeus_teknisk_plan_jamfor_426(uuid)', '12aaa6bb3cc050091b1690b7e01e3db5', '564b66db13f7a658f4f366706ecac1a2',
+select pg_temp.byt524('public.zeus_teknisk_plan_jamfor_426(uuid)', '71a6cc56ea1aea8496f9ea27f4a8a16e', '564b66db13f7a658f4f366706ecac1a2',
 $b$'Zeus har redan godkänt två planer i rad$b$, $a$'Zeus har redan godkänt två omplaneringar i rad$a$,
 $b$  v_kedja := zeus_ja_i_rad_524(pl.project_id, v_t0);
 $b$, $a$  select count(*) into v_kedja from agent_events y
@@ -96,12 +96,16 @@ $b$  -- k. kedjetak: högst två godkännanden i rad av 426 eller 433 utan ett a
 $b$, $a$  -- k. kedjetak: högst två godkännanden av 426 i rad utan ett annat ja på en plan i projektet
 $a$,
 $b$  v_text_ny := zeus_texter_524(pl.delar, false);  -- 524: "\nBetalning" i JSON-text är inte ordet betalning
+  v_text_gammal := zeus_texter_524(g.delar, false);
 $b$, $a$  v_text_ny := lower(pl.delar::text);
+  v_text_gammal := lower(g.delar::text);
 $a$);
 revoke all on function public.zeus_teknisk_plan_jamfor_426(uuid) from public, anon, authenticated, service_role;
 
-select pg_temp.byt524('public.zeus_produktforslag_plan_jamfor_433(uuid)', 'c7c2abe2f0ab4fb7edefbcf0fa7348fc', '6202ad1019f0c600f94763501f746371',
-$b$zeus_teknisk_plan_kanaler_426(v_ptext)$b$, $a$zeus_teknisk_plan_kanaler_426(lower(pl.delar::text))$a$,
+select pg_temp.byt524('public.zeus_produktforslag_plan_jamfor_433(uuid)', '5b0a90baa88c6681e50997ebeb245120', '6202ad1019f0c600f94763501f746371',
+$b$unnest(zeus_teknisk_plan_kanaler_426(v_ptext) || zeus_agarord_524(v_ptext))
+               except select unnest(zeus_teknisk_plan_kanaler_426(v_ftext) || zeus_agarord_524(v_ftext)))$b$, $a$unnest(zeus_teknisk_plan_kanaler_426(lower(pl.delar::text)))
+               except select unnest(zeus_teknisk_plan_kanaler_426(v_ftext)))$a$,
 $b$zeus_teknisk_plan_vardar_426(v_ptext)$b$, $a$zeus_teknisk_plan_vardar_426(lower(pl.delar::text))$a$,
 $b$  -- Inga nya värdar eller kanalord jämfört med förslaget och de planer ägaren själv har sagt ja till (426:s ordlistor).
   -- 524: det som förslaget säger nej till räknas inte som känt. Kraven prövas inte mot sig själva ("fungerar utan inloggning").
@@ -148,10 +152,12 @@ $b$  -- Ägarens ord sedan hens senaste egna ja (524), och högst två planer i 
   if exists (select 1 from zeus_malprofil m where m.project_id = pl.project_id and m.status = 'gallande' and m.skapad_at > v_ja.ja_at) then
     return v_info || jsonb_build_object('hinder', 'projektets mål har ändrats sedan ägarens senaste ja');
   end if;
-  if exists (select 1 from zeus_agarbeslut y where y.project_id = pl.project_id and y.svar = 'nej' and y.besvarad_at > v_ja.ja_at)
+  -- Ett ja med kommentar på en annan fråga kan vara en ny riktning som planeraren aldrig fick se.
+  if exists (select 1 from zeus_agarbeslut y where y.project_id = pl.project_id and y.besvarad_at > v_ja.ja_at
+               and (y.svar = 'nej' or (y.svar = 'ja' and btrim(y.kommentar) <> '')))
      or exists (select 1 from zeus_produktforslag y where y.project_id = pl.project_id and y.agarens_svar <> 'godkann'
                   and y.besvarad_at > v_ja.ja_at) then
-    return v_info || jsonb_build_object('hinder', 'ägaren har sagt nej i projektet sedan sitt senaste ja');
+    return v_info || jsonb_build_object('hinder', 'ägaren har sagt nej eller skrivit en kommentar i projektet sedan sitt senaste ja');
   end if;
   if zeus_ja_i_rad_524(pl.project_id, v_ja.ja_at) >= 2 then
     return v_info || jsonb_build_object('hinder', 'Zeus har redan godkänt två planer i rad i projektet; nästa går till ägaren');
@@ -202,6 +208,7 @@ revoke all on function public.zeus_produktforslag_plan_jamfor_433(uuid) from pub
 drop function pg_temp.byt524(regprocedure, text, text, text[]);
 drop function if exists public.zeus_selftest_plan_ersatter_plan_524();
 drop function if exists public.zeus_forslag_kravstycke_524(uuid);
+drop function if exists public.zeus_agarord_524(text);
 drop function if exists public.zeus_texter_524(jsonb, boolean);
 drop function if exists public.zeus_forslag_ram_524(uuid);
 drop function if exists public.zeus_ja_i_rad_524(uuid, timestamptz);
