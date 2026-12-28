@@ -286,6 +286,7 @@ async function vyIdag(){
  // Det korten behöver för att kunna besvaras: frågornas spärrar, produktförslagen och eskaleringarna. Bara det som finns i kön läses.
  const ko=Array.isArray(d?.ko?.data)?d.ko.data:[],har=k=>ko.some(r=>r.kalla===k);
  const [info,fib,lev]=await Promise.all([lasStannaIds(ko),fibLas(),har('eskalering')||har('bestallning')?lasLevData():null]);
+ const planer=await planLasBeslut(info.vid);
  if(!aktuell())return;
  beslutRader=ko;beslutStanna=info.stanna;beslutVid=info.vid;beslutLarm=info.larm;beslutBaslinje=info.baslinje;beslutOlast=info.olast;
  fibData=fib;if(lev)levData=lev;
@@ -297,7 +298,7 @@ async function vyIdag(){
  }
  // Samma bild som Väntar på dig: källans antal och klassning, i reserven sidans räkning (märkt).
  const b=d?(kalla?.reserv?{...vantarBild(d,Date.now()),reserv:true}:vantarBild(d,Date.now(),kalla)):null;
- idagData={kalla,b,tak,fib,lev};
+ idagData={kalla,b,tak,fib,lev,planer};
  if(b)for(const id of sparade)idagSvar.delete(id);
  farskStampla('idag');
  idagRita();

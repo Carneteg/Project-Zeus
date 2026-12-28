@@ -617,6 +617,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 456 kräver 425–427 och 440. Provas i slutprovet rolltexter_452.sh.
   if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "516_planeringsrad.sql" ]; then continue; fi  # X7 efter 506 och 510
+  if [ "$(basename "$f")" = "520_planering_med_fable.sql" ]; then continue; fi  # X7: kräver 363 och 428
   # 510 kräver 456 och provas i samma slutprov (rolltexter_452.sh).
   if [ "$(basename "$f")" = "510_gemensamma_lardomar.sql" ]; then continue; fi
   # 452 (rolltexterna, H5) byter källor i 415, 416 och 433, som basen inte har, och prövas på 433:s driftlika bas i
@@ -823,6 +824,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "508_granskningens_utfall.sql" ]; then continue; fi  # X7
   # 513 (omstart av en stoppad del) kräver 508 och provas efter den i X7 (tests/db/omstart_513.sql).
   if [ "$(basename "$f")" = "513_omstart_av_stoppad_del.sql" ]; then continue; fi  # X7
+  # 514 (provarloopen) kräver 509, som saknas här, och provas sist i X7 (tests/db/provarloop_514.sql).
+  if [ "$(basename "$f")" = "514_provarloop.sql" ]; then continue; fi  # X7
   # 515 (omstart efter publiceringskontrollen) kräver 513 och provas efter den i X7 (tests/db/omstart_k1_515.sql).
   if [ "$(basename "$f")" = "515_omstart_efter_k1.sql" ]; then continue; fi  # X7
   # 517 (slutreleasen bär leveransen) kräver 466 och provas i X7 (tests/db/slutrelease_517.sql).

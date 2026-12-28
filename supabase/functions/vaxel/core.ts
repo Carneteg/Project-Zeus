@@ -482,7 +482,7 @@ export function cacheFields(u: Usage): { cache_las_tokens?: number; cache_skriv_
   return { ...(las !== undefined ? { cache_las_tokens: las } : {}), ...(skriv !== undefined ? { cache_skriv_tokens: skriv } : {}) };
 }
 
-export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean; prov?: boolean; kritiskPlats?: number };
+export type Route = { ordning: number; provider: string; model: string; verktyg?: string[]; topp?: boolean; kritiskPlats?: number };
 export type Lock = { provider: string; model: string };
 
 /** Steg 3 (187/188): en byggorder bär Zeus modellval och växeln följer det. Under bygget
@@ -520,23 +520,28 @@ export function useTopp(req: Pick<VaxelRequest, "kritisk" | "underkannanden">, t
   return req.kritisk === true || (req.underkannanden ?? 0) >= threshold;
 }
 
-/** Prov 2026-12-12 (Tobias beslutskort "Ja, två veckors prov"): kritisk planering (klass skriva, kritisk)
- *  prövar klassens förstahandsmodell före toppklassen. Toppklassen står kvar som reserv, och ett omförsök går
- *  direkt till toppklassen: arbetaren skickar underkannanden >= 1 för ett mål med OMFORSOK_MARKOR (356/409/439)
- *  och för en omarbetning. Provet upphör av sig självt vid KRITISK_SKRIVA_PROV_TILL; därefter gäller toppklassen. */
-export const KRITISK_SKRIVA_PROV_TILL = "2026-12-26T23:00:00Z";
-export const OMFORSOK_MARKOR = "Omförsök (356)";
+/** Tobias 2026-12-27 ("Nej, Zeus skall använda Fable!"): kritisk planering (klass skriva, kritisk: byggplan, omplanering
+ *  och projektledare) går till den här modellen först, även vid omförsök. Toppklassen är reserv i fast ordning.
+ *  Modellen står inte i zeus_routing, så att inget annat arbete kan välja den. Utan aktivt pris i databasen (före
+ *  migration 520, eller när priset stängs av) hoppas den över och toppklassen svarar. Utredningar är låsta av databasen. */
+export const PLANERINGSMODELL = { provider: "anthropic", model: "claude-fable-5-2" } as const;
 
-export function kritiskSkrivaProv(a: { klass: string; kritisk?: boolean; omforsok: boolean; nu: Date }): boolean {
-  return a.klass === "skriva" && a.kritisk === true && !a.omforsok &&
-    Number.isFinite(a.nu.getTime()) && a.nu.getTime() < Date.parse(KRITISK_SKRIVA_PROV_TILL);
+export function kritiskSkriva(a: { klass: string; kritisk?: boolean }): boolean {
+  return a.klass === "skriva" && a.kritisk === true;
 }
 
-/** Fast plats för toppvägarna gäller kritisk skriva under provtiden (också omförsök). Efter KRITISK_SKRIVA_PROV_TILL
- *  gäller rangordningen som före provet (verifierade först, #785). */
-export function kritiskSkrivaFastPlats(a: { klass: string; kritisk?: boolean; nu: Date }): boolean {
-  return a.klass === "skriva" && a.kritisk === true &&
-    Number.isFinite(a.nu.getTime()) && a.nu.getTime() < Date.parse(KRITISK_SKRIVA_PROV_TILL);
+/** Är vägen planeringsmodellen i skriva? Då ska toppklassen ta över även när modellen avböjer (stop_reason refusal i ett
+ *  HTTP 200) eller nekar anropet (HTTP 400, 404 eller 422, till exempel om kontot saknar modellens krav på datalagring).
+ *  Annars stannar planen varje gång, eftersom omförsöket går till samma modell. Andra Anthropicvägar är oförändrade. */
+export function planeringsvag(klass: string, r: Pick<Route, "provider" | "model">): boolean {
+  return klass === "skriva" && r.provider === PLANERINGSMODELL.provider && r.model === PLANERINGSMODELL.model;
+}
+
+/** Kontrollprovet efter ett fel får gälla en väg i klassens routning eller planeringsmodellen i skriva (samma regel som
+ *  zeus_modellanslutning_prov_tillaten, 520). Annars kunde ett enda fel stänga planeringsmodellen för gott. */
+export function kontrollprovTillaten(klass: string, r: Pick<Route, "provider" | "model">, routes: Route[]): boolean {
+  return routes.some((x) => x.provider === r.provider && x.model === r.model) ||
+    planeringsvag(klass, r);
 }
 
 /** 20/12 (Tobias beslutskort "Ja, bygg rättningen"): rättningen av ett underkänt produktförslag (433) går till
@@ -547,19 +552,16 @@ export function forslagOmtagFastPlats(a: { klass: string; forslag_omtag?: boolea
   return a.topp && a.klass === "skriva" && a.forslag_omtag === true;
 }
 
-/** Toppvägarna för kritisk skriva, med fast plats (kritiskPlats) som rangordningen följer före verifierad-först
- *  (selection.ts rank). Annars kunde en verifierad billig skriva-modell gå före en toppmodell som saknar färskt
- *  kvitto, både vid omförsök och som reserv efter provmodellen. När provet gäller ligger klassens förstahandsmodell
- *  först (märkt prov). Andra anrop får toppvägarna oförändrade. */
-export function kritiskSkrivaToppar(
-  toppar: Route[], klassRoutes: Route[], a: { kritiskSkriva: boolean; prov: boolean },
-): Route[] {
-  if (!a.kritiskSkriva) return toppar;
+/** Toppvägarna med fast plats (kritiskPlats), som rangordningen följer före verifierad-först (selection.ts rank).
+ *  Annars kunde en verifierad billig skriva-modell gå före en toppmodell som saknar färskt kvitto. planering lägger
+ *  planeringsmodellen först; fastPlats (förslagsrättningen) ger bara toppklassen. Andra anrop får toppvägarna
+ *  oförändrade. */
+export function kritiskSkrivaToppar(toppar: Route[], a: { planering: boolean; fastPlats: boolean }): Route[] {
+  if (!a.planering && !a.fastPlats) return toppar;
   const sorterade = [...toppar].sort((x, y) => x.ordning - y.ordning);
-  const forsta = a.prov ? [...klassRoutes].sort((x, y) => x.ordning - y.ordning)[0] : undefined;
-  const lista = forsta
-    ? [{ ...forsta, ordning: 0, prov: true },
-      ...sorterade.filter((t) => !(t.provider === forsta.provider && t.model === forsta.model))]
+  const lista: Route[] = a.planering
+    ? [{ ordning: 0, ...PLANERINGSMODELL },
+      ...sorterade.filter((t) => !(t.provider === PLANERINGSMODELL.provider && t.model === PLANERINGSMODELL.model))]
     : sorterade;
   return lista.map((r, i) => ({ ...r, kritiskPlats: i }));
 }
