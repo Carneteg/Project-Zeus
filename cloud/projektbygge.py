@@ -538,6 +538,7 @@ class Vaxel:
         self.total_sek = 0.0
         self.calls = 0
         self.modeller = set()
+        self.svarstid_s = 300
         self.utan_uppdrag = False  # kravprov.Kodskribent: orderns modellval ska inte gälla anropet
 
     def body(self, request):
@@ -558,7 +559,7 @@ class Vaxel:
         req = urllib.request.Request(self.url, data=data, method='POST', headers={
             'Authorization': f'Bearer {self._key}', 'apikey': self._key, 'Content-Type': 'application/json'})
         try:
-            with self._open(req, timeout=300) as res:
+            with self._open(req, timeout=self.svarstid_s) as res:
                 svar = json.loads(res.read(4_000_000).decode('utf-8'))
         except urllib.error.HTTPError as e:
             try:

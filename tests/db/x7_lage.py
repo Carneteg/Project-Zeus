@@ -140,7 +140,12 @@ EFTER["515"] = "513"
 EFTER["516"] = "510"
 # 517 byter 390:s läsning av leveranskvitton och kräver 466:s publiceringskontroll i kvittot.
 EFTER["517"] = "466"
-EFTER["519"] = "513"
+# 520 byter källor från 273, 363 och 428 och läggs sist.
+EFTER["520"] = "516"
+# 514 läggs efter 520: 515–517 och 520 är före den i driftordningen.
+EFTER["514"] = "520"
+# 519 prövas efter 514 och alla ändringar sedan 513.
+EFTER["519"] = "514"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

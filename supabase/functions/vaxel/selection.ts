@@ -12,8 +12,9 @@ export type Receipt = {
   status: string; created_at: string; tokens_out: number | null;
   kostnad_sek: number | string | null; godkand: boolean | null; fel?: string | null; task_id?: string | null;
 };
-/** Felet för en styrflagga (index.ts: governance_escalation) eller ett underkänt strukturerat svar (core.ts). */
-export const INNEHALLSOMDOME = /^governance_escalation: |: ogiltigt strukturerat svar: /;
+/** Felet för en styrflagga (index.ts: governance_escalation), ett underkänt strukturerat svar (core.ts) eller ett
+ *  avböjt svar från planeringsmodellen (index.ts: stop_reason refusal). */
+export const INNEHALLSOMDOME = /^governance_escalation: |: ogiltigt strukturerat svar: |: modellen avböjde /;
 /** Tak för innehållsomdömen: en modell med minst INNEHALL_TAK omdömen (styrflagga eller underkänt format) inom
  *  INNEHALL_FONSTER_MS i samma arbetsyta och klass spärras i den klassen tills de äldsta klingat av ur fönstret.
  *  Bara textklasser (inte STYRFLAGGA_ESKALERAR) och aldrig en låst väg (Evidence.last).

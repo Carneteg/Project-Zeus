@@ -23,7 +23,6 @@ PROV = (ROOT / "tests/db/fable_326.sh").read_text(encoding="utf-8")
 
 MD5_325 = "1ef1b060efb1240328e3abadb282ef25"   # 325:s zeus_selftest_modellval_uppgift (325:s efterkontroll)
 MD5_326 = "88ede4b694194c77024174db6efd86d0"   # 326:s, uppmätt med pg_get_functiondef på PG16
-FABLE = "claude-fable-5-1"
 
 
 def definitioner(sql):
@@ -107,11 +106,14 @@ class Migration326(unittest.TestCase):
         self.assertEqual(re.findall(r"(?im)^revoke .*$", MIG), [
             "revoke all on zeus_fable_borttag_326 from public, anon, authenticated, service_role;",
             "revoke all on function zeus_selftest_fable_koda_stor_326() from public, anon, authenticated, service_role;"])
-        # Växeln behöver ingen ändring: inget modell-id i Edge-koden utom kommentaren i recovery.ts.
+        # Inget modell-id för Fable i Edge-koden utom i kommentarer, prov och raden PLANERINGSMODELL (520, 2026-12-27).
+        planering = 'export const PLANERINGSMODELL = { provider: "anthropic", model: "claude-fable-5-2" } as const;'
         for f in (ROOT / "supabase/functions").rglob("*.ts"):
+            if f.name.endswith("_test.ts"):
+                continue
             for rad in f.read_text(encoding="utf-8").splitlines():
-                if FABLE in rad.lower() or "fable" in rad.lower():
-                    self.assertTrue(rad.strip().startswith("//"), "%s: %s" % (f, rad))
+                if "claude-fable" in rad.lower() and rad != planering:
+                    self.assertTrue(rad.strip().startswith(("//", "*")), "%s: %s" % (f, rad))
 
     def test_sjalvtestet(self):
         self.assertEqual(z.sjalvtester(MIG), ["zeus_selftest_modellval_uppgift", "zeus_selftest_fable_koda_stor_326"])

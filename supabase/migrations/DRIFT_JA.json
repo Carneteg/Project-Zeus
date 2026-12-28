@@ -1463,6 +1463,27 @@
       "sql_sha256": "7aa523b2030d49aad5b4bf76d20fb99ca29acfa085201467f9aad0da681ec5f8",
       "rollback_sha256": "30a7ad3e74cb931a0ad08dd6c015719b237841f4db74483acc3428bd686d9635"
     },
+    "514": {
+      "datum": "2026-12-28",
+      "citat": "Ja, installera avstängd",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-28 06:21 UTC, på frågan \"Installera provarloopen i Zeus databas, fortfarande avstängd?\". Kortet visade SQL-filens sha256. 514 lägger till inställningen provarloop.aktiv (av) och en läsfunktion som bara molnet får använda. Påslaget ingår inte och kräver ett eget ja. PR #1807, head 843b5be686202019818712233483023bae8f168c, squash-merge 9fd2fd53232adb5c83d0b6b8315cba37cc8cc2d7, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "7ef107203fee11b0f090e5fbf9f02a2b149c18a61220c93ef4f28da794beef8f",
+      "rollback_sha256": "fcadfabcc278b92cfdea728fdc631f96161ad39af41b8df69cdcdf1289b930a5"
+    },
+    "520": {
+      "datum": "2026-12-27",
+      "citat": "Ja, samma ja gäller 520",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-27 12:17 UTC, på frågan \"Gäller ditt ja till Fable även efter nummerbytet?\", efter \"Ja, slå på när grönt\" 08:44 UTC för samma ändring som 519. 520 lägger in priset för Claude Fable 5.2 och räknar modellen i de befintliga dygnspottarna med oförändrade belopp. PR #1831, head e83f6c0c7430cc2a888a30f9c1567f6380c3f8ca, squash-merge 58fe25cbd6ec4eb3041b20d482b90b14890c5da7, fristående GODKÄNN 8119059924 på exakt head, grön obligatorisk CI med databaskedjan (körning 52100765829). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "253c4735bb51aa5c8ee9468b9278da2a8108e9f0be0544f3b9982b55fa2f8795",
+      "rollback_sha256": "97f4e470beffde57bcc4c289002011e5704112c5697e77c5649d64647ee24a62"
+    },
+    "517": {
+      "datum": "2026-12-27",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-27 07:18 UTC, på frågan \"Sätta Pants slutleverans i drift när alla prov är gröna?\", där kortet angav SQL-filens summa. 517 låter planens sista release bära leveransen när tidigare delar bara saknar prov av den publicerade sidan; installationen ändrar inga rader. Kortet tillåter också ett enda anrop av zeus_projektbygge_slutrelease_517 för Pants del 11, om den blev klar före installationen. PR #1827, head b917f7697090e49fd9c582c1315a071086098971, squash-merge f01c7c0581e0d3c6e906d2619b2f0dc9935ab7eb, fristående GODKÄNN 8114470438 på exakt head, grön obligatorisk CI med databaskedjan (körning 52072595747). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "9395b9cdcf60601da0db0010763583a903b8c72f18cbd55f19ce69a40ddc8f11",
+      "rollback_sha256": "cde3f8b53476100fa6f0bab1491a5a25ebc2f3187872d77fb2062033d53d643a"
+    },
     "513": {
       "datum": "2026-12-26",
       "citat": "Ja, sätt i drift",

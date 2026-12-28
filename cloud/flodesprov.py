@@ -114,6 +114,22 @@ def _barn(python, indata, grans):
 
 
 # ---------------------------------------------------------------- barnprocessen
+# starta, klickmal och falt används också av provarloopen (cloud/provare.py), så att båda hittar samma saker på sidan.
+def starta(pw, binar):
+    return pw.chromium.launch(executable_path=binar, headless=True, chromium_sandbox=True,
+                              args=['--disable-gpu', '--no-first-run', '--no-default-browser-check',
+                                    '--disable-extensions'])
+
+
+def klickmal(sida, mal):
+    return sida.get_by_role('button', name=mal).or_(sida.get_by_role('link', name=mal)) \
+        .or_(sida.get_by_text(mal, exact=True))
+
+
+def falt(sida, mal):
+    return sida.get_by_label(mal).or_(sida.get_by_placeholder(mal))
+
+
 def _ett_flode(webblasare, bas, ua, flode):
     """-> (gick, orsak). Varje steg har STEG_MS; ett steg som lämnar värden underkänner flödet."""
     vard = urlsplit(bas).hostname
@@ -128,11 +144,9 @@ def _ett_flode(webblasare, bas, ua, flode):
                 if s['gor'] == 'ga_till':
                     sida.goto(bas + s['mal'], wait_until='load')
                 elif s['gor'] == 'klicka':
-                    mal = s['mal']
-                    sida.get_by_role('button', name=mal).or_(sida.get_by_role('link', name=mal)) \
-                        .or_(sida.get_by_text(mal, exact=True)).first.click()
+                    klickmal(sida, s['mal']).first.click()
                 elif s['gor'] == 'fyll_i':
-                    sida.get_by_label(s['mal']).or_(sida.get_by_placeholder(s['mal'])).first.fill(s['varde'])
+                    falt(sida, s['mal']).first.fill(s['varde'])
                 else:
                     sida.get_by_text(s['mal']).first.wait_for(state='visible')
             except Exception as exc:
@@ -153,9 +167,7 @@ def barn(indata, *, playwright=None):
         from playwright.sync_api import sync_playwright as playwright
     gick, orsak = {}, {}
     with playwright() as pw:
-        webblasare = pw.chromium.launch(executable_path=indata['binar'], headless=True, chromium_sandbox=True,
-                                        args=['--disable-gpu', '--no-first-run', '--no-default-browser-check',
-                                              '--disable-extensions'])
+        webblasare = starta(pw, indata['binar'])
         try:
             for f in floden([{'typ': 'flode', **x} for x in indata.get('floden') or []]):
                 ok, varfor = _ett_flode(webblasare, indata['bas'], indata.get('ua'), f)
