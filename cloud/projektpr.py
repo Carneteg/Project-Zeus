@@ -1509,9 +1509,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             # Kraven först: byggaren får bara början av texten.
             fel = [x for x in (krav.forhand() if krav is not None else None, pb.npm_prov(wt, sandbox)) if x]
             return '\n\n'.join(fel) or None
-        # Domarens tid är Zeus egen och räknas inte mot byggarens tak, så långt jobbets tid räcker.
+        # (domarens tid, den del av den som får förlänga bygget). Den är Zeus egen och räknas inte mot byggarens tak, så långt
+        # jobbets tid räcker.
         extra_s = provning.utrymme(tak.get('min')) if provning is not None and hasattr(provning, 'utrymme') else 0
-        provkontroll.vantetid = lambda: min(krav.dom_tid, extra_s) if krav is not None else 0
+        provkontroll.vantetid = lambda: (krav.dom_tid, min(krav.dom_tid, extra_s)) if krav is not None else (0, 0)
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
                      brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
