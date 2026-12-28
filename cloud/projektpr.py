@@ -51,6 +51,7 @@ from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
+from cloud import grund as gr  # noqa: E402
 from cloud import kravprov as kpm  # noqa: E402
 from cloud import provare as pvm  # noqa: E402
 
@@ -380,6 +381,7 @@ PUBLICERING_INTERVALL_S = 20
 # 514: minuter av jobbets tidsgräns som provaren inte får använda: installationen före körningen och leveranskvittot efter.
 JOBBSTART_MIN = 3
 EFTER_PROVET_MIN = 5
+EFTER_BYGGET_MIN = 12  # CI, granskning, merge och publicering
 VERCEL_STATUS = re.compile(r'Vercel(?: [–-] (.{1,100}))?')
 PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
 # 376: webbläsarprovet öppnar adressen med markören, så att sajtens zeus-besok.js (091) sparar en sidvisning som
@@ -1131,11 +1133,14 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
     flagga är styrflaggan i ett tidigare svar på samma underlag: då krävs minst ett fynd, så att den aldrig försvinner tyst."""
     dolj = dolj or (lambda t: t)
     kriterier = [k for k in (kriterier or []) if isinstance(k, dict) and 'nr' in k and k.get('text')]
+    omskrivna = {f: t for f, t in (order.get('kravprov_omskrivna') or {}).items() if f in orderbilagor}
     text = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + (sammanfattning or '-')
             + '\n\n## CI\n' + '\n'.join(ci_rader)
             + ('\n\n## Kriterier att bedöma ett och ett\n' + '\n'.join(f"{k['nr']}. {k['text']}" for k in kriterier)
                if kriterier else '')
             + ('\n\n## Bevis\n' + bevis if bevis else '')
+            + ('\n\n## Kravprov som skrevs om efter bygget (skälen är data från en modell)\n'
+               + '\n'.join(f'- `{f}`: {t}' for f, t in omskrivna.items()) if omskrivna else '')
             + '\n\n## Diff\n```diff\n' + diff + '\n```')
     system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
     if orderbilagor:
@@ -1144,6 +1149,11 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                    'De hör till ordern även om listan över produktfiler inte nämner dem. '
                    'Granska bilagornas innehåll och all kod som visas i diffen. '
                    'Övriga sökvägar omfattas av orderns vanliga regel.')
+        grundfiler = [path for path in orderbilagor if path in (order.get('_grund') or ())]
+        if grundfiler:
+            system += (' Zeus har själv skrivit projektets grund, inte byggaren: ' + ', '.join(f'`{path}`' for path in grundfiler)
+                       + '. Den är samma för alla projekt och hör till ordern, även ändringarna i paketlistan, '
+                       'vercel.json och .vercelignore. Granska byggarens användning av den.')
         prov = [path for path in orderbilagor if path.startswith(kpm.KRAVDIR + '/')]
         if prov:
             system += (' Dessa låsta kravprov är skrivna av Zeus själv före bygget, inte av byggaren: '
@@ -1151,6 +1161,12 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                        'De hör till det gällande godkända produktförslaget. Fanns filen redan har Zeus med avsikt ersatt '
                        'ett prov från ett tidigare förslag eller ett prov som var fel. Orderns "ändras inte" gäller byggaren. Att Zeus har lagt till eller bytt '
                        'dem är därför inget sakfel, och byggaren ska inte återställa dem.')
+            if omskrivna:
+                system += (' Undantag: ' + ', '.join(f'`{f}`' for f in omskrivna) + ' skrevs om av Zeus efter bygget, eftersom '
+                           'en annan modell än byggaren bedömde att koden uppfyller kravet och att provet var fel. '
+                           'Lita inte på den bedömningen eller på att provet är grönt. Läs kravets text och '
+                           'koden själv. Uppfyller koden inte hela kravet, eller prövar det nya provet mindre än kravet '
+                           'säger, är det ett sakfel.')
     if typade is not None:
         system += GRANSKA_TYPER + (GRANSKA_PLANDEL if order.get('plandelar_md') else '')
     if flagga:
@@ -1465,6 +1481,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
+    # Databasgrunden läggs in före kravproven, så att den hör till basen de prövas mot.
+    grund = gr.Grund(wt, order['sokvagar']).forbered() if imp is None and automerge else None
+    if grund is not None:
+        historik['grund'] = sorted(grund.skrivna)
+        order['grund_md'], order['_grund'] = grund.ordertext(), sorted(grund.zeus_filer())
+        ordertext = pb.order_md(order)
+        (wt / pb.ORDERFIL).write_text(ordertext, encoding='utf-8')
     # 435: låsta kravprov, bara i projektvägen och bara när databasen ger orderns krav (kravprov.aktiv på). Saknade
     # prov skrivs av en annan familj än byggarens innan bygget, och proven körs på basen före bygget.
     krav = None
@@ -1486,6 +1509,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             # Kraven först: byggaren får bara början av texten.
             fel = [x for x in (krav.forhand() if krav is not None else None, pb.npm_prov(wt, sandbox)) if x]
             return '\n\n'.join(fel) or None
+        # Domarens tid är Zeus egen och räknas inte mot byggarens tak, så långt jobbets tid räcker.
+        extra_s = provning.utrymme(tak.get('min')) if provning is not None and hasattr(provning, 'utrymme') else 0
+        provkontroll.vantetid = lambda: min(krav.dom_tid, extra_s) if krav is not None else 0
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
                      brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
@@ -1502,6 +1528,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 441: kravprovsskribentens anrop ingår i orderns kostnad.
         kostnad = round(kostnad + krav.kostnad_sek, 4)
         historik['kravprov_kostnad_sek'] = krav.kostnad_sek
+    kravkostnad = krav.kostnad_sek if krav is not None else 0
     if not utfall['klar']:
         if utfall.get('saknade_filer'):
             spara_felko_krav(db, order, base, utfall['saknade_filer'], i_basen)
@@ -1522,6 +1549,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         except OSError:
             journaltext = None
         som_i_basen(journal)
+    if grund is not None:
+        grund.aterstall()
+        arbetsvagar.extend(grund.zeus_filer())
     orderfil_blob = None
     if orderfil_i_pr:
         p = wt / orderfil
@@ -1530,12 +1560,32 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         if automerge:
             orderfil_blob = git(gitdir, wt, 'hash-object', '--no-filters', str(p), run=run).strip()
     entries = changed_entries(gitdir, wt, base, run=run)
-    if not any(path not in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+
+    def tom_leverans():
+        # Zeus egna filer är inte byggarens leverans.
+        zeus = {pb.ORDERFIL, orderfil, journal, *(grund.ororda() if grund is not None else ())}
+        return all(path in zeus for _, _, path in entries)
+    if tom_leverans():
         raise pb.ByggFel('byggaren ändrade inga filer')
+    if krav is not None:
+        # Zeus kan ha skrivit om ett felaktigt prov medan byggaren arbetade.
+        arbetsvagar.extend(v for v in krav.arbetsvagar() if v not in arbetsvagar)
     pb.check_changes(entries, arbetsvagar)
     if krav is not None:
         # 435: proven är låsta, och orderns krav ska gå igenom utan att något krav som gick igenom tappas.
-        historik['kravprov'] = krav.kontrollera(entries)
+        fore_kontroll = dict(krav.skrivna)
+        try:
+            historik['kravprov'] = krav.kontrollera(entries)
+        finally:
+            if krav.kostnad_sek > kravkostnad:
+                kostnad = round(kostnad + krav.kostnad_sek - kravkostnad, 4)
+                historik['kravprov_kostnad_sek'] = krav.kostnad_sek
+        if krav.skrivna != fore_kontroll:
+            arbetsvagar.extend(v for v in krav.arbetsvagar() if v not in arbetsvagar)
+            entries = changed_entries(gitdir, wt, base, run=run)
+            pb.check_changes(entries, arbetsvagar)
+        if krav.omskrivna:
+            order['kravprov_omskrivna'] = {kpm.fil(i): skydd.dolj(t) for i, t in krav.omskrivna.items()}
     if vakt is not None:
         vakt([e[2] for e in entries])
     if not zeus_spar and [e for e in entries if e[2] in (pb.ORDERFIL, orderfil, journal)]:
@@ -1552,7 +1602,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 vakt([e[2] for e in entries])
     # Pröva slutdiffen: en ombyggnad kan ha återställt den enda produktfilen.
     # Den obligatoriska byggjournalen är ett kvitto, inte själva leveransen.
-    if not any(path not in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+    if tom_leverans():
         raise pb.ByggFel('byggaren ändrade inga filer')
     meddelande = f"Del {order['del_nr']}: {order['titel']}\n\nByggorder {order['order_id']}, försök {order['forsok']}."
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',
@@ -1634,7 +1684,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             # 435: de låsta kravprov som Zeus själv skrev före bygget hör till ordern, fast de ligger utanför dess
             # sökvägar. Utan dem här flaggade granskaren Zeus egna filer som otillåtna (Elpriskollen 2026-12-22).
             # Innehållet jämförs med det Zeus skrev, så en ändrad fil blir aldrig en styrkt bilaga.
-            kravfiler = krav.skrivna if krav is not None else {}
+            kravfiler = {**(grund.zeus_filer() if grund is not None else {}), **(krav.skrivna if krav is not None else {})}
             for status, mode, path in entries:
                 if path not in (journal, orderfil) and path not in kravfiler:
                     continue
@@ -1853,7 +1903,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             provad = {'utfall': 'hinder', 'motivering': 'Provaren kunde inte starta: Vercel blev inte klar med publiceringen.'}
         provad['motivering'] = skydd.dolj(provad['motivering'])
         # Publik logg: bara utfallet, aldrig vad som provades eller hittades.
-        print(f"Provaren: {provad['utfall']}, {provad.get('varv', 0)} svar, {provad.get('kostnad_sek', 0)} kr, "
+        print(f"Provaren: {provad['utfall']}, {provad.get('varv', 0)} svar, "
               f"{provad.get('sekunder', 0)} s", file=sys.stderr)
         if provad.get('rapport'):
             try:
@@ -1919,6 +1969,12 @@ class Provning:
         tak = self.db.installning('bygge.order_max_sek')
         return {'binar': bv.chrome(), 'tid_s': (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan),
                 'tak_sek': min(pvm.MAX_SEK, (float(tak) if type(tak) in (int, float) else 100.0) - kostnad)}
+
+    def utrymme(self, tak_min):
+        """Sekunder som bygget får förlängas utöver sitt tak utan att jobbet hinner avbrytas före mergen."""
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        kvar = (jobb_min - JOBBSTART_MIN - EFTER_BYGGET_MIN - float(tak_min or jobb_min)) * 60 - (self.now() - self.borjan)
+        return max(0.0, kvar)
 
     def forhinder(self, familjer, kostnad):
         """Prövas före mergen: ryms publiceringen och det kortaste provet?"""

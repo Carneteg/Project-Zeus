@@ -1726,3 +1726,11 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   kontroll av provet. Annars går arbetet tyst över till reserven för gott.
 - Dygnspottarna räknar namngivna modeller. Byts modellen för kritisk planering ska pottarna och spärren få den nya modellen i
   samma ändring, annars går kostnaden utanför taket.
+
+## 2026-12-28: mallen kan inte väljas efter en plan som inte finns, och `!/api/` bygger inga funktioner
+- Repot skapas före projektets första plan (383). Det som beror på planen (databas, funktioner) måste därför läggas in när ordern
+  byggs, inte när repot skapas.
+- `.vercelignore` med `/*` följt av `!/api/` gav noll funktioner i `vercel build`; `!/api` gav dem. Prova en mall med Vercels eget
+  byggverktyg (`vercel build` med en påhittad `.vercel/project.json` räcker), inte bara med egna textprov.
+- En modell som ska döma om koden uppfyller ett krav måste se koden utan luckor. Rader som doldes för provskribenten (`export const`)
+  gjorde att domaren inte såg priset och sade nej. Pröva domaren både mot rätt kod och mot kod med inlagda fel.

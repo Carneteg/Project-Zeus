@@ -6,11 +6,11 @@
   "granskare": "fristående underagent",
   "reserv": "codex",
   "status": "oppen",
-  "skrivomrade": "cloud/provare.py, cloud/test_provare.py, cloud/flodesprov.py, cloud/projektpr.py, cloud/test_projektpr.py, .github/workflows/zeus-project-build.yml, supabase/migrations/514_provarloop.sql, supabase/rollback/514_provarloop.sql, tests/db/provarloop_514.sql, tests/test_migration_514.py, egna reservationer och överlämningar",
+  "skrivomrade": "cloud/provare.py, cloud/test_provare.py, cloud/flodesprov.py, cloud/projektpr.py, cloud/projektbygge.py, cloud/test_projektpr.py, .github/workflows/zeus-project-build.yml, supabase/migrations/514_provarloop.sql, supabase/rollback/514_provarloop.sql, tests/db/provarloop_514.sql, tests/test_migration_514.py, egna reservationer och överlämningar",
   "klart": "GODKÄNN på exakt head, merge efter Pant, drift efter Tobias ja, sedan påslag efter Tobias ja.",
   "beroenden": "Pant klart; 509 och 365 i drift",
   "kraver_tobias": "Drift-ja och påslag av provarloop.aktiv",
-  "lage": "Byggd, utkast till PR",
+  "lage": "#1807 mergad 2026-12-27. Rättning av två granskningsfynd före påslag pågår; drift väntar på Tobias ja",
   "gren": "claude/project-thread-jlf78m",
-  "pr": 1807
+  "pr": 1838
 }
