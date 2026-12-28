@@ -11,6 +11,6 @@
   "beroenden": "426, 433, 498 och 500 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256. Regeln valde Tobias 2026-12-28 (\"Bara planer med alla krav\"); den ändrar en befintlig regel, ingen ny styrning.",
   "gren": "claude/plan-ja-524",
-  "pr": null,
+  "pr": 1851,
   "lage": "Byggd och testad lokalt 2026-12-28."
 }
