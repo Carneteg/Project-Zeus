@@ -84,6 +84,11 @@ end $f$;
 create temp table kalla_fore on commit drop as select p.oid::regprocedure::text as fn, pg_get_functiondef(p.oid) as k
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '_(339|508|513|515|521)$';
 
+-- Läget före 522 under eget namn, för jämförelsen nedan.
+do $$ begin
+  execute replace(pg_get_functiondef('public.zeus_sakfel_kvar_508(uuid)'::regprocedure), 'public.zeus_sakfel_kvar_508', 'pg_temp.kvar_fore');
+end $$;
+
 -- Före 522: ett nytt fel från provaren startar inget, och ägaren får det gamla sakfelet med orden att inget är mergat.
 select pg_temp.del522('fore', 'Granskaren: Sakfel: a.js: fel summa.', 'CI är röd: enhetstesterna faller.', 'Provaren: Bokningen sparas två gånger.');
 do $$ begin
@@ -154,12 +159,16 @@ do $$ begin
   end if;
 end $$;
 
--- Vilket fel som är kvar, för varje ordning som ändrar svaret.
+-- Vilket fel som är kvar när två stopp följer på röd CI, och sedan när provarens fel ligger först.
 do $$
 declare
   r record; o zeus_byggorder := pg_temp.sist('hinder'); v text;
   s text := 'Granskaren: Sakfel: a.js: fel.'; k text := 'K1 stoppar publicering. målytor'; p text := 'Provaren: Bokningen sparas två gånger.';
   h text := 'Granskningshinder (365): Provaren ';
+  n int := 0; f text;
+  alla text[] := array[s, k, p, 'CI är röd: x', 'Godkänd men PR #7 kunde inte mergas', 'K1 kunde inte verifiera bygget. APIError',
+    'Granskaren: Sakfel: b.js: annat fel.', 'Granskningshinder (365): Ingen modell kunde granska', 'Byggaren stoppade (424): x',
+    h || 'kunde inte starta: ingen modell', h || 'kunde inte starta: Vercel blev inte klar', h || 'stannade med ett oväntat fel'];
 begin
   perform set_config('session_replication_role', 'replica', true);
   for r in select * from (values
@@ -174,6 +183,31 @@ begin
     v := zeus_sakfel_kvar_508(o.id);
     if v is distinct from r.vantat then raise exception '522: fall % gav %', r.nr, v; end if;
   end loop;
+  for r in select * from (values
+      (1, s, 'Godkänd men PR #7 kunde inte mergas', p), (2, k, 'Godkänd men PR #7 kunde inte mergas', p), (3, s, h || 'stannade med ett oväntat fel', p),
+      (4, s, 'K1 kunde inte verifiera bygget. APIError', p), (5, s, 'CI är röd: x', s), (6, s, k, k), (7, k, h || 'kunde inte starta: ingen modell', k)
+    ) x(nr, forra, sista, vantat) loop
+    update zeus_byggorder set utfall = case forsok when 0 then p when 1 then r.forra else r.sista end where plan_id = o.plan_id;
+    if zeus_sakfel_kvar_508(o.id) is distinct from r.vantat then raise exception '522: efter provarens fel, fall % gav %', r.nr, zeus_sakfel_kvar_508(o.id); end if;
+  end loop;
+  -- Varje ordning av tre stopp. Utan provaren är svaret som före 522. Provarens fel står kvar tills ett nyare fel tar över, och kortet
+  -- säger aldrig att inget är inlagt när provaren har hunnit börja.
+  for r in select a.t as t1, b.t as t2, c.t as t3 from unnest(alla) a(t) cross join unnest(alla) b(t) cross join unnest(alla) c(t) loop
+    update zeus_byggorder set utfall = (array[r.t1, r.t2, r.t3])[forsok + 1] where plan_id = o.plan_id;
+    v := zeus_sakfel_kvar_508(o.id);
+    n := n + 1;
+    if concat(r.t1, r.t2, r.t3) !~ 'Provaren' then
+      if v is distinct from pg_temp.kvar_fore(o.id) or zeus_inlagd_522(o.id) is not null then raise exception '522: ändrat svar utan provaren: %, %', r, v; end if;
+    elsif p = any(array[r.t1, r.t2, r.t3]) and v is null then
+      raise exception '522: provarens fel tappades: %', r;
+    end if;
+    f := zeus_omstart_text_513(o.id) ->> 'forklaring';
+    if v is not null and (f like '%Inget av koden är inlagt%') <> (concat(r.t1, r.t2, r.t3) !~ 'Provaren(: | stannade| kunde inte starta: Vercel)') then
+      raise exception '522: kortet säger fel om vad som är inlagt: %, %', r, f;
+    end if;
+    if p = any(array[r.t1, r.t2, r.t3]) and strpos(f, 'Bokningen sparas') = 0 then raise exception '522: kortet nämner inte provarens fel: %, %', r, f; end if;
+  end loop;
+  if n <> 1728 then raise exception '522: % ordningar prövades', n; end if;
   update zeus_byggorder set utfall = p where id = o.id;
   perform set_config('zeus.rokprov_prov_projekt', o.project_id::text, true);
   if zeus_sakfel_kvar_508(o.id) is not null then raise exception '522: rökprovets sandlåda ger ägaren en fråga'; end if;

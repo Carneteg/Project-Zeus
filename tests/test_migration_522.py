@@ -15,15 +15,17 @@ import provare  # noqa: E402
 NAMN = '522_provarstopp.sql'
 MIG = (ROOT / 'supabase/migrations' / NAMN).read_text(encoding='utf-8')
 ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
+NYA = ['zeus_provad_522', 'zeus_inlagd_522', 'zeus_selftest_provarstopp_522']
 BYTE = r"\('public\.(\w+)\([^)]*\)', '(\w{32})', '(\w{32})', array\["
 
 
 class Migration522(unittest.TestCase):
-    def test_nio_funktioner_byts_och_aterstallningen_ar_omvand(self):
+    def test_tio_funktioner_byts_och_aterstallningen_ar_omvand(self):
         fram, ater = re.findall(BYTE, MIG), re.findall(BYTE, ATER)
-        self.assertEqual(len(fram), 9)
+        self.assertEqual(len(fram), 10)
         self.assertEqual(ater, [(fn, efter, fore) for fn, fore, efter in fram])
-        self.assertEqual(re.findall(r'create function public\.(\w+)', MIG), ['zeus_selftest_provarstopp_522'])
+        self.assertEqual(re.findall(r'create function public\.(\w+)', MIG), NYA)
+        self.assertEqual(sorted(re.findall(r'drop function public\.(\w+)', ATER)), sorted(NYA))
         self.assertNotRegex(re.sub(r'--[^\n]*', '', MIG).lower(),
                             r'\bgrant\b|\bcron\.|create trigger|create table|disable trigger|\bdelete\b|\btruncate\b|provarloop\.aktiv')
 

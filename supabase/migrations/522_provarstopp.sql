@@ -7,56 +7,95 @@
 --   * efter ett tidigare sakfel visas för ägaren som det gamla, rättade sakfelet med orden "Inget är mergat", som då är fel.
 --
 -- Med 522:
---   * "Provaren: ..." är ett fel som inte är rättat, tills provaren har godkänt delen. "Godkänd men ..." (mergen gick inte) rättar det inte.
+--   * "Provaren: ..." är ett fel som inte är rättat, tills provaren har godkänt delen. Får ett senare försök ett annat fel gäller det, och
+--     är det i sin tur rättat gäller provarens igen. "Godkänd men ..." (mergen gick inte) rättar inte provarens fel.
 --   * Nådde ett senare försök fram till provaren hade granskaren godkänt koden: ett tidigare sakfel är då rättat, också när provet
 --     inte gick att göra. Hann provet börja var även K1 godkänd.
 --   * 521 räknar provarens fel som nytt en gång per del. Provarens text är fri, så två fel från provaren jämförs inte: de
 --     räknas som samma, och då avgör ägaren. En omstart per del gäller som förut.
---   * Ägarens kort och byggarens uppdrag säger att provaren hittade felet och att koden redan är inlagd.
+--   * Ägarens kort säger vem som hittade felet, och att en version är inlagd så snart något försök av delen har mergats.
 -- Rökprovets sandlåda omfattas inte, som i 515.
 --
--- Nio funktioner från 508, 513, 515 och 521 byts, med md5-kontroll före och efter. Ett nytt självtest utan API-roll. Inga tabeller,
--- triggrar, policyer, inställningar eller cron-jobb. Inget startas. provarloop.aktiv läses eller ändras inte; medan den är av
+-- Tio funktioner från 508, 513, 515 och 521 byts, med md5-kontroll före och efter. Tre nya utan API-roll. Inga tabeller, triggrar,
+-- policyer, inställningar eller cron-jobb. Inget startas. provarloop.aktiv läses eller ändras inte; medan den är av
 -- finns inga sådana stopp, och allt annat ger samma svar som före 522. Kräver 515 och 521, inte 514. Kör i en transaktion.
 -- Återställning: supabase/rollback/522_provarstopp.sql, före en återställning av 521 eller 515. Prov: tests/db/provarstopp_522.sql.
+
+do $sparr522$
+begin
+  if to_regprocedure('public.zeus_selftest_provarstopp_522()') is not null then
+    raise exception '522: redan installerad';
+  end if;
+end $sparr522$;
+
+-- Hann provaren börja? Då är koden mergad och K1 godkänd (cloud/projektpr.py). Övriga hinder som börjar "Provaren kunde inte starta"
+-- anmäls före mergen.
+create function public.zeus_provad_522(p_utfall text) returns boolean
+language sql immutable set search_path = public, pg_temp as $fn$
+  select coalesce(p_utfall ~ '^(Provaren: |Granskningshinder \(365\): Provaren (?!kunde inte starta: (?!Vercel)))', false)
+$fn$;
+revoke all on function public.zeus_provad_522(text) from public, anon, authenticated, service_role;
+
+-- Vad som redan är inlagt av en stoppad del, i klartext till ägaren. Null när inget försök har mergats.
+create function public.zeus_inlagd_522(p_order uuid) returns text
+language sql stable security definer set search_path = public, pg_temp as $fn$
+  select case when count(*) = 0 then null
+              when max(x.utfall) filter (where x.utfall like 'Provaren: %') is null
+                then 'En version av delen är redan inlagd, men den är inte provad.'
+              when zeus_sakfel_kvar_508(p_order) like 'Provaren: %'
+                then 'Koden är redan inlagd, så felet kan finnas på den publika sidan.'
+              else 'En tidigare version är redan inlagd och har ett fel som provaren fann: '
+                   || left(regexp_replace((array_agg(zeus_stoppfel_515(x.utfall) order by x.forsok desc) filter (where x.utfall like 'Provaren: %'))[1], '\s+', ' ', 'g'), 200) end
+    from zeus_byggorder o join zeus_byggorder x on x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.forsok <= o.forsok
+   where o.id = p_order and zeus_provad_522(x.utfall)
+$fn$;
+revoke all on function public.zeus_inlagd_522(uuid) from public, anon, authenticated, service_role;
 
 do $byt522$
 declare
   r record;
   k text;
 begin
-  if to_regprocedure('public.zeus_selftest_provarstopp_522()') is not null then
-    raise exception '522: redan installerad';
-  end if;
   for r in select * from (values
-    -- Det senaste felet som inte är rättat.
-    ('public.zeus_sakfel_kvar_508(uuid)', '61ea95cd986ebe4530dca7860de4b62c', '5088894b6e8572bf5eb0efbce9814dd2', array[
-      $a$  select case when x.utfall like 'K1 stoppar %' then case when x.project_id is distinct from zeus_rokprov_projekt() then x.utfall end$a$,
-      $b$  -- 522: detsamma gäller provarens fel. Nådde ett senare försök provaren är ett sakfel rättat, och K1:s fel om provet hann börja.
-  select case when x.utfall like 'Provaren: %' then case when x.project_id is distinct from zeus_rokprov_projekt() then x.utfall end
-              when x.utfall like 'K1 stoppar %' then case when x.project_id is distinct from zeus_rokprov_projekt()
-                and not exists (select 1 from zeus_byggorder y where y.plan_id = x.plan_id and y.del_nr = x.del_nr
-                                  and y.forsok > x.forsok and y.forsok <= o.forsok
-                                  and y.utfall ~ '^Granskningshinder \(365\): Provaren (?!kunde inte starta: (?!Vercel))') then x.utfall end$b$,
-      $a$y.utfall like 'K1 kunde inte %')$a$,
-      $b$(y.utfall like 'K1 kunde inte %' or y.utfall like 'Granskningshinder (365): Provaren %'))$b$,
-      $a$ or x.utfall like 'Godkänd men %')$a$,
-      $b$ or x.utfall like 'Provaren: %'
-          or (x.utfall like 'Godkänd men %' and not exists (select 1 from zeus_byggorder y where y.plan_id = x.plan_id and y.del_nr = x.del_nr
-                                                              and y.forsok < x.forsok and y.utfall like 'Provaren: %')))$b$]),
+    -- Det senaste felet som inte är rättat. Provarens fel gäller tills ett nyare fel tar över; är det nyare rättat gäller provarens igen.
+    ('public.zeus_sakfel_kvar_508(uuid)', '61ea95cd986ebe4530dca7860de4b62c', 'b015ba57f2614d144d1a555ddd470c0f', array[
+      $a$  select case when x.utfall like 'K1 stoppar %'$a$,
+      $b$  -- 522: svaret är det senaste felet efter provarens senaste, annars provarens. Provaren kommer sist, så nådde ett senare försök dit
+  -- är sakfelet rättat, och K1:s fel om provet hann börja. Rökprovets sandlåda omfattas inte.
+  select coalesce((
+  select case when x.utfall like 'K1 stoppar %'$b$,
+      $a$    from zeus_byggorder o join zeus_byggorder x on x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.forsok <= o.forsok
+   where o.id = p_order
+     and ($a$,
+      $b$    from zeus_byggorder x
+   where x.plan_id = o.plan_id and x.del_nr = o.del_nr and x.forsok <= o.forsok and x.forsok > coalesce(p.forsok, -1)
+     and not exists (select 1 from zeus_byggorder y where y.plan_id = x.plan_id and y.del_nr = x.del_nr
+                       and y.forsok > x.forsok and y.forsok <= o.forsok
+                       and (x.utfall like 'Granskaren: Sakfel: %' and y.utfall like 'Granskningshinder (365): Provaren %'
+                            or x.utfall like 'K1 stoppar %' and zeus_provad_522(y.utfall)))
+     and ($b$,
+      $a$   order by x.forsok desc limit 1
+$a$,
+      $b$   order by x.forsok desc limit 1), case when o.project_id is distinct from zeus_rokprov_projekt() then p.utfall end)
+    from zeus_byggorder o left join lateral (
+      select z.forsok, z.utfall from zeus_byggorder z
+       where z.plan_id = o.plan_id and z.del_nr = o.del_nr and z.forsok <= o.forsok and z.utfall like 'Provaren: %'
+       order by z.forsok desc limit 1) p on true
+   where o.id = p_order
+$b$]),
     -- Frågan till ägaren, eller ärendet när den inte går att ställa.
-    ('public.zeus_sakfel_till_agaren_508()', '3f8ecf23fbfaf8f1b40c6112d0773b58', 'abd4cb5bee6487f4558263acb004e736', array[
+    ('public.zeus_sakfel_till_agaren_508()', '3f8ecf23fbfaf8f1b40c6112d0773b58', '33942964b6ef09fb560053d2f4174109', array[
       $a$      || 'Inget är mergat; du avgör hur delen går vidare.'$a$,
-      $b$      || case when v_sakfel like 'Provaren: %' then 'Koden är redan inlagd, så felet kan finnas på den publika sidan' else 'Inget är mergat' end
-      || '; du avgör hur delen går vidare.'$b$,
+      $b$      || coalesce(zeus_inlagd_522(o.id) || ' Du', 'Inget är mergat; du') || ' avgör hur delen går vidare.'$b$,
       $a$then 'Publiceringskontrollen' else 'Sakfel' end$a$,
       $b$then 'Publiceringskontrollen' when v_sakfel like 'Provaren: %' then 'Provaren' else 'Sakfel' end$b$]),
-    ('public.zeus_omstart_text_513(uuid)', 'c6770458e0c358d9bf28db8b8ff7a312', '7c6360549af82367cd655d581ff08714', array[
+    ('public.zeus_omstart_text_513(uuid)', 'c6770458e0c358d9bf28db8b8ff7a312', '6317fda6a3c26d10e0718bb1255f8306', array[
       $a$ then ' på sidorna' else ' i koden' end$a$,
       $b$ then ' på sidorna' when f.fel like 'Provaren: %' then ' i den färdiga produkten' else ' i koden' end$b$,
       $a$, och Zeus egna försök är slut. Inget av koden är inlagt.' || E'\n'$a$,
-      $b$, och Zeus egna försök är slut. ' || case when f.fel like 'Provaren: %'
-                  then 'Koden är redan inlagd, så felet kan finnas på den publika sidan.' else 'Inget av koden är inlagt.' end || E'\n'$b$]),
+      $b$, och Zeus egna försök är slut. ' || coalesce(zeus_inlagd_522(o.id), 'Inget av koden är inlagt.') || E'\n'$b$]),
+    ('public.zeus_omstart_hinder_513(uuid)', '4c3cad21a9a023a98b466701b37940d3', '2c60558da204925f308d491cf2e04447', array[
+      $a$från granskaren eller publiceringskontrollen.$a$, $b$från granskaren, publiceringskontrollen eller provaren.$b$]),
     -- Byggarens uppdrag efter ägarens ja.
     ('public.zeus_omstart_mal_513(text,text,text,text)', 'a12f28a0d843ee79d9fbf606f758cfdf', 'c5246a97d9882d837ebd58ec0414f4bd', array[
       $a$'Publiceringskontrollens fel: ' else$a$,

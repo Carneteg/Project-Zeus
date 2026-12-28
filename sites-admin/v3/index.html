@@ -9795,6 +9795,7 @@ function planOrsak(x){
  const u=String(x.order?.utfall||'');
  if(x.fast)return stoppText(styrFel(x.fast.t,x.fast.f));
  if(/^Granskaren:/.test(u))return 'Granskaren hittade fel i det som byggdes.';
+ if(/^Provaren:/.test(u))return 'Provaren hittade fel i den färdiga produkten.';
  return u?stoppText(u):'Orsaken är okänd.';
 }
 // atgard(x) ger knappen för en del som står still, eller tom text.

@@ -6,7 +6,7 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/522_provarstopp.sql, supabase/rollback/522_provarstopp.sql, supabase/migrations/vantar/522.json, tests/db/provarstopp_522.sql, tests/test_migration_522.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS.md",
+  "skrivomrade": "supabase/migrations/522_provarstopp.sql, supabase/rollback/522_provarstopp.sql, supabase/migrations/vantar/522.json, tests/db/provarstopp_522.sql, tests/test_migration_522.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS.md, sites-admin/v3/src/js/52d-planbild.js, sites-admin/v3/index.html, sites-admin/test-v3-planbild.cjs",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja, före påslag av provarloop.aktiv.",
   "beroenden": "515 och 521 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256.",
