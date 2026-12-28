@@ -10,9 +10,8 @@ mätvärden och begränsningar: [KRAVPROV.md](../KRAVPROV.md), avsnittet 514.
 
 **Ordning framåt**
 
-1. Fristående GODKÄNN på slutligt head. Tobias sa 2026-12-26 ja till en fjärde runda när Pant är klart.
-2. Databaskedjan (`klar-for-merge`) grön på samma head, sedan merge. Merge innebär ingen drift och ändrar inget i bygget:
-   utan 514 i databasen finns inte spärren, och då körs inget prov.
+1. #1807 är inne i main (`9fd2fd53`, 2026-12-27). Ingen drift: utan 514 i databasen finns inte spärren, och inget prov körs.
+2. Rättningen av de två fynden från runda 4 (falskt ja och falskt nej) läggs in, **före påslag**.
 3. Tobias drift-ja för 514, bundet till sha256. Drift enligt zeus-drift-godkand, aldrig 03:00–03:45.
 4. Ett prov genom Växeln på rökprovets projekt, sedan Tobias ja till att slå på `provarloop.aktiv`.
 

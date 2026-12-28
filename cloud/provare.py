@@ -72,6 +72,8 @@ BEVIS = ('syns', 'syns_inte', 'serverfel', 'skriptfel')
 UNIK = '{unik}'
 START = {'gor': 'ga_till', 'mal': '/', 'start': True}  # loggens rad när en ny webbläsare öppnar startsidan
 EPOST = re.compile(r'[^\s@]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)', re.I)
+CITAT = r'["\u201c\u201d\xbb\xab](.+?)["\u201c\u201d\xbb\xab]'  # citattecken som koder, så att filen går att läsa som cp1252
+TAL = re.compile(r'\D{0,3}\d[\d\s.,:]*[^\W\d]{0,3}[.%]?')  # ett uträknat resultat: 300, 1 500 kr, 12,5 %
 SOKVAG = re.compile(r'^/(?!/)[^\s\\]{0,500}$')
 
 SYSTEM = (
@@ -95,6 +97,9 @@ SYSTEM = (
     'dubbelklick, omladdning eller tillbaka. Ett långt eller ovanligt värde som sparas och visas rätt är inget fel.\n'
     '- Varje fel behöver en grund. Bygger det på ett krav ska du citera kravet ordagrant.\n'
     '- Döm bara det ordern gäller och det som finns på sidan. Det som hör till en senare del är inget fel nu.\n'
+    '- Bevisa felet med det som syns. Gör en knapp ingenting, eller uteblir ett resultat: grund krav, och bevis syns med '
+    'en text som står kvar fast den borde ha bytts ut. Har något sparats men försvunnit: skicka in det först och använd '
+    f'syns_inte med {UNIK}. Det som bara är ifyllt eller avbrutet är inte sparat.\n'
     '- Ett nej kostar ett helt nytt bygge. Rapportera bara fel du har sett, med de exakta stegen från startsidan. Zeus '
     'gör om stegen i en ny webbläsare, och bara det som händer igen räknas.\n'
     f'- Skriv {UNIK} i namn och texter du matar in; det byts mot ett nytt ord vid varje körning. Skriv ut att det är ett '
@@ -147,11 +152,14 @@ TOOLS = [
                     'steg': {'type': 'array', 'description': 'Stegen från startsidan som visar felet, i en ny webbläsare.',
                              'items': _STEG},
                     'bevis': {'type': 'object', 'description': (
-                        'Hur Zeus ser felet efter sista steget. syns: text som inte skulle ha funnits. syns_inte: text som '
-                        'skulle ha funnits. serverfel: servern svarade 500 eller högre. skriptfel: sidans skript kraschade.'),
+                        'Hur Zeus ser felet efter sista steget. syns: text som inte skulle ha funnits. syns_inte (bara grund '
+                        'krav och tappad_data): text som skulle ha funnits. Den ska vara inskickad i stegen, stå inom '
+                        'citattecken i ordern eller, för grund krav, vara ett tal du har räknat ut. serverfel: servern '
+                        'svarade 500 eller högre. skriptfel: sidans skript kraschade. Grund krasch kräver serverfel '
+                        'eller skriptfel.'),
                         'properties': {'typ': {'type': 'string', 'enum': list(BEVIS)}, 'text': {'type': 'string'},
-                                       'antal': {'type': 'integer', 'description': 'syns: minst så många gånger, till exempel 2 '
-                                                 f'för en dubblett. Då ska texten innehålla {UNIK}.'}},
+                                       'antal': {'type': 'integer', 'description': 'syns: minst så många gånger. En dubblett av '
+                                                 f'det du skrev in kräver minst 2. Då ska texten innehålla {UNIK}.'}},
                         'required': ['typ']}},
                 'required': ['del', 'rubrik', 'grund', 'forvantat', 'hande', 'steg', 'bevis']}}},
         'required': ['prov', 'fel']}},
@@ -224,7 +232,10 @@ def bevisat(bevis, lage, unik):
     if typ == 'skriptfel':
         return bool(lage.get('skriptfel'))
     antal = _platt(lage.get('text', '')).count(_platt(bevis['text'].replace(UNIK, unik)))
-    return antal == 0 if typ == 'syns_inte' else antal >= bevis.get('antal', 1)
+    if typ == 'syns_inte':
+        return antal == 0 and _utan_mellanrum_i_tal(_platt(bevis['text'].replace(UNIK, unik))) not in _utan_mellanrum_i_tal(
+            _platt(lage.get('text', '')))
+    return antal >= bevis.get('antal', 1)
 
 
 def saknade_handlingar(logg, prov):
@@ -290,8 +301,53 @@ def ogrundat(f, kraven):
     return None
 
 
-def tolka_utlatande(inp, kraven):
-    """(prov, fel, None) eller (None, None, vad som är fel med utlåtandet)."""
+def _utan_mellanrum_i_tal(text):
+    return re.sub(r'(?<=\d) (?=\d)', '', text)
+
+
+def svagt_bevis(f, kraven):
+    """Varför beviset inte visar felet, eller None. Ett bevis som är sant även på en hel sida ger annars ett falskt nej."""
+    grund, b, steg = f['grund'], f['bevis'], f['steg']
+    if grund == 'krasch' and b['typ'] not in ('serverfel', 'skriptfel'):
+        return 'grund krasch visas med bevis serverfel eller skriptfel. Gör en knapp ingenting är grunden krav'
+    text = _platt(b['text'])
+    varden = [_platt(s['varde'] * s.get('upprepa', 1)) if s['gor'] == 'fyll_i' else '' for s in steg]
+    if b['antal'] > 1 and UNIK not in text:
+        return f'bevis med antal över 1 behöver {UNIK} i texten, annars räknas gamla rader med'
+    if grund == 'dubblett' and b['typ'] == 'syns' and any(
+            text in v or len(v) > 2 and not TAL.fullmatch(v) and v in text for v in varden):
+        minst = 1 + max(1, sum(text in v for v in varden))
+        if UNIK not in text or b['antal'] < minst:
+            return (f'en rad per ifyllt fält är ingen dubblett. Ha med {UNIK} i värdet och i texten och sätt antal till minst '
+                    f'{minst}, eller visa den felaktiga summan')
+    if b['typ'] != 'syns_inte':
+        return None
+    if grund not in ('krav', 'tappad_data'):
+        return f'grund {grund} visas inte med syns_inte. Visa med syns det felaktiga som sidan visar'
+    # Ett ifyllt fält syns inte i sidans text. En omladdning, ett sidbyte eller ett avbrott före inskickningen tömmer det.
+    ifyllt = False
+    for s, v in zip(steg, varden):
+        if s['gor'] == 'fyll_i':
+            ifyllt = ifyllt or text in v
+        elif s['gor'] in ('ladda_om', 'tillbaka', 'ga_till', 'avbryt'):
+            ifyllt = False
+        elif ifyllt and (s['gor'] == 'klicka' or s == {'gor': 'tangent', 'mal': 'Enter'}):
+            return None
+    if grund == 'krav' and TAL.fullmatch(text):
+        return None
+    if any(text in _platt(c) for c in re.findall(CITAT, kraven)):
+        return None
+    if any(text in v for v in varden):
+        return ('stegen skickar aldrig in det ifyllda, så det är inte sparat. Skicka in det med klicka eller Enter efter fyll_i, '
+                'utan omladdning, sidbyte eller avbrott emellan')
+    return ('texten i beviset syns_inte är varken inskickad i stegen, citerad i ordern eller ett uträknat tal. Visa felet med '
+            'grund krav och syns: en text som står kvar fast den borde ha bytts ut, eller det felaktiga som sidan visar')
+
+
+def tolka_utlatande(inp, kraven, svaga=None):
+    """(prov, fel, None) eller (None, None, vad som är fel med utlåtandet).
+
+    Ett fel som nekas för grunden eller beviset läggs i svaga, så att det syns även om modellen sedan tar bort det."""
     inp = inp if isinstance(inp, dict) else {}
     prov = inp.get('prov') if isinstance(inp.get('prov'), list) else []
     rader = {}
@@ -316,18 +372,18 @@ def tolka_utlatande(inp, kraven):
             if orsak:
                 return None, None, f'steget i felet "{f["rubrik"][:60]}": {orsak}'
             steg.append(rent)
-        orsak = ogrundat({**f, 'steg': steg}, kraven)
-        if orsak:
-            return None, None, f'felet "{f["rubrik"][:60]}": {orsak}'
         b = f.get('bevis') if isinstance(f.get('bevis'), dict) else {}
         text = b.get('text') if isinstance(b.get('text'), str) else ''
         antal = b.get('antal') if type(b.get('antal')) is int else 1
         if b.get('typ') not in BEVIS or b['typ'].startswith('syns') and not 2 <= len(text.strip()) <= 300:
             return None, None, 'bevis behöver typ, och text (2–300 tecken) för syns och syns_inte'
-        if antal > 1 and UNIK not in text:
-            return None, None, f'bevis med antal över 1 behöver {UNIK} i texten, annars räknas gamla rader med'
-        fel.append({'del': f['del'], 'grund': f['grund'], **{k: f[k].strip()[:400] for k in ('rubrik', 'forvantat', 'hande')}, 'steg': steg,
-                    'bevis': {'typ': b['typ'], 'text': text.strip(), 'antal': max(1, antal)}})
+        fel.append({'del': f['del'], 'grund': f.get('grund'), **{k: f[k].strip()[:400] for k in ('rubrik', 'forvantat', 'hande')},
+                    'steg': steg, 'bevis': {'typ': b['typ'], 'text': text.strip(), 'antal': max(1, antal)}})
+        orsak = ogrundat({**f, 'steg': steg}, kraven) or svagt_bevis(fel[-1], kraven)
+        if orsak:
+            if svaga is not None:
+                svaga[fel[-1]['rubrik']] = {**fel[-1], 'varfor': orsak}
+            return None, None, f'felet "{f["rubrik"][:60]}": {orsak}'
     if len(fel) > MAX_FEL:
         return None, None, f'högst {MAX_FEL} fel, de värsta'
     if {f['del'] for f in fel} != {d for d, p in rader.items() if p['resultat'] == 'fel'}:
@@ -457,6 +513,9 @@ def aterskapa(w, fel, unik, slut=float('inf'), now=time.monotonic):
     svar = w.ny(unik)
     if not svar.get('ok'):
         return False, 'startsidan öppnades inte: ' + str(svar.get('fel'))
+    if fel['steg'] and fel['grund'] != 'krav' and fel['bevis']['typ'] == 'syns' and bevisat(fel['bevis'], svar, unik):
+        return False, ('texten i beviset syns redan på startsidan, innan stegen har gjorts. Visa sparat som försvunnit med '
+                       f'syns_inte och {UNIK}, eller en knapp som inte gör något med grund krav')
     server, skript = list(svar.get('serverfel') or []), list(svar.get('skriptfel') or [])
     for n, s in enumerate(fel['steg'], 1):
         if now() >= slut:
@@ -527,8 +586,10 @@ def _korta(messages):
                 b['content'] = b['content'][:300] + ' … [förkortat]'
 
 
-def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
-    """En modellfamiljs prov. Ger {'prov', 'fel', 'obekraftade', 'logg', 'varv'} eller {'hinder': varför}."""
+def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now, svaga):
+    """En modellfamiljs prov. Ger {'prov', 'fel', 'obekraftade', 'logg', 'varv'} eller {'hinder': varför}.
+
+    svaga samlar felen som koden inte godtog, från alla familjer. De stoppar inte, men får inte försvinna."""
     logg, nekade, provat = [(START, start)], 0, {}
     messages = [{'role': 'user', 'content': text + '\n\n## Startsidan är öppen\n' + lagestext(start)}]
     for varv in range(1, MAX_VARV + 1):
@@ -539,6 +600,7 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
         if varv == MAX_VARV - 4:
             messages[-1]['content'].append({'type': 'text', 'text': 'Du har fem svar kvar. Lämna utlatande nu.'})
         _korta(messages)
+        client.svarstid_s = max(10, min(300, slut - now()))  # ett långsamt svar får inte ta leveranskvittots tid
         svar = client.create(system=SYSTEM, messages=messages, tools=TOOLS, tool_choice={'type': 'auto'},
                              max_tokens=MAX_TOKENS, las_familjer=[familj])
         content = [b for b in svar['content'] if isinstance(b, dict)]
@@ -570,12 +632,12 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
             elif c.get('name') == 'utlatande' and len(anrop) > 1:
                 ut = 'nekad: lämna utlatande i ett eget svar, när du har sett vad handlingarna gav'
             elif c.get('name') == 'utlatande':
-                prov, fel, orsak = tolka_utlatande(c.get('input'), text)
+                prov, fel, orsak = tolka_utlatande(c.get('input'), text, svaga)
                 brister = [orsak] if orsak else saknade_handlingar(logg, prov)
                 bekraftade, obekraftade = [], []
                 if not brister:
                     for f in fel:
-                        nyckel = json.dumps([f['steg'], f['bevis']], sort_keys=True)
+                        nyckel = json.dumps([f['grund'], f['steg'], f['bevis']], sort_keys=True)
                         try:
                             if nyckel not in provat:
                                 provat[nyckel] = (*aterskapa(w, f, unik(100 + len(provat)), slut, now), f)
@@ -590,9 +652,14 @@ def ett_prov(client, familj, w, start, text, unik, *, tak_sek, slut, now):
                                 'hande': f'Inget svar på {ANROP_S} sekunder. Först sågs: {f["rubrik"]}'[:400]})
                         syns, varfor, f = provat[nyckel]
                         (bekraftade if syns else obekraftade).append(f if syns else {**f, 'varfor': varfor})
-                    if bekraftade or not obekraftade or nekade >= MAX_NEKADE:
-                        return {'prov': prov, 'fel': bekraftade, 'obekraftade': obekraftade, 'logg': logg, 'varv': varv}
-                    brister = [f"felet \"{o['rubrik']}\" kunde inte återskapas: {o['varfor']}. Rätta stegen eller beviset, "
+                    svaga.update({o['rubrik']: o for o in obekraftade})
+                    # Ett fel som inte gick att återskapa visar inte att delen är provad: handlingarna krävs då som för ett ja.
+                    oprovat = [] if bekraftade else saknade_handlingar(
+                        logg, [{**p, 'resultat': 'gick'} if p['resultat'] == 'fel' else p for p in prov])
+                    if bekraftade or not obekraftade or (nekade >= MAX_NEKADE and not oprovat):
+                        return {'prov': prov, 'fel': bekraftade,
+                                'obekraftade': obekraftade if bekraftade else list(svaga.values()), 'logg': logg, 'varv': varv}
+                    brister = oprovat + [f"felet \"{o['rubrik']}\" kunde inte återskapas: {o['varfor']}. Rätta stegen eller beviset, "
                                'eller ta bort felet om det inte var ett fel' for o in obekraftade]
                     logg.append((START, w.ny(unik(200 + nekade))))
                     brister.append('webbläsaren är omstartad på startsidan')
@@ -623,7 +690,7 @@ def rapport(order, u, modell, kostnad, sekunder):
           f"Del {order['del_nr']}, försök {order['forsok']}. {len(u['logg'])} handlingar i webbläsaren, {modell}, "
           f'{kostnad:.2f} kr, {round(sekunder)} s.', '']
     ut += [f"- {PROVDELAR[p['del']]}: {namn[p['resultat']]}. {p['gjort']} Resultat: {p['visade']}" for p in u['prov']]
-    for rubrik, lista in (('Fel som Zeus återskapade', u['fel']), ('Kunde inte återskapas, stoppar inte', u['obekraftade'])):
+    for rubrik, lista in (('Fel som Zeus återskapade', u['fel']), ('Kunde inte bevisas, stoppar inte', u['obekraftade'])):
         if lista:
             ut += ['', f'### {rubrik}']
             for f in lista:
@@ -650,7 +717,7 @@ def forhinder(binar, familjer, tak_sek, tid_s):
 def prova(order, underlag, client, familjer, url, *, binar, ua='', tak_sek=MAX_SEK, tid_s=MAX_TID_S, run_id=0,
           webblasare=Webblasare, sleep=time.sleep, now=time.monotonic):
     """Provet av en publicerad del: {'utfall': 'godkand'|'underkand'|'hinder', 'motivering', 'rapport', 'fynd', 'modell',
-    'kostnad_sek', 'sekunder', 'varv'}. fynd är fel som inte gick att återskapa (bevis_saknas, 508)."""
+    'kostnad_sek', 'sekunder', 'varv'}. fynd är fel som koden inte godtog (bevis_saknas, 508)."""
     borjan, fore = now(), client.total_sek
     # Växelns nyckel för samma svar är uppdrag, klass och löpnummer; granskaren i samma körning har använt de första.
     client.calls = 1000
@@ -663,7 +730,7 @@ def prova(order, underlag, client, familjer, url, *, binar, ua='', tak_sek=MAX_S
     skal = forhinder(binar, familjer, tak_sek, tid_s)
     if skal:
         return ut('hinder', skal)
-    slut, skal = borjan + min(tid_s, MAX_TID_S), []
+    slut, skal, svaga = borjan + min(tid_s, MAX_TID_S), [], {}
     text = kravtext(order, underlag)
     for i, familj in enumerate(familjer):
         w = None
@@ -678,7 +745,8 @@ def prova(order, underlag, client, familjer, url, *, binar, ua='', tak_sek=MAX_S
             if klart:
                 return ut(klart['utfall'], klart['motivering'])
             client.modeller.clear()
-            u = ett_prov(client, familj, w, start, text, unik, tak_sek=fore + tak_sek, slut=slut, now=now)
+            u = ett_prov(client, familj, w, start, text, unik, tak_sek=fore + tak_sek, slut=slut, now=now,
+                          svaga=svaga)
         except (pb.ByggFel, WebblasarFel) as e:
             skal.append(f'{familj}: {str(e)[:200]}')
             continue
@@ -692,7 +760,7 @@ def prova(order, underlag, client, familjer, url, *, binar, ua='', tak_sek=MAX_S
         if len(modeller) != 1 or modeller[0].partition('/')[0] != familj:
             skal.append(f'{familj}: den faktiska modellen kunde inte verifieras')
             continue
-        fynd = [{'typ': 'bevis_saknas', 'text': ('Provaren såg ett fel som inte gick att återskapa: '
+        fynd = [{'typ': 'bevis_saknas', 'text': ('Provaren såg ett fel som inte kunde bevisas: '
                                                 f"{o['rubrik']} {o['hande']}")[:600]} for o in u['obekraftade']]
         return ut('underkand' if u['fel'] else 'godkand',
                   motivering(u['fel']) if u['fel'] else 'provaren använde den publicerade produkten utan att hitta fel',

@@ -1853,7 +1853,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             provad = {'utfall': 'hinder', 'motivering': 'Provaren kunde inte starta: Vercel blev inte klar med publiceringen.'}
         provad['motivering'] = skydd.dolj(provad['motivering'])
         # Publik logg: bara utfallet, aldrig vad som provades eller hittades.
-        print(f"Provaren: {provad['utfall']}, {provad.get('varv', 0)} svar, {provad.get('kostnad_sek', 0)} kr, "
+        print(f"Provaren: {provad['utfall']}, {provad.get('varv', 0)} svar, "
               f"{provad.get('sekunder', 0)} s", file=sys.stderr)
         if provad.get('rapport'):
             try:
