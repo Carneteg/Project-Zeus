@@ -178,7 +178,7 @@ def ett_steg(s):
         return ut, None
     if not isinstance(mal, str) or not mal.strip() or len(mal) > 500:
         return None, f'{gor} behöver mal'
-    ut['mal'] = mal = mal.strip()
+    ut['mal'] = mal = _unikt(mal.strip())
     if gor == 'ga_till' and not SOKVAG.fullmatch(mal):
         return None, 'mal ska vara en sökväg på produktens egen adress, till exempel /boka'
     if gor == 'tangent' and mal not in TANGENTER:
@@ -192,7 +192,7 @@ def ett_steg(s):
     if gor == 'fyll_i':
         if not isinstance(s.get('varde'), str):
             return None, 'fyll_i behöver varde (en tom text går bra)'
-        ut['varde'] = s['varde']
+        ut['varde'] = _unikt(s['varde'])
         if len(ut['varde']) * ut.get('upprepa', 1) > MAX_VARDE:
             return None, f'värdet blir längre än {MAX_VARDE} tecken'
         if any(not re.fullmatch(r'(?:.+\.)?example\.(?:com|org|net)', d.lower()) for d in EPOST.findall(ut['varde'])):
@@ -218,6 +218,11 @@ def beskriv(s):
                                             'stang': 'stäng sidan'}[s['hur']] + ' direkt'
     return {'ga_till': f'gå till {mal}', 'tangent': f'tryck {mal}', 'ladda_om': 'ladda om sidan',
             'tillbaka': 'gå tillbaka', 'vanta': 'vänta'}[gor]
+
+
+def _unikt(text):
+    """Modellen skriver ibland platshållaren med versaler; bara {unik} byts mot det nya ordet."""
+    return re.sub(re.escape(UNIK), UNIK, text, flags=re.IGNORECASE)
 
 
 def _platt(text):
@@ -373,7 +378,7 @@ def tolka_utlatande(inp, kraven, svaga=None):
                 return None, None, f'steget i felet "{f["rubrik"][:60]}": {orsak}'
             steg.append(rent)
         b = f.get('bevis') if isinstance(f.get('bevis'), dict) else {}
-        text = b.get('text') if isinstance(b.get('text'), str) else ''
+        text = _unikt(b['text']) if isinstance(b.get('text'), str) else ''
         antal = b.get('antal') if type(b.get('antal')) is int else 1
         if b.get('typ') not in BEVIS or b['typ'].startswith('syns') and not 2 <= len(text.strip()) <= 300:
             return None, None, 'bevis behöver typ, och text (2–300 tecken) för syns och syns_inte'
