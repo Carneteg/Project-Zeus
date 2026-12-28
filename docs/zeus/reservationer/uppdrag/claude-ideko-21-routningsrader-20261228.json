@@ -11,6 +11,6 @@
   "beroenden": "Kräver 038, 244 och 326 (i drift).",
   "kraver_tobias": "Merge-ja och drift-ja bundet till sha256.",
   "gren": "claude/ideko-21",
-  "pr": null,
+  "pr": 1853,
   "lage": "Byggd och testad lokalt 2026-12-28."
 }

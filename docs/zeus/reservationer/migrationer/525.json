@@ -4,5 +4,5 @@
   "gren": "claude/ideko-21",
   "syfte": "Tre modellval som aldrig kan köras (claude-code, codex, jules) tas bort ur koda-stor",
   "status": "reserverad",
-  "pr": null
+  "pr": 1853
 }
