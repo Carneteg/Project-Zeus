@@ -155,6 +155,17 @@ select pg_temp.prova('en gammal plan som ägaren sa ja till före förslaget', $
   'planen nämner kanaler%inlogg%');
 select pg_temp.prova('förslaget säger utan inloggning', $y$do $x$ begin perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], 'Lägg till inloggning.'));
   update zeus_produktforslag set vad = 'En sida utan inloggning. Inga personuppgifter sparas.' where id = (select forslag from p524); end $x$ $y$, 'planen nämner kanaler%inlogg%');
+select pg_temp.prova('förslaget räknar upp det som inte ingår', $y$do $x$ begin perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], 'Lägg till betalning.'));
+  update zeus_produktforslag set vad = 'En sida. Inga externa tjänster, t.ex. betalning eller inloggning.' where id = (select forslag from p524); end $x$ $y$, 'planen nämner kanaler%betal%');
+select pg_temp.prova('betalning efter en radbrytning', $$select pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], E'Sidan byggs.\nBetalning med kort.'))$$,
+  'planen nämner kanaler%betal%');
+select pg_temp.prova('ordet står bara i ägarens kommentar på förslaget', $y$do $x$ begin perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], 'Lägg till inloggning.'));
+  update zeus_produktforslag set agarens_kommentar = 'Ta bort inloggningen.' where id = (select forslag from p524); end $x$ $y$, 'planen nämner kanaler%inlogg%');
+select pg_temp.prova('en del byggs just nu', $y$do $x$ begin perform pg_temp.order524((select gammal from p524), 3, 'byggs', array['x'], null); end $x$ $y$, 'en del byggs just nu%');
+select pg_temp.prova('ägarens ja utan e-postadress, med kommentar', $$update zeus_agarbeslut set svar_av = 'agaren', kommentar = 'Byt riktning.' where byggplan_id = (select gammal from p524)$$,
+  'ägarens senaste ja hade en kommentar');
+select pg_temp.prova('planeringen började före ägarens senaste ja', $$update agent_tasks set created_at = now() - interval '6 days' where id = (select uppdrag from p524)$$,
+  'planeringen började före ägarens senaste ja');
 select pg_temp.prova('ett krav som säger utan inloggning får stå i planen', $y$do $x$ begin
   update zeus_produktforslag set krav = jsonb_set(krav, '{2,text}', '"Sidan fungerar \"direkt\" utan inloggning"') where id = (select forslag from p524);
   perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar "direkt" utan inloggning'])); end $x$ $y$, null);
@@ -187,6 +198,12 @@ begin
     raise exception '524: 426 godkänner inte grundfallet: %', v;
   end if;
   perform set_config('session_replication_role', 'replica', true);
+  perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil'], E'Sidan byggs.\nBetalning med kort.'));
+  v := zeus_teknisk_plan_jamfor_426(p.kort) ->> 'hinder';
+  if v is null or v not like 'planen nämner nya kanaler%betal%' then
+    raise exception '524: 426 ser inte betalning efter en radbrytning: %', v;
+  end if;
+  perform pg_temp.nya_delar(pg_temp.del(1, 10, array['Sidan fungerar i mobil']));
   perform pg_temp.zeusja(11, 'produktforslag_433: prov');
   perform pg_temp.zeusja(12, 'zeus_teknisk_omplanering_426: prov');
   perform set_config('session_replication_role', 'origin', true);

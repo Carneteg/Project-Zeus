@@ -80,7 +80,7 @@ begin$b$, $a$  ram jsonb := zeus_produktforslag_planram_433(p_projekt);
 begin$a$);
 revoke all on function public.zeus_produktforslag_planmal_433(uuid) from public, anon, authenticated, service_role;
 
-select pg_temp.byt524('public.zeus_teknisk_plan_jamfor_426(uuid)', '261fb623bc9f19252de54c981a7c081f', '564b66db13f7a658f4f366706ecac1a2',
+select pg_temp.byt524('public.zeus_teknisk_plan_jamfor_426(uuid)', '12aaa6bb3cc050091b1690b7e01e3db5', '564b66db13f7a658f4f366706ecac1a2',
 $b$'Zeus har redan godkänt två planer i rad$b$, $a$'Zeus har redan godkänt två omplaneringar i rad$a$,
 $b$  v_kedja := zeus_ja_i_rad_524(pl.project_id, v_t0);
 $b$, $a$  select count(*) into v_kedja from agent_events y
@@ -94,27 +94,25 @@ $b$, $a$ not like 'zeus_teknisk_omplanering_426%';
 $a$,
 $b$  -- k. kedjetak: högst två godkännanden i rad av 426 eller 433 utan ett annat ja på en plan eller ett förslag (524)
 $b$, $a$  -- k. kedjetak: högst två godkännanden av 426 i rad utan ett annat ja på en plan i projektet
+$a$,
+$b$  v_text_ny := zeus_texter_524(pl.delar, false);  -- 524: "\nBetalning" i JSON-text är inte ordet betalning
+$b$, $a$  v_text_ny := lower(pl.delar::text);
 $a$);
 revoke all on function public.zeus_teknisk_plan_jamfor_426(uuid) from public, anon, authenticated, service_role;
 
-select pg_temp.byt524('public.zeus_produktforslag_plan_jamfor_433(uuid)', 'e87dc84b3ad1608abc3c733b94b0604f', '6202ad1019f0c600f94763501f746371',
+select pg_temp.byt524('public.zeus_produktforslag_plan_jamfor_433(uuid)', 'c7c2abe2f0ab4fb7edefbcf0fa7348fc', '6202ad1019f0c600f94763501f746371',
 $b$zeus_teknisk_plan_kanaler_426(v_ptext)$b$, $a$zeus_teknisk_plan_kanaler_426(lower(pl.delar::text))$a$,
 $b$zeus_teknisk_plan_vardar_426(v_ptext)$b$, $a$zeus_teknisk_plan_vardar_426(lower(pl.delar::text))$a$,
 $b$  -- Inga nya värdar eller kanalord jämfört med förslaget och de planer ägaren själv har sagt ja till (426:s ordlistor).
   -- 524: det som förslaget säger nej till räknas inte som känt. Kraven prövas inte mot sig själva ("fungerar utan inloggning").
-  v_ftext := zeus_godkand_text_524(concat_ws(E'\n', f.vad, f.for_vem, f.funktioner::text, f.krav::text, f.ytor::text, f.team::text,
-                             f.agarens_kommentar,
-                             (select string_agg(y.delar::text, E'\n') from zeus_byggplaner y join zeus_agarbeslut z on z.byggplan_id = y.id
-                               where y.project_id = pl.project_id and z.svar = 'ja' and z.svar_av like '%@%'
-                                 and z.besvarad_at > f.besvarad_at)));
-  v_ptext := lower(pl.delar::text);
-  select coalesce(string_agg(x.kvar, ' '), '') into v_ptext
-    from (with recursive r(n, kvar) as (
-            select 0, v_ptext
-            union all
-            select r.n + 1, replace(r.kvar, lower(btrim(to_jsonb(btrim(f.krav -> r.n ->> 'text'))::text, '"')), ' ')
-              from r where r.n < jsonb_array_length(f.krav))
-          select kvar from r order by n desc limit 1) x;
+  v_ftext := zeus_texter_524(jsonb_build_array(f.vad, f.for_vem, f.funktioner, f.krav, f.ytor,
+                             (select jsonb_agg(y.delar) from zeus_byggplaner y join zeus_agarbeslut z on z.byggplan_id = y.id
+                               where y.project_id = pl.project_id and z.svar = 'ja' and (z.svar_av like '%@%' or z.svar_av = 'agaren')
+                                 and z.besvarad_at > f.besvarad_at)), true);
+  v_ptext := zeus_texter_524(pl.delar, false);
+  for i in 0..jsonb_array_length(f.krav) - 1 loop
+    v_ptext := replace(v_ptext, lower(btrim(f.krav -> i ->> 'text')), ' ');
+  end loop;
 $b$, $a$  -- Inga nya värdar eller kanalord jämfört med förslagets text (426:s ordlistor)
   v_ftext := lower(concat_ws(' ', f.vad, f.for_vem, f.funktioner::text, f.ingar_inte::text, f.krav::text, f.ytor::text,
                              f.team::text, f.agarens_kommentar));
@@ -141,6 +139,9 @@ $b$and y.beslutad_at > v_ja.ja_at)
      or exists$a$,
 $b$  -- Ägarens ord sedan hens senaste egna ja (524), och högst två planer i rad utan ett sådant ja
   select * into v_ja from zeus_agarens_ja_524(pl.project_id);
+  if t.created_at < v_ja.ja_at then
+    return v_info || jsonb_build_object('hinder', 'planeringen började före ägarens senaste ja');
+  end if;
   if v_ja.kommentar is not null then
     return v_info || jsonb_build_object('hinder', 'ägarens senaste ja hade en kommentar');
   end if;
@@ -163,6 +164,11 @@ $b$  -- 524 (Tobias 2026-12-28 "Bara planer med alla krav"): planen får ersätt
     return v_info || jsonb_build_object('hinder', 'planen ersätter en spärrad plan');
   end if;
   select * into g from zeus_byggplaner y where y.project_id = pl.project_id and y.id <> pl.id and y.status = 'godkand';
+  if g.id is not null and exists (select 1 from zeus_byggorder o where o.project_id = pl.project_id
+                                    and (o.status in ('byggs', 'granskas') or exists (select 1 from zeus_moln_korningar k
+                                           where k.byggorder_id = o.id and k.status in ('begard', 'startad')))) then
+    return v_info || jsonb_build_object('hinder', 'en del byggs just nu; planen skulle avbryta den');
+  end if;
   if g.id is not null then
     v_info := v_info || jsonb_build_object('ersatt_plan', g.id, 'ersatt_version', g.version);
     if exists (select 1 from zeus_byggorder o left join agent_tasks x on x.id = o.task_id
@@ -196,7 +202,7 @@ revoke all on function public.zeus_produktforslag_plan_jamfor_433(uuid) from pub
 drop function pg_temp.byt524(regprocedure, text, text, text[]);
 drop function if exists public.zeus_selftest_plan_ersatter_plan_524();
 drop function if exists public.zeus_forslag_kravstycke_524(uuid);
-drop function if exists public.zeus_godkand_text_524(text);
+drop function if exists public.zeus_texter_524(jsonb, boolean);
 drop function if exists public.zeus_forslag_ram_524(uuid);
 drop function if exists public.zeus_ja_i_rad_524(uuid, timestamptz);
 drop function if exists public.zeus_agarens_ja_524(uuid);
