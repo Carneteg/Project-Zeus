@@ -578,15 +578,17 @@ class ForenkladBryggaResor:
         self.assertEqual(rubrik.inner_text(), 'Modellerna Zeus använder')
         self.assertEqual(p.locator('[data-zn-vy]').all_inner_texts(), ['AI-modeller', 'Projekt', 'Roller'])
         self.assertEqual(p.locator('.zn-text b').all_inner_texts(), ['OpenAI', 'Moonshot', 'DeepSeek', 'Mistral', 'Jev', 'Gemini', 'Xiaomi MiMo', 'Anthropic'])
-        # Bara modellen med ett anrop igång rör sig. Överhoppade anrop och anrop äldre än sju dagar är inget arbete.
-        self.assertEqual(p.locator('.zn-nod.arbetar').evaluate_all('l=>l.map(e=>e.dataset.znNod)'), ['m:openai'])
-        self.assertEqual(p.locator('.zn-hub').inner_text().split('\n')[-1], '1 modell arbetar')
+        # En reservation är inte ett kvitto på att anropet har startat.
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
+        self.assertIn('Aktiva modeller kan inte verifieras', p.locator('.zn-hub').inner_text())
+        self.assertIn('Reserverat – start ej bekräftad', p.locator('[data-zn-nod="m:openai"]').inner_text())
+        self.assertEqual(self._zeus_val(p, 'm:openai')['Klara anrop, 7 dagar'], '1')
         a = self._zeus_val(p, 'm:anthropic')
         self.assertEqual((a['Klara anrop, 7 dagar'], a['Kostnad, 7 dagar'].replace('\u00a0', ' '), a['Modeller']), ('2', '12 kr', 'claude-a, claude-b'))
         self.assertEqual(self._zeus_val(p, 'm:gemini')['Kostnad, 7 dagar'].replace('\u00a0', ' '), '2 kr')
         self.assertEqual(self._zeus_val(p, 'm:mistral')['Kostnad, 7 dagar'], 'Okänd')
         d = self._zeus_val(p, 'm:deepseek')
-        self.assertEqual((d['Senast använd'], d['Klara anrop, 7 dagar'], d['Modeller']), ('Inte de senaste 7 dagarna', '0', 'Flash'))
+        self.assertEqual((d['Senast bekräftat anrop'], d['Klara anrop, 7 dagar'], d['Modeller']), ('Inget de senaste 7 dagarna', '0', 'Flash'))
         p.click('[data-zn-vy="p"]')
         self.assertEqual(rubrik.inner_text(), 'Var projekten är')
         self.assertEqual(p.locator('.zn-kolumner section h2').all_inner_texts(), ['Idé', 'Analys', 'Bygge', 'Marknad'])
@@ -607,6 +609,26 @@ class ForenkladBryggaResor:
                 self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd + 1)
         self.assertFalse(errors, errors)
 
+    def test_zeus_kundvag_foljer_valt_projekt(self):
+        p, errors = self._zeus(fore="""()=>{
+          const d=window.__ckD, id=window.__ckU;
+          d.board_projects.find(r=>r.id===id(9)).slug='elpriskollen';
+          d.board_projects.find(r=>r.id===id(10)).slug='lokal-pantinsamling';
+          const rad=d.zeus_projekt_drift[0];
+          rad.url='https://zeus-elpriskollen.vercel.app/';
+          d.zeus_projekt_drift.push({...rad,project_id:id(10)});
+        }""")
+        p.click('[data-zn-vy="p"]')
+        info = p.locator('.zn-info')
+        self._zeus_val(p, 'p:' + self._pid(p))
+        link = info.get_by_role('link', name='Öppna tjänsten')
+        self.assertEqual(link.get_attribute('href', timeout=3000), 'https://zeus-elpriskollen.vercel.app/')
+        self.assertIn('Aktuell kundversion ej verifierad', info.inner_text())
+        self._zeus_val(p, 'p:' + p.evaluate('window.__ckU(10)'))
+        self.assertEqual(link.count(), 0)
+        self.assertIn('Det som testas', info.inner_text())
+        self.assertFalse(errors, errors)
+
     def test_zeus_omlasning_behaller_val_och_fokus(self):
         p, errors = self._zeus()
         p.click('[data-zn-nod="m:openai"]')
@@ -617,9 +639,11 @@ class ForenkladBryggaResor:
         self.assertTrue(p.evaluate('window.__nod.isConnected'))
         p.evaluate("()=>{const r=window.__ckD.zeus_vaxel_log.find(r=>r.status==='reserverad');r.status='klar'}")
         p.evaluate(LAS_NU)
-        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        p.wait_for_function("""!document.querySelector('[data-zn-nod="m:openai"]').innerText.includes('Reserverat')""")
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
         self.assertEqual(p.evaluate('document.activeElement.dataset.znNod'), 'm:openai')
-        self.assertIn('Ingen arbetar nu', p.locator('.zn-hub').inner_text())
+        self.assertEqual(self._zeus_val(p, 'm:openai')['Klara anrop, 7 dagar'], '2')
+        self.assertIn('Aktiva modeller kan inte verifieras', p.locator('.zn-hub').inner_text())
         self.assertFalse(errors, errors)
 
     def test_zeus_puls_foljer_lasningen_med_markoren_i_faltet(self):
@@ -627,15 +651,18 @@ class ForenkladBryggaResor:
         p.fill('#znText', 'En påbörjad text')
         p.evaluate("()=>{window.__ckD.zeus_vaxel_log.find(r=>r.status==='reserverad').status='klar'}")
         p.evaluate(LAS_NU)
-        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        p.wait_for_function("""!document.querySelector('[data-zn-nod="m:openai"]').innerText.includes('Reserverat')""")
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
         self.assertEqual(p.evaluate("[document.activeElement.id,document.activeElement.value]"), ['znText', 'En påbörjad text'])
         self.assertFalse(errors, errors)
 
     def test_zeus_puls_stannar_nar_lasningen_stannat(self):
         p, errors = self._zeus()
-        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 1)
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
+        self.assertIn('Reserverat – start ej bekräftad', p.locator('[data-zn-nod="m:openai"]').inner_text())
         p.evaluate("()=>{window.__ckHang={zeus_vaxel_log:true};const f=Date.now;Date.now=()=>f()+61000}")
-        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        p.wait_for_function("""!document.querySelector('[data-zn-nod="m:openai"]').innerText.includes('Reserverat')""")
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
         self.assertIn('Vad som pågår nu är okänt', p.locator('.zn-info').inner_text())
         self.assertIn('Okänt vem som arbetar', p.locator('.zn-hub').inner_text())
         self.assertFalse(errors, errors)
