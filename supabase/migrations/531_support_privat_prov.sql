@@ -182,14 +182,14 @@ begin
   -- Hela fältet ska vara koden. Text runt den kan säga tvärtom, så allt annat är ett slutligt hinder.
   v_kod := case when s.klass in ('fraga', 'onskemal') and s.utlatande in ('GODKANN', 'ANDRA')
                 then substring(btrim(s.intern_atgard, E' \t\r\n') from '^ATGARD:(frigor_hamtning|ingen)$') else 'ingen' end;
-  -- Ett hinder som svepet i 417 tar om (samma villkor och tidsgräns) pågår fortfarande. Alla andra hinder är slutliga.
+  -- Ett hinder som svepet i 417 tar om (samma villkor och tidsgräns) pågår fortfarande. Alla andra hinder är slutliga,
+  -- även STOPPA: rådslaget nekar ett pausat projekt.
   v_lage := case
     when s.status = 'klar' and v_kod is not null then 'klar'
     when s.status in ('ny', 'klassas', 'granskas', 'radslag') then 'pagar'
     when s.status = 'hinder' and s.created_at > now() - interval '2 days'
       and ((s.klass is null and s.agent_task is null)
-           or (s.klass in ('fraga', 'bugg', 'onskemal') and s.chef_task is null and s.utlatande is null)
-           or (s.utlatande = 'STOPPA' and s.radslag_id is null)) then 'pagar'
+           or (s.klass in ('fraga', 'bugg', 'onskemal') and s.chef_task is null and s.utlatande is null)) then 'pagar'
     else 'hinder' end;
   return jsonb_build_object(
     'lage', v_lage, 'atgard', case when v_lage = 'klar' then v_kod end, 'svar', case when v_lage = 'klar' then s.slutligt_svar end);

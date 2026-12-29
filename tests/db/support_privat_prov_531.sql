@@ -72,7 +72,7 @@ begin
       ('fraga', 'ATGARD:frigor_hamtning ska INTE göras, tiden har inte gått ut', 'ANDRA', 'hinder', null),
       ('fraga', E'ATGARD:frigor_hamtning\ninte', 'GODKANN', 'hinder', null),
       ('fraga', 'ATGARD:frigor_hamtning', 'ANDRA', 'klar', 'frigor_hamtning'),
-      ('fraga', 'ATGARD:frigor_hamtning', 'STOPPA', null, null),
+      ('fraga', 'ATGARD:frigor_hamtning', 'STOPPA', 'hinder', null),
       ('bugg', 'ATGARD:frigor_hamtning', 'GODKANN', 'hinder', null)) x(klass, atgard, utlatande, lage, vantad) loop
     ref := gen_random_uuid();
     perform zeus_support_prov_lamna_531(prov, hemlig, ref);
@@ -88,8 +88,7 @@ begin
       || jsonb_build_object('utlatande', r.utlatande, 'text', 'Du kan välja en ny tid.', 'motivering', 'Prov 531.')::text || E'\n```'
      where id = s.chef_task;
     svar := zeus_support_prov_svar_531(prov, hemlig, ref);
-    if r.lage is not null and svar ->> 'lage' is distinct from r.lage or svar ->> 'atgard' is distinct from r.vantad
-       or (r.lage is null and svar ->> 'lage' = 'klar') then
+    if svar ->> 'lage' is distinct from r.lage or svar ->> 'atgard' is distinct from r.vantad then
       raise exception '531: % % % gav %', r.klass, r.atgard, r.utlatande, svar;
     end if;
   end loop;
