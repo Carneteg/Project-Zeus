@@ -1,6 +1,6 @@
 # Project Zeus: arbetsregler
 
-Gäller Claude, Codex, Dot och varje annan assistent eller bot i repot. Tidigare text ligger ordagrant i [arkivet](docs/zeus/arkiv/styrtext-2026-12/README.md) och styr inte. Tobias beslut, med hans egna ord, står i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Senaste ägarbeslut gäller i den fråga det ändrar.
+Gäller Claude, Codex, Dot och varje annan assistent eller bot i repot. Tidigare text ligger ordagrant i [arkivet](docs/zeus/arkiv/styrtext-2026-12/README.md) och styr inte. Tobias beslut, med hans egna ord, står i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Orden bakom ändringarna 2026-12-07 och 2026-12-16 står i arkivets AUTONOMI.md och AGENTS.md. Senaste ägarbeslut gäller i den fråga det ändrar.
 
 **Mål:** Zeus styr projektportföljen och tar varje beställt projekt från godkända krav till verifierad leverans. GitHub `main` och Supabase `zxxxmxrhvhxpvgqebqhb` (G0) är enda sanningen.
 

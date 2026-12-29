@@ -8,7 +8,7 @@
 
 | Roll | Ansvar |
 | --- | --- |
-| Tobias, ägare | Sätter mål, budget och mandat. Beslutar om väsentligt ändrad omfattning, pengar och budgettak, ny åtkomst, externa åtaganden, materiell risk och övriga ägarreserverade frågor enligt [AGENTS.md, kanon 2026-12-01 punkt 5](../../../../AGENTS.md#kanon-2026-12-01-tekniska-blockers-löser-zeus-affärsbeslut-tar-tobias). |
+| Tobias, ägare | Sätter mål, budget och mandat. Beslutar om väsentligt ändrad omfattning, pengar och budgettak, ny åtkomst, externa åtaganden, materiell risk och övriga ägarreserverade frågor enligt [AGENTS.md, kanon 2026-12-01 punkt 5](AGENTS.md#kanon-2026-12-01-tekniska-blockers-löser-zeus-affärsbeslut-tar-tobias). |
 | Zeus, portfölj-vd | Prioriterar mellan projekt och avropar behöriga modeller genom Växeln. Äger eskalerade tekniska hinder och rättningar av gemensam infrastruktur. Delegerar projektets utförande via projekt-vd och följer upp tills resultatet är verifierat. |
 | Projekt-vd (projektledare i kod och äldre text) | Äger utförandet i sin projektcell: samordnar produktutveckling, marknad, försäljning, teknisk drift och support enligt mandat och produktens behov. Löser lokala hinder, rapporterar blockerande avvikelser till Zeus och återrapporterar med bevis. |
 | Teknisk drift per projekt | Bevakar datakällornas färskhet och fel, tjänstens tillgänglighet och aktiv release. Upptäcker och kvitterar incidenter, stoppar berörd release när det behövs, återställer till senast verifierad version inom mandatet och verifierar att funktionen och data är stabila efteråt. |

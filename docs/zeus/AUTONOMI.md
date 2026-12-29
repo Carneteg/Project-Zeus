@@ -1,6 +1,6 @@
 # Zeus autonomi: vem beslutar vad
 
-Överordnad styrregel, beslutad av Tobias 2026-11-05 och ändrad 2026-11-06, 2026-11-25, 2026-12-01 och 2026-12-07. Den gäller före UPPDRAG.md, ZEUS-UPPDRAG.md, planer och specifikationer. Senare ägarbeslut går före i den fråga de ändrar. Hans ord står i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md), och den fulla äldre texten i [arkivet](arkiv/styrtext-2026-12/AUTONOMI.md). Bara Tobias ändrar filen.
+Överordnad styrregel, beslutad av Tobias 2026-11-05 och ändrad 2026-11-06, 2026-11-25, 2026-12-01 och 2026-12-07. Den gäller före UPPDRAG.md, ZEUS-UPPDRAG.md, planer och specifikationer. Senare ägarbeslut går före i den fråga de ändrar. Hans ord står i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md), och den fulla äldre texten, även orden från 2026-12-07, i [arkivet](arkiv/styrtext-2026-12/AUTONOMI.md). Bara Tobias ändrar filen.
 
 ## Tre beslutsklasser
 
