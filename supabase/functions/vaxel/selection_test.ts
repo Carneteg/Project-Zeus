@@ -152,7 +152,8 @@ Deno.test('G0 2026-12-02: ett innehållsomdöme (styrflagga, underkänt format) 
   const req={messages:[{role:'user',content:'x'}],max_tokens:100};
   const rad=(fel:string,task:string)=>({id:'r1',provider:'openai',model:'gpt-6-luna',workspace_id:'ws',klass:'skriva',
     status:'fel',created_at:'2026-12-02T17:50:00Z',tokens_out:10,kostnad_sek:0.01,godkand:null,fel,task_id:task});
-  for (const fel of ['governance_escalation: [GOVERNANCE_FLAG] Regel: x','gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block']) {
+  for (const fel of ['governance_escalation: [GOVERNANCE_FLAG] Regel: x','gpt-6-luna: ogiltigt strukturerat svar: inget JSON-block',
+    'claude-fable-5-2: modellen avböjde (stop_reason refusal)']) {
     const annat=assess(route,price,{history:[rad(fel,'t1')],active:0,blocker:null,task_id:'t2'},req,'ws','skriva',now);
     assert.equal(annat.eligible,true,fel);
     const samma=assess(route,price,{history:[rad(fel,'t1')],active:0,blocker:null,task_id:'t1'},req,'ws','skriva',now);

@@ -170,10 +170,10 @@ function ritaKorstatus(d){
 function ritaFelko(d){
  if(d.felko.fel)return kortFel('Fastnade uppdrag',d.felko.fel,'felko');
  const r=d.felko.data,n=driftFelkoN(d);
- return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+esc(alText(n,'okänt antal'))+'</h2><p class="dampad">Båda arbetsytorna. Kör igen köar uppdraget med räknaren nollställd; tidigare kostnad ligger kvar.'
+ return '<section class="kort" id="felko"><h2>Fastnade uppdrag · '+esc(alText(n,'okänt antal'))+'</h2><p class="dampad">Kör igen startar om uppdraget. Avfärda avbryter det för gott.'
   +(n===null||r.length<n?' Listan visar de '+r.length+' senaste'+(n===null?'; antalet är okänt.':' av '+n+'.'):'')+'</p>'
-  +(r.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Fastnade uppdrag"><table class="tabell"><thead><tr><th>Uppdrag</th><th>Försök · kostnad</th><th>Senaste fel</th><th>Fastnade</th><th>Åtgärd</th></tr></thead><tbody>'
-   +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(x.mal||x.id)+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(x.felko_orsak)+(x.senaste_fel?'<br><span class="dampad">'+esc(x.senaste_fel)+'</span>':'')+'</td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
+  +(r.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Fastnade uppdrag"><table class="tabell"><thead><tr><th>Uppdrag</th><th>Försök · kostnad</th><th>Vad som stannade</th><th>Fastnade</th><th>Åtgärd</th></tr></thead><tbody>'
+   +r.map(x=>'<tr data-felko-rad="'+esc(x.id)+'"><td><span class="chip '+(x.arbetsyta==='zeus'?'zeus':'projekt')+'">'+esc(x.arbetsyta||'okänd')+'</span> '+esc(uppdragTitel(x.mal))+'</td><td class="num">'+esc(x.forsok)+' · '+kr(x.cost_sek)+'</td><td>'+esc(stoppText(x.senaste_fel))+' '+esc(korIgenText(x.felko_orsak,x.senaste_fel))+'<details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Orsak:</span> '+esc(x.felko_orsak)+(x.senaste_fel?'\n<span class="dampad">Fel:</span> '+esc(x.senaste_fel):'')+'</p><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(x.mal||'–')+'</p><p class="dampad">Id <code>'+esc(x.id)+'</code></p></details></td><td class="dampad">'+esc(tid(x.felko_at))+'</td>'
     +'<td><div class="rad"><button type="button" data-felko="'+esc(x.id)+'" data-atgard="kor_igen">Kör igen</button><button type="button" data-felko="'+esc(x.id)+'" data-atgard="avfarda">Avfärda</button></div></td></tr>').join('')
    +'</tbody></table></div>':'<p class="dampad">Inga uppdrag har fastnat.</p>')+'<p class="dampad" role="status" id="felkoStatus"></p></section>';
 }

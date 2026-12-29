@@ -10,7 +10,7 @@
 // svar aldrig försvinner tyst. Databasen kan inte ta tillbaka ett sparat svar, så efter det finns ingen Ångra.
 // Inte nu fäller bara ihop kortet till i morgon i den här webbläsaren. Frågan är obesvarad och räknas fortfarande.
 const IDAG_ANGRA_MS=10000,IDAG_INTE_NU='zeus.idag.intenu';
-let idagData=null; // {kalla,b,tak,fib,lev}: senaste läsningen, så att kortet kan ritas om utan en ny läsning
+let idagData=null; // {kalla,b,tak,fib,lev,planer}: senaste läsningen, så att kortet kan ritas om utan en ny läsning
 const idagSvar=new Map(),idagUtkast=new Map(),idagFel=new Map(); // per kort: svar på väg, kommentar, senaste fel
 const IDAG_EJ_SPARAT='Svaret kunde inte bekräftas. Uppdatera sidan och kontrollera frågan innan du svarar igen.';
 // Styrelsens domsord (41, BESLUT_DOM) som råd när frågan saknar en egen rekommendation.
@@ -38,7 +38,9 @@ function idagKort(r,d=idagData){
  if(ko&&ko.kalla==='agarbeslut'){
   const vid=beslutVid.get(koId)||{},k=beslutKlartext(ko,vid.rad),baslinje=beslutBaslinje.has(koId)&&!beslutRapportLast.has(koId);
   const s=beslutSammanfattning(k.varfor),belopp=ko.belopp_sek!=null?'Belopp: '+kr(ko.belopp_sek)+'.':'';
-  return {plats:projekt,fraga:k.rubrik,varfor:[s.kort,belopp].filter(Boolean).join(' '),ja:k.ja,nej:k.nej,rad:k.rek||IDAG_DOM[s.dom]||'',helText:vid.detaljer||'',kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
+  // En byggplan visas som bild bredvid den plan som gäller i dag (52d), så att det syns vad ett Ja stoppar.
+  const plan=vid.byggplan?planBeslut(d?.planer?.get(vid.rad?.project_id),vid.rad?.byggplan_id):null;
+  return {plats:projekt,fraga:k.rubrik,varfor:[s.kort,belopp].filter(Boolean).join(' '),bild:plan?.bild||'',ja:plan?.foljd?.ja||k.ja,nej:plan?.foljd?.nej||k.nej,rad:k.rek||IDAG_DOM[s.dom]||'',helText:vid.detaljer||'',kommentar:'Kommentar (valfri)',detaljId:koId,stanna:beslutStanna.has(koId),rapportId:baslinje?koId:'',
    jaStopp:baslinje?'Läs hela rapporten innan du svarar Ja.':beslutOlast.has(koId)?'Hela frågan kunde inte läsas, så Ja är spärrat. Uppdatera sidan.':'',
    varning:(svar,text)=>beslutPlanVarning(koId,svar,text)?BESLUT_PLAN_VARNING:'',
    hinder:(svar,text,stanna)=>beslutHinder(koId,svar,text,stanna),skicka:(svar,text,stanna,visa)=>beslutSkicka(koId,svar,text,stanna,visa),kvitto:vid.rad?.fragat_av==='driftfraga'?svar=>svar==='ja'?'Ja sparat. Claude installerar ändringen, men inte direkt.':'Nej sparat. Inget ändras.':beslutKvitto};
@@ -90,6 +92,7 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
   +'<div class="idag-knappar">'+(k.andra?knapp('andra','Be om ändringen','idag-tyst'):'')+(k.stanna?knapp('stanna','Ja, och stanna efter denna del','idag-tyst',k.jaStopp?' disabled':''):'')
   +(k.detaljId?knapp('detaljer','Alla detaljer','idag-tyst'):'')+'</div></details>':'';
  return topp+(k.varfor?'<p class="idag-varfor">'+esc(k.varfor)+'</p>':'')
+  +(k.bild||'')
   // Ett formulär (bygggodkännandet) har egna svarsknappar.
   +'<div class="idag-betyder">'+(k.skicka||k.form?rad('ja','Ja',k.ja)+rad('nej','Nej',k.nej):rad('utan','Om ja',k.ja)+rad('utan','Om nej',k.nej))+rad('rad','Råd',k.rad)+'</div>'
   +(k.form?'<div class="idag-form" data-idag-version="'+esc(k.version||'')+'">'+k.form+'</div>':'')

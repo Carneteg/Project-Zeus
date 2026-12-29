@@ -3322,8 +3322,8 @@ def make_vaxel_client(client, task, exekverare=None):
         if projektledare is None or vaxel.projektledare_id is not None:
             byggplan = bool(BYGGPLAN_HUVUD.match(task["goal"]))
             vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug, byggplan)
-        # Prov 2026-12-12 (Växeln core.ts kritiskSkrivaProv): ett omförsök efter ett nekat eller stoppat planförslag
-        # (stycket "Omförsök (356): " som 356/409 lägger till i målet) räknas som ett underkänt försök, så att Växeln går direkt till toppklassen.
+        # Ett omförsök efter ett nekat eller stoppat planförslag (stycket "Omförsök (356): " som 356/409 lägger till i
+        # målet) räknas som ett underkänt försök. Växeln väljer samma modell ändå (core.ts PLANERINGSMODELL).
         if OMFORSOK_MARKOR in task["goal"] and not vaxel.underkannanden:
             vaxel.underkannanden = 1
     return vaxel

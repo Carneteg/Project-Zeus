@@ -1627,6 +1627,24 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   när inget larm väntade eller dygnets två platser är slut. 403 är fel ringnyckel, 503 att en hemlighet saknas eller att
   mottagaradressen har fel form, och 502 att mejltjänsten eller databasen svarade med fel.
 
+## 2026-12-26: provarloopen (514)
+- En modell som letar fel hittar fel även i en hel produkt. Första rundan underkände den hela sidan 3 av 3 gånger (två
+  avsiktliga bokningar kallades dubblett). Prova alltid mot en hel produkt flera gånger, inte bara mot trasiga, och låt
+  koden kräva grund, ordagrant citat och återskapade steg.
+- Playwrights `networkidle` är redan uppfyllt efter första laddningen, så "Sparar…" lästes som slutläge. Räkna egna
+  pågående anrop i stället.
+- Vercel bygger inte förhandsversioner för grenar som Zeus app pushar (BLOCKED). Räkna inte med en förhandsadress.
+- Växelns idempotensnyckel är uppdrag, klass och löpnummer. Två roller med samma klass i samma körning behöver skilda
+  löpnummer, annars får den andra rollen den förstas svar.
+- 481:s startgrind stoppar även rättningsordrar i databasprov med påhittade projekt. Stäng av triggern i provets transaktion.
+- Playwrights `route()` ser bara den första adressen. En 303 till en annan värd gick igenom spärren tills Chromes egen Fetch
+  (CDP) användes. Prova alltid omdirigeringar, inte bara direkta länkar (granskningen av #1807).
+- Ett prov som är rött även på main lokalt är inte därmed harmlöst. `test_nightly_isolation` kräver Docker och kan därför
+  aldrig bli grönt i molnmiljön, men på GitHub visade det ett verkligt fel: en ny migration vars krav saknas i provets gamla
+  bas ska listas med skäl i `docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py`.
+- Listan över undantag finns på två ställen: även `tests/db/selftest.sh`. 514 saknades där, och databaskedjan hade fallit först
+  vid inläggningen, eftersom kedjan bara körs med etiketten.
+
 ## 2026-12-26: krav som en annan del av planen bygger
 - Byggaren och granskaren såg en order, inte planen. "Inga annonser utan inbjudan" (annonserna byggs i nästa del) blev därför ett
   sakfel, och byggaren stoppade i rättningen eftersom filerna inte fick ändras. Ordern visar nu planens övriga delar.
@@ -1695,3 +1713,45 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Prov av en trigger på leveranskvittot ska följa molnets ordning: kvittot blir klart medan uppdraget fortfarande är `running`, och
   `completed_at` sätts efteråt. Provet satte tiden först, så en jämförelse med null syntes inte. Projektbygget hade då stått kvar
   som "bygger" för alltid, eftersom triggern bara körs en gång (517, runda 4).
+
+## 2026-12-27: en omstart lönar sig bara när något har ändrats
+- Av Pants stopp i plan 12 gav en omstart utan ny kunskap samma stopp igen (låsta prov, målytor, röda kravprov). Den lönade sig
+  när felet var nytt för byggaren eller när orsaken i Zeus var rättad. Samma regel gäller en omstart för hand.
+- Registrera ingreppet (zeus_ingrepp_registrera) med orderns id och PR-nummer först när rättningen gäller i drift. Från 521
+  är den raden det som startar om delen, så en för tidig rad bränner delens enda omstart.
+
+## 2026-12-27: en modell som inte står i routningen kan inte provas igen
+- Ett enda fel från leverantören stänger modellens anslutning, och kontrollprovet som öppnar den igen kräver en rad i
+  `zeus_routing`. En modell som väljs i Växelns kod måste därför godtas i `zeus_modellanslutning_prov_tillaten` och i Växelns egen
+  kontroll av provet. Annars går arbetet tyst över till reserven för gott.
+- Dygnspottarna räknar namngivna modeller. Byts modellen för kritisk planering ska pottarna och spärren få den nya modellen i
+  samma ändring, annars går kostnaden utanför taket.
+
+## 2026-12-28: mallen kan inte väljas efter en plan som inte finns, och `!/api/` bygger inga funktioner
+- Repot skapas före projektets första plan (383). Det som beror på planen (databas, funktioner) måste därför läggas in när ordern
+  byggs, inte när repot skapas.
+- `.vercelignore` med `/*` följt av `!/api/` gav noll funktioner i `vercel build`; `!/api` gav dem. Prova en mall med Vercels eget
+  byggverktyg (`vercel build` med en påhittad `.vercel/project.json` räcker), inte bara med egna textprov.
+- En modell som ska döma om koden uppfyller ett krav måste se koden utan luckor. Rader som doldes för provskribenten (`export const`)
+  gjorde att domaren inte såg priset och sade nej. Pröva domaren både mot rätt kod och mot kod med inlagda fel.
+
+## 2026-12-28: en ny sorts stopp måste läggas in överallt där stopptexten läses
+- Databasen skiljer stoppen åt på textens inledning ("Granskaren: Sakfel", "K1 stoppar"). Provarens "Provaren: ..." lades till i molnet
+  (514) utan att frågan till ägaren (508, 513, 515) och omstarten (521) kände igen den. Sök efter de gamla inledningarna i alla
+  funktioner i G0 (`pg_proc.prosrc`) när en ny läggs till, och pröva ordningen mellan stoppen, inte bara varje stopp för sig (523).
+- Handvalda fall missade att ett rättat, nyare fel dolde ett äldre orättat. Kör alla ordningar av tre stopp mot två fasta regler i
+  stället: det är billigt i databasen (1 728 ordningar på sex sekunder) och hittar det direkt.
+
+## 2026-12-28: en ordlista kan inte lova att något nytt alltid fångas (524)
+- Innan en spärr lättas: kör den färdiga regeln mot de verkliga fallen, inte en skiss. När bara den första spärren togs bort släpptes
+  inget fall igenom, för nästa spärr tog över. Den färdiga regeln hade sparat 1 av 24 kort.
+- Pröva löftet med formuleringar som byggaren inte har sett. Tre granskningar lade till ord; den fjärde provade 242 nya fraser och
+  200 släpptes, även en ny betaltjänst vid namn. Bygg ett sådant prov före den första granskningen.
+- Liten vinst och en risk som ägaren uttryckligen har undantagit: lämna tillbaka valet till ägaren i stället för att laga listan.
+
+## 2026-12-29: en borttagen routningsrad kan göra ett annat provs mutation osynlig (525 och 287)
+- 525 var grön i sitt eget prov, men databaskedjans grund föll i `tests/db/startvag_287.sql`, mutation E4. Självtestet för 287 var
+  grönt. Mutationen syntes bara när väg 1 fanns i två byggklasser, och ordningen i `koda-stor` avgjorde vilken väg som blev etta.
+- Ett mutationsprov ska själv ställa fram det läge som mutationen behöver, och visa att självtestet är grönt i det läget före mutationen.
+- Ändras rader i `zeus_routing`: kör `SELFTEST_DEL=grund` lokalt på ett tomt kluster före etiketten. 276–302 körs sist, efter
+  nummerordningen, så provet för den egna migrationen hittar inte felet.

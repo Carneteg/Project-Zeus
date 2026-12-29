@@ -55,7 +55,7 @@ function kartaKortLage(d,D){
   if(n===null)ut.lage=okand('Felköns antal',{fel:D.agarlage?.fel||'källan zeus_agarlage'});
   else if(D.felko.fel&&n)ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön. Listan kunde inte läsas ('+D.felko.fel+').'};
   else if(n){const f0=D.felko.data?.[0];ut.lage={niva:'fel',text:n+' uppdrag har fastnat i felkön.'};
-   ut.fel=[{vad:n+' uppdrag kom inte vidare efter alla omförsök.'+(f0?' Senast: '+String(f0.mal||f0.id).slice(0,120)+'.':''),
+   ut.fel=[{vad:n+' uppdrag kom inte vidare efter alla omförsök.'+(f0?' Senast: '+uppdragTitel(f0.mal)+'.':''),
     nasta:'Stoppvakten frågar dig om varje fastnat uppdrag i beslutskön. Svara där, eller öppna felkön i Läge och drift och välj Kör igen.'}];}
   else ut.lage={niva:'ok',text:'Inga uppdrag har fastnat.'};
  }else if(k==='instr'){

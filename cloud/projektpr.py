@@ -51,7 +51,9 @@ from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
+from cloud import grund as gr  # noqa: E402
 from cloud import kravprov as kpm  # noqa: E402
+from cloud import provare as pvm  # noqa: E402
 
 KORNING = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
 SHA = re.compile(r'^[0-9a-f]{40}$')
@@ -111,7 +113,9 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_felko_krav_spara_419',
        # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
        'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441',
-       'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466')
+       'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
+       # 514: provarens krav (null när provarloop.aktiv är av).
+       'zeus_provarloop_underlag_514')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -374,6 +378,10 @@ INGEN_CI = 'ingen CI: projektet har ingen CI som kördes på PR:en; det räknas 
 # Den läses med publiceringens nyckel (statuses: read); ingen Vercel-nyckel behövs.
 PUBLICERING_VANTA_S = 4 * 60
 PUBLICERING_INTERVALL_S = 20
+# 514: minuter av jobbets tidsgräns som provaren inte får använda: installationen före körningen och leveranskvittot efter.
+JOBBSTART_MIN = 3
+EFTER_PROVET_MIN = 5
+EFTER_BYGGET_MIN = 12  # CI, granskning, merge och publicering
 VERCEL_STATUS = re.compile(r'Vercel(?: [–-] (.{1,100}))?')
 PRODUKTIONSADRESS = re.compile(r'https://(zeus-[a-z0-9][a-z0-9-]{1,28}[a-z0-9]\.vercel\.app)/?')
 # 376: webbläsarprovet öppnar adressen med markören, så att sajtens zeus-besok.js (091) sparar en sidvisning som
@@ -427,6 +435,38 @@ def priser_i_dom(dom):
     text = html.unescape(re.sub(r'(?s)<[^>]*>', ' ', text))
     traffar = [re.sub(r'\s+', ' ', m.group(0)).strip()[:80] for m in PRIS.finditer(text)]
     return len(traffar), traffar[:5]
+
+
+def vanta_deploy(gh, sha, slug, *, sleep=time.sleep, vanta_s=PUBLICERING_VANTA_S, intervall_s=PUBLICERING_INTERVALL_S):
+    """Väntar in Vercels produktionsdeploy av sha. Ger det sista läget (vercel_lage)."""
+    lage = None
+    varv = max(1, int(vanta_s // max(1, intervall_s)) + 1)
+    for i in range(varv):
+        lage = vercel_lage(gh, sha, slug)
+        if lage in ('klar', 'fel'):
+            break
+        if i < varv - 1:
+            sleep(intervall_s)
+    return lage
+
+
+def provarunderlag(db, order, *, sleep=time.sleep):
+    """514: kraven provaren ska pröva, eller None när provarloopen är av."""
+    try:
+        aktiv = db.installning('provarloop.aktiv')
+    except Avbruten:
+        raise
+    except Exception:  # noqa: BLE001  ett tillfälligt läsfel ska inte stoppa en del när provarloopen är av
+        sleep(5)
+        aktiv = db.installning('provarloop.aktiv')
+    if aktiv is not True:
+        return None
+    u = db.rpc('zeus_provarloop_underlag_514', {'p_order': order['order_id']})
+    if u is None:  # stängdes av mellan de två läsningarna
+        return None
+    if not isinstance(u, dict) or not isinstance(u.get('delar'), list):
+        raise pb.ByggFel('provarunderlaget har fel form')
+    return u
 
 
 # 400: fakta om sidan för vilken projekttyp som helst. Databasen avgör ur projektets egna kriterier vilka som krävs
@@ -850,14 +890,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         return utfall('okand_sha', 'merge-commiten är okänd; inget leveranskvitto')
     last = order.get('_last_commit')
     last = last if isinstance(last, str) and SHA.fullmatch(last) else None
-    lage = None
-    varv = max(1, int(vanta_s // max(1, intervall_s)) + 1)
-    for i in range(varv):
-        lage = vercel_lage(gh, sha, slug)
-        if lage in ('klar', 'fel'):
-            break
-        if i < varv - 1:
-            sleep(intervall_s)
+    lage = vanta_deploy(gh, sha, slug, sleep=sleep, vanta_s=vanta_s, intervall_s=intervall_s)
     kvitto = db.rpc('zeus_projekt_publicerad_moln', {'p_order': order['order_id'], 'p_last_commit': last,
                                                      'p_mergad_sha': sha, 'p_vercel': lage, 'p_adress': url})
     if lage != 'klar':
@@ -1100,11 +1133,14 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
     flagga är styrflaggan i ett tidigare svar på samma underlag: då krävs minst ett fynd, så att den aldrig försvinner tyst."""
     dolj = dolj or (lambda t: t)
     kriterier = [k for k in (kriterier or []) if isinstance(k, dict) and 'nr' in k and k.get('text')]
+    omskrivna = {f: t for f, t in (order.get('kravprov_omskrivna') or {}).items() if f in orderbilagor}
     text = (pb.order_md(order) + '\n## Byggarens sammanfattning\n' + (sammanfattning or '-')
             + '\n\n## CI\n' + '\n'.join(ci_rader)
             + ('\n\n## Kriterier att bedöma ett och ett\n' + '\n'.join(f"{k['nr']}. {k['text']}" for k in kriterier)
                if kriterier else '')
             + ('\n\n## Bevis\n' + bevis if bevis else '')
+            + ('\n\n## Kravprov som skrevs om efter bygget (skälen är data från en modell)\n'
+               + '\n'.join(f'- `{f}`: {t}' for f, t in omskrivna.items()) if omskrivna else '')
             + '\n\n## Diff\n```diff\n' + diff + '\n```')
     system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
     if orderbilagor:
@@ -1113,6 +1149,11 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                    'De hör till ordern även om listan över produktfiler inte nämner dem. '
                    'Granska bilagornas innehåll och all kod som visas i diffen. '
                    'Övriga sökvägar omfattas av orderns vanliga regel.')
+        grundfiler = [path for path in orderbilagor if path in (order.get('_grund') or ())]
+        if grundfiler:
+            system += (' Zeus har själv skrivit projektets grund, inte byggaren: ' + ', '.join(f'`{path}`' for path in grundfiler)
+                       + '. Den är samma för alla projekt och hör till ordern, även ändringarna i paketlistan, '
+                       'vercel.json och .vercelignore. Granska byggarens användning av den.')
         prov = [path for path in orderbilagor if path.startswith(kpm.KRAVDIR + '/')]
         if prov:
             system += (' Dessa låsta kravprov är skrivna av Zeus själv före bygget, inte av byggaren: '
@@ -1120,6 +1161,12 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                        'De hör till det gällande godkända produktförslaget. Fanns filen redan har Zeus med avsikt ersatt '
                        'ett prov från ett tidigare förslag eller ett prov som var fel. Orderns "ändras inte" gäller byggaren. Att Zeus har lagt till eller bytt '
                        'dem är därför inget sakfel, och byggaren ska inte återställa dem.')
+            if omskrivna:
+                system += (' Undantag: ' + ', '.join(f'`{f}`' for f in omskrivna) + ' skrevs om av Zeus efter bygget, eftersom '
+                           'en annan modell än byggaren bedömde att koden uppfyller kravet och att provet var fel. '
+                           'Lita inte på den bedömningen eller på att provet är grönt. Läs kravets text och '
+                           'koden själv. Uppfyller koden inte hela kravet, eller prövar det nya provet mindre än kravet '
+                           'säger, är det ett sakfel.')
     if typade is not None:
         system += GRANSKA_TYPER + (GRANSKA_PLANDEL if order.get('plandelar_md') else '')
     if flagga:
@@ -1296,7 +1343,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None):
+              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None, provning=None):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -1318,7 +1365,12 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     (zeus_byggorder_granskad, högst bygge.max_rattningar, sedan ägaren via 508). Bevis saknas och process stoppar inte:
     de blir ett ärende efter mergen (zeus_granskning_uppfoljning_508). Kan ingen modell granska mergas inget, och hindret
     anmäls (365). Gäller bara när Zeus själv mergar (automerge) i ett projektrepo, aldrig självbygget eller ett
-    importerat repo."""
+    importerat repo.
+
+    514 (provarloopen): provning(order, underlag, client, familjer, url, kostnad) använder den publicerade delen i en
+    webbläsare efter mergen men före zeus_byggorder_granskad. Ett nej ger en rättning på samma sätt som ett sakfel, så
+    nästa del startar inte och planen blir inte klar. Går provet inte att göra anmäls hindret (365). Av när
+    zeus_provarloop_underlag_514 ger null (provarloop.aktiv är av)."""
     pb.normalisera_granskare(order)
     repo, slug = order['repo'], order['slug']
     journal = pb.journal_path(order)
@@ -1429,6 +1481,13 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
+    # Databasgrunden läggs in före kravproven, så att den hör till basen de prövas mot.
+    grund = gr.Grund(wt, order['sokvagar']).forbered() if imp is None and automerge else None
+    if grund is not None:
+        historik['grund'] = sorted(grund.skrivna)
+        order['grund_md'], order['_grund'] = grund.ordertext(), sorted(grund.zeus_filer())
+        ordertext = pb.order_md(order)
+        (wt / pb.ORDERFIL).write_text(ordertext, encoding='utf-8')
     # 435: låsta kravprov, bara i projektvägen och bara när databasen ger orderns krav (kravprov.aktiv på). Saknade
     # prov skrivs av en annan familj än byggarens innan bygget, och proven körs på basen före bygget.
     krav = None
@@ -1450,6 +1509,10 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             # Kraven först: byggaren får bara början av texten.
             fel = [x for x in (krav.forhand() if krav is not None else None, pb.npm_prov(wt, sandbox)) if x]
             return '\n\n'.join(fel) or None
+        # (domarens tid, den del av den som får förlänga bygget). Den är Zeus egen och räknas inte mot byggarens tak, så långt
+        # jobbets tid räcker.
+        extra_s = provning.utrymme(tak.get('min')) if provning is not None and hasattr(provning, 'utrymme') else 0
+        provkontroll.vantetid = lambda: (krav.dom_tid, min(krav.dom_tid, extra_s)) if krav is not None else (0, 0)
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
                      brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
@@ -1466,6 +1529,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 441: kravprovsskribentens anrop ingår i orderns kostnad.
         kostnad = round(kostnad + krav.kostnad_sek, 4)
         historik['kravprov_kostnad_sek'] = krav.kostnad_sek
+    kravkostnad = krav.kostnad_sek if krav is not None else 0
     if not utfall['klar']:
         if utfall.get('saknade_filer'):
             spara_felko_krav(db, order, base, utfall['saknade_filer'], i_basen)
@@ -1486,6 +1550,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         except OSError:
             journaltext = None
         som_i_basen(journal)
+    if grund is not None:
+        grund.aterstall()
+        arbetsvagar.extend(grund.zeus_filer())
     orderfil_blob = None
     if orderfil_i_pr:
         p = wt / orderfil
@@ -1494,12 +1561,32 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         if automerge:
             orderfil_blob = git(gitdir, wt, 'hash-object', '--no-filters', str(p), run=run).strip()
     entries = changed_entries(gitdir, wt, base, run=run)
-    if not any(path not in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+
+    def tom_leverans():
+        # Zeus egna filer är inte byggarens leverans.
+        zeus = {pb.ORDERFIL, orderfil, journal, *(grund.ororda() if grund is not None else ())}
+        return all(path in zeus for _, _, path in entries)
+    if tom_leverans():
         raise pb.ByggFel('byggaren ändrade inga filer')
+    if krav is not None:
+        # Zeus kan ha skrivit om ett felaktigt prov medan byggaren arbetade.
+        arbetsvagar.extend(v for v in krav.arbetsvagar() if v not in arbetsvagar)
     pb.check_changes(entries, arbetsvagar)
     if krav is not None:
         # 435: proven är låsta, och orderns krav ska gå igenom utan att något krav som gick igenom tappas.
-        historik['kravprov'] = krav.kontrollera(entries)
+        fore_kontroll = dict(krav.skrivna)
+        try:
+            historik['kravprov'] = krav.kontrollera(entries)
+        finally:
+            if krav.kostnad_sek > kravkostnad:
+                kostnad = round(kostnad + krav.kostnad_sek - kravkostnad, 4)
+                historik['kravprov_kostnad_sek'] = krav.kostnad_sek
+        if krav.skrivna != fore_kontroll:
+            arbetsvagar.extend(v for v in krav.arbetsvagar() if v not in arbetsvagar)
+            entries = changed_entries(gitdir, wt, base, run=run)
+            pb.check_changes(entries, arbetsvagar)
+        if krav.omskrivna:
+            order['kravprov_omskrivna'] = {kpm.fil(i): skydd.dolj(t) for i, t in krav.omskrivna.items()}
     if vakt is not None:
         vakt([e[2] for e in entries])
     if not zeus_spar and [e for e in entries if e[2] in (pb.ORDERFIL, orderfil, journal)]:
@@ -1516,7 +1603,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 vakt([e[2] for e in entries])
     # Pröva slutdiffen: en ombyggnad kan ha återställt den enda produktfilen.
     # Den obligatoriska byggjournalen är ett kvitto, inte själva leveransen.
-    if not any(path not in (pb.ORDERFIL, orderfil, journal) for _, _, path in entries):
+    if tom_leverans():
         raise pb.ByggFel('byggaren ändrade inga filer')
     meddelande = f"Del {order['del_nr']}: {order['titel']}\n\nByggorder {order['order_id']}, försök {order['forsok']}."
     git(gitdir, wt, '-c', 'user.name=Zeus byggare', '-c', 'user.email=zeus-byggare@users.noreply.github.com',
@@ -1598,7 +1685,7 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             # 435: de låsta kravprov som Zeus själv skrev före bygget hör till ordern, fast de ligger utanför dess
             # sökvägar. Utan dem här flaggade granskaren Zeus egna filer som otillåtna (Elpriskollen 2026-12-22).
             # Innehållet jämförs med det Zeus skrev, så en ändrad fil blir aldrig en styrkt bilaga.
-            kravfiler = krav.skrivna if krav is not None else {}
+            kravfiler = {**(grund.zeus_filer() if grund is not None else {}), **(krav.skrivna if krav is not None else {})}
             for status, mode, path in entries:
                 if path not in (journal, orderfil) and path not in kravfiler:
                     continue
@@ -1749,7 +1836,30 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         return {'ok': True, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
                 'motivering': mot, 'granskad': res, 'vantar_pa_agaren': True, 'text':
                 f'PR #{pr} godkänd av granskaren; väntar på ägarens merge i beslutskön: {mot}'}
+    def provhinder(skal, mergad):
+        """514: provet gick inte att göra. Delen är varken godkänd eller underkänd; hindret får ett ärende (365)."""
+        if mergad:  # 523 läser på texten om en version redan är inlagd: "kunde inte starta" sägs bara före mergen
+            skal = skal.replace('Provaren kunde inte starta', 'Provaren kunde inte genomföra provet', 1)
+        skal = skydd.dolj(skal)[:2000]
+        historik['verifieringsarbete'] = 'provare_saknas'
+        db.rpc('zeus_byggorder_granskningshinder', {'p_order': order['order_id'], 'p_head': head, 'p_motivering': skal})
+        return {'ok': False, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
+                'motivering': skal, 'verifieringsarbete': 'provare_saknas',
+                'text': f"PR #{pr} {'mergad' if mergad else 'byggd'}; leveransen är inte provad. {skal}"}
+
     merge_sha = None
+    underlag514 = None
+    if ok and typad and provning is not None:
+        # 514: läses före mergen, så att en del aldrig mergas när provet inte ens kan börja.
+        try:
+            underlag514 = provarunderlag(db, order, sleep=sleep)
+        except Avbruten:
+            raise
+        except Exception as e:  # noqa: BLE001  spärren eller underlaget gick inte att läsa: hinder, inget ja
+            return provhinder(f'Provaren kunde inte starta: underlaget gick inte att läsa ({type(e).__name__}).', False)
+        skal514 = provning.forhinder(familjer, kostnad) if underlag514 is not None else None
+        if skal514:
+            return provhinder(skal514, False)
     if ok and publicering is registrera_publicering:
         try:
             krav466 = k1_krav(db, slug, order)
@@ -1776,9 +1886,45 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
             merge_sha = gh.merge(pr, head, f"Del {order['del_nr']}: {order['titel']} (#{pr})")
         except pb.ByggFel as e:
             ok, mot = False, f'Godkänd men {e}; ordern görs om mot aktuell main.'
+    provad = None
+    if ok and underlag514 is not None:
+        lage = vanta_deploy(gh, merge_sha, slug, sleep=sleep)
+        if lage == 'klar':
+            provare = vaxel_factory('granska', pvm.PROMPT_VERSION)
+            try:
+                provad = provning(order, underlag514, provare, familjer, produktionsadress(slug), kostnad)
+            except Avbruten:
+                raise
+            except Exception as e:  # noqa: BLE001  delen är mergad: ett okänt fel här får aldrig bygga om den
+                provad = {'utfall': 'hinder', 'motivering': f'Provaren stannade med ett oväntat fel ({type(e).__name__}).',
+                          'kostnad_sek': provare.total_sek}
+            kostnad = round(kostnad + provad['kostnad_sek'], 4)
+        elif lage == 'fel':
+            provad = {'utfall': 'underkand', 'motivering': pvm.PREFIX + 'Produkten startar inte. Vercel kunde inte publicera '
+                      'versionen; kontrollera vercel.json, byggskriptet och paketlistan.'}
+        else:
+            provad = {'utfall': 'hinder', 'motivering': 'Provaren kunde inte starta: Vercel blev inte klar med publiceringen.'}
+        provad['motivering'] = skydd.dolj(provad['motivering'])
+        # Publik logg: bara utfallet, aldrig vad som provades eller hittades.
+        print(f"Provaren: {provad['utfall']}, {provad.get('varv', 0)} svar, "
+              f"{provad.get('sekunder', 0)} s", file=sys.stderr)
+        if provad.get('rapport'):
+            try:
+                gh.kommentera(pr, skydd.dolj(provad['rapport']))
+            except Avbruten:
+                raise
+            except Exception as e:  # noqa: BLE001  utfallet och felen finns också i databasen
+                print(f'Provarens rapport kunde inte kommenteras ({type(e).__name__})', file=sys.stderr)
+        if provad['utfall'] == 'hinder':
+            return provhinder(provad['motivering'], True)
+        if provad['utfall'] == 'underkand':
+            ok, mot = False, provad['motivering'][:2000]
+        else:
+            plats = max(0, MAX_FYND - len(granskningsfynd))
+            granskningsfynd += [{**f, 'text': skydd.dolj(f['text'])} for f in provad.get('fynd') or []][:plats]
     res = db.rpc('zeus_byggorder_granskad', {'p_order': order['order_id'], 'p_godkand': ok,
                                              'p_motivering': mot if len(mot) >= 10 else mot + ' (granskning)'})
-    text = f"PR #{pr} {'godkänd och mergad' if ok else 'underkänd'}: {mot}"
+    text = f"PR #{pr} {'godkänd och mergad' if ok else 'mergad men underkänd' if provad else 'underkänd'}: {mot}"
     if ok and granskningsfynd:
         # Bevis saknas och process stoppar inte, men följs upp. Mergen är gjord; ett fel här syns i texten och loggen.
         for sista in (False, True):
@@ -1813,6 +1959,34 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     utfall_rad = {'granskning': granskning, 'granskningsfynd': granskningsfynd} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
             'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text, **utfall_rad}
+
+
+class Provning:
+    """514: provet inom det som är kvar av jobbets tid (med plats för leveranskvittot) och av orderns högsta kostnad."""
+
+    def __init__(self, db, env, now=time.monotonic):
+        self.db, self.env, self.now, self.borjan = db, env, now, now()
+
+    def _ramar(self, kostnad):
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        tak = self.db.installning('bygge.order_max_sek')
+        return {'binar': bv.chrome(), 'tid_s': (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan),
+                'tak_sek': min(pvm.MAX_SEK, (float(tak) if type(tak) in (int, float) else 100.0) - kostnad)}
+
+    def utrymme(self, tak_min):
+        """Sekunder som bygget får förlängas utöver sitt tak utan att jobbet hinner avbrytas före mergen."""
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        kvar = (jobb_min - JOBBSTART_MIN - EFTER_BYGGET_MIN - float(tak_min or jobb_min)) * 60 - (self.now() - self.borjan)
+        return max(0.0, kvar)
+
+    def forhinder(self, familjer, kostnad):
+        """Prövas före mergen: ryms publiceringen och det kortaste provet?"""
+        ramar = self._ramar(kostnad)
+        return pvm.forhinder(**{**ramar, 'tid_s': ramar['tid_s'] - PUBLICERING_VANTA_S}, familjer=familjer)
+
+    def __call__(self, order, underlag, client, familjer, url, kostnad):
+        return pvm.prova(order, underlag, client, familjer, url, ua=WEBBLASARE_UA,
+                         run_id=int(self.env.get('GITHUB_RUN_ID', '0') or 0), **self._ramar(kostnad))
 
 
 def _import_forbered(order, db, env, org):
@@ -1852,7 +2026,7 @@ def _projekt_forbered(order, db, env):
         return github_app.installation_token(org, app_id, key, permissions=perms,
                                              repositories=[order['slug']])
     return {'tokens': tokens, 'granskarfamiljer': db.granskarfamiljer, 'publicering': registrera_publicering,
-            'granskning_typad': True}  # ägarbeslutet 2026-12-24: sakfel stoppar mergen, övriga fynd följs upp
+            'provning': Provning(db, env), 'granskning_typad': True}  # ägarbeslutet 2026-12-24: sakfel stoppar mergen, övriga fynd följs upp
 
 
 def main(env=None, *, make_client=None):
@@ -1916,8 +2090,8 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
                                 run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)
-            if res.get('verifieringsarbete') == 'reservgranskare_saknas':
-                utfall, orsak, code = 'misslyckad', 'reservgranskare_saknas', 1
+            if res.get('verifieringsarbete') in ('reservgranskare_saknas', 'provare_saknas'):
+                utfall, orsak, code = 'misslyckad', res['verifieringsarbete'], 1
             db.avsluta_uppdrag(order['task_id'], code == 0, res['text'])
             # The build attempt has ended; an open verification order is not
             # a successful delivery or a negative verdict about the builder.
