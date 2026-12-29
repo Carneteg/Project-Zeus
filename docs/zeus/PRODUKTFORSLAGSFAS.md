@@ -34,7 +34,7 @@ Vem som godkänner en plan ändras inte. En plan som ersätter en godkänd plan 
 - 433:s mål listar bara de krav som inte är byggda när projektet har en gällande plan (den godkända, annars den senaste spärrade), och de byggda för sig. Beloppet räknar den planen med det som är byggt.
 - Omplaneringsmålet efter ett stopp (367) saknade kraven i ägarens förslag. Nu får det de krav som återstår, efter de återstående delarna och före äldre stopprader, om de får plats.
 
-Prövat och bortvalt: att 433 själv godkänner en ersättningsplan som bär alla krav. Skyddet mot nya tjänster var en ordlista, och en ny betaltjänst som bara nämndes vid namn släpptes igenom (granskningsrunda 4 på #1851). 426 använder samma sorts ordlista.
+Prövat och bortvalt: att 433 själv godkänner en ersättningsplan som bär alla krav (Tobias val 2026-12-28).
 
 ## 527: ägaren godkänner varje byggplan tills vidare (Tobias 2026-12-29)
 
