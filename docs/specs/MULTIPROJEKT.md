@@ -57,7 +57,7 @@ Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först d�
 - **OpenAI** (GPT): direkt via API.
 - **Google Gemini**: via AI Studio-nyckel. För arbetsytor med personuppgifter används **Vertex AI med EU-region**. Funktioner som ska användas: sökning på Google för klassen `research`, batch-läge och kontextcache.
 - **Kimi K3**: via Moonshots API, som har samma format som OpenAI. Om licensen tillåter det kan K3 även köras via en EU-leverantör, till exempel DeepInfra. Kontrollera licensen innan. Regeln i 0.6 gäller: inga personuppgifter och inget opublicerat material till Moonshot (Kina) om inte Tobias uttryckligen tillåtit det för arbetsytan. Via en EU-leverantör kan arbetsytan tillåta mer.
-- **Jules** (Googles kodagent) kan användas som abonnemangsagent för `koda-stor`, men bara om villkoren tillåter att den körs automatiskt (0.6).
+- **Jules** (Googles kodagent) används inte i växeln. Raden togs bort ur `koda-stor` 2026-12-29 (migration 525), eftersom växeln inte kan anropa abonnemangsagenter.
 - Varje arbetsyta har en lista över tillåtna leverantörer (0.5). Standard för `mingle`: Anthropic, OpenAI och Gemini via Vertex EU. Inte Moonshot.
 
 **Fast routningstabell (start, Tobias kan ändra den i vyn Växeln)**
@@ -68,7 +68,7 @@ Den tunna versionen räknas som klar när den har fungerat i 14 dagar. Först d�
 | research | Gemini Flash med Google-sökning | Claude Sonnet 5.5 |
 | skriva | Claude Sonnet 5.5 | GPT-6.1 Sol |
 | koda-liten | Claude Sonnet 5.5 | Kimi K3, GPT-6.1 Sol |
-| koda-stor / flerstegsuppdrag | Abonnemangsagent (Claude Code, Codex, Jules) | Kimi K3 via API |
+| koda-stor / flerstegsuppdrag | Claude Opus 5.5 | Claude Sonnet 5.5, Kimi K3 och fyra till; ordningen står i `zeus_routing` |
 | bild/media, långa dokument | Gemini 3.x Flash/Pro | Claude Sonnet 5.5 |
 | topp (efter två underkännanden eller vid kritisk uppgift) | Claude Opus 5.5 | GPT-6 Astra |
 
@@ -132,7 +132,7 @@ Den befintliga tabellen `board_projects` beskriver Board OS projekt. Projekten o
   - Billig: Claude Haiku 5.5, GPT-6 Luna, Gemini Flash-Lite/Flash
   - Mellan: Claude Sonnet 5.5, GPT-6.1 Sol, Gemini 3.8 Flash, Kimi
   - Topp: Claude Opus 5.5, GPT-6 Astra. Används bara efter två underkännanden eller om uppgiften är märkt kritisk.
-- **Agenter som ingår i abonnemangen** (Claude Code, Codex, Jules och Kimi) kostar inget extra per jobb. `koda-stor` skickas dit i första hand, och växeln håller koll på hur mycket kvot som finns kvar.
+- **Agenter som ingår i abonnemangen** (Claude Code, Codex, Jules och Kimi) kostar inget extra per jobb, men växeln kan inte anropa dem. Sedan 2026-12-29 (migration 525) står Claude Code, Codex och Jules inte i `koda-stor`; klassen körs via API, även för Kimi K3.
 - **Lärande**: varje anrop loggas med arbetsyta, klass, modell, tokens, kostnad i kronor, om svaret godkändes och tidsåtgång. En gång i veckan räknas kostnaden per godkänt resultat ut för varje kombination av klass och modell, och den ordning modellerna prövas i justeras. Ändringen visas i Kommandobryggan.
 - **Priser**: modellpriserna ligger i en tabell som går att redigera, och de kontrolleras en gång i månaden.
 - Den här versionen streamar inte. Långa körningar görs av exekveraren, som anropar växeln en gång per steg.
@@ -172,7 +172,7 @@ Det finns fortfarande bara en exekverare: först den lokala workern, sedan molna
 - **Prov per uppgiftsklass**: varje klass har 10–20 provuppgifter med facit. Nya kandidater och modeller som bytts ut gör provet automatiskt, och en kandidat kommer in i kaskaden först när den har klarat provet.
 - **Valet bygger på kostnad per godkänt resultat**, inte på pris per token. Växeln väljer oftast den modell som har bäst siffra men låter cirka 10 % av uppgifterna gå till en annan modell. På så sätt upptäcks förbättringar. Kritiska uppgifter testas aldrig på det sättet.
 - **Besparingar som alltid är på**: prompt caching för systemtext och projektkontext som återkommer, batch-läge (cirka 50 % billigare) för uppgifter som inte brådskar, och bara den kontext uppgiften behöver. Hur mycket varje del sparar visas i vyn Växeln.
-- **Abonnemangsagenterna** (Claude Code, Codex och Jules) tar `koda-stor` i första hand. Växeln går över till API när kvoten är slut, och kvoten visas i Kommandobryggan.
+- **Abonnemangsagenterna** (Claude Code, Codex och Jules) arbetar utanför växeln. `koda-stor` körs via API i den ordning som står i `zeus_routing` (migration 525, 2026-12-29).
 - **Om en leverantör inte svarar** eller returnerar fel byter växeln automatiskt till nästa modell på samma nivå.
 
 ## 11. Jev som beslutslager (TypeSafe AI)

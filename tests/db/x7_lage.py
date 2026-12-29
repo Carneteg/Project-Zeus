@@ -150,6 +150,8 @@ EFTER["521"] = "514"
 EFTER["523"] = "521"
 # 524 byter funktioner från 425 och 433 och provas sist.
 EFTER["524"] = "523"
+# 527 pausar plan-ja i 408, 426 och 433. Den läggs sist, så att äldre prov ser vägarna som förut.
+EFTER["527"] = "524"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
