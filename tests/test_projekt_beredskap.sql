@@ -1,11 +1,13 @@
--- Endast lokal testdatabas med rökprovets sandlåda. Kör via psql -f.
+-- Kör lokalt från reporoten med psql -v ON_ERROR_STOP=1 -f tests/test_projekt_beredskap.sql
 \set ON_ERROR_STOP on
+\set kontroll `cat scripts/projekt_beredskap.sql`
 begin;
 update public.agent_workers set enabled=false;
 insert into public.agent_workers(name,enabled,capabilities,last_seen_at)
  values ('beredskap-lokalt',true,array['projekt'],now()-interval '16 minutes');
 create temporary view beredskap as
-\ir ../scripts/projekt_beredskap.sql
+:kontroll
+\g
 do $$
 begin
  if (select count(*) from beredskap where slug='rokprov-sandlada' and passerar_364 and not farsk
