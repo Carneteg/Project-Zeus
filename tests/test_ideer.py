@@ -142,7 +142,7 @@ class IdeaScouting(unittest.TestCase):
                 self.filter = (column, value)
                 return self
             def execute(self):
-                return Res(rows)
+                return Res([] if self.filter == ("status", "klar") else rows)
 
         class DB:
             def table(self, name):
@@ -159,6 +159,21 @@ class IdeaScouting(unittest.TestCase):
         self.assertEqual([x["id"] for x in evidence["ideas"]], ["i1", "i2"])
         self.assertTrue(evidence["ideas"][0]["required_fields_present"]["problem"])
         self.assertEqual(evidence["ideas"][0]["demand_evidence"][0]["signal"], "kundproblem")
+
+    def test_internal_scout_reads_back_separate_candidate(self):
+        worker.idempotent = self.saved
+        db = FakeDB()
+        submit = worker.make_idea_ops(db, "t1")["idea_submit"]
+        card = dict(titel="Prov", problem="Lång väntan", risker="Licens", anvandning="zeus_formaga")
+        with mock.patch.object(worker, "_internal_findings", return_value={}):
+            self.assertFalse(submit(card)["success"])
+        key, = db.rows["zeus_sidoeffekter"]
+        saved = db.rows["zeus_sidoeffekter"][key]["resultat"]["kandidat"]
+        with mock.patch.object(worker, "_internal_findings", return_value={key: saved}):
+            self.assertTrue(submit(card)["redan_utfort"])
+            self.assertFalse(submit(dict(card, problem="Ändrat"))["success"])
+            self.assertFalse(submit(dict(card, github={}))["success"])
+        self.assertEqual(len(db.rows["zeus_sidoeffekter"]), 1)
 
     def test_idea_submit_sends_the_card_with_the_scouting_task(self):
         calls = []
