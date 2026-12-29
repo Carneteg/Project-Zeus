@@ -3,12 +3,13 @@
 --   Granskningsfrågor  En fråga om en överlämning (476, 497) stängs av den timvisa städningen (341) när ärendet är avslutat, det vill
 --                      säga när ändringen är inlagd, stängd eller åter i arbete. Den låg kvar, eftersom 476 bara stänger ärendet.
 --   Ägarens kommentar  Planeraren fick projektets senaste kommentar, även när den gällde en äldre plan. Nu får den bara
---                      kommentaren till den senaste planen. Texten rättas när uppdraget läggs, så målets låsta källa (327) är orörd.
+--                      kommentaren till den senaste planen, eller till den före om Zeus själv drog tillbaka den senaste. Texten
+--                      rättas när uppdraget läggs, så målets låsta källa (327) är orörd.
 --                      Undantag: 367 bygger om ett mål som kapats vid 8000 tecken och får då samma kommentar som förut.
 --   Läget färdig       När alla krav i det godkända förslaget är byggda och ingen plan pågår beställer Zeus ingen ny plan. Ägaren ber
 --                      om en ny genom en kommentar till en plan, en ny riktning, ett tillägg, ett nytt mål eller ett nytt förslag.
 --                      Det gäller också det ägaren sa medan den senaste planen skrevs eller byggdes. Ett nej på ett nytt förslag är
---                      ingen begäran; där är Ändra vägen. Ägarens egna beställningar går inte genom spärren, och ett omförsök av dem
+--                      i sig ingen begäran; där är Ändra vägen. Ägarens egna beställningar går inte genom spärren, och ett omförsök av dem
 --                      (356, 383, 400) släpps fram. En kundrapporterad bugg (423) rättas som förut.
 --
 -- Två funktioner byts: zeus_nasta_plan_hinder och zeus_projekt_planhinder_308. Sju självtester låser den förstas summa i en kedja och
@@ -63,7 +64,15 @@ begin
   select left(b.kommentar, 600) into v_fick from zeus_agarbeslut b join zeus_byggplaner x on x.id = b.byggplan_id
    where x.project_id = v_pid and b.kommentar is not null order by b.besvarad_at desc nulls last limit 1;
   select left(b.kommentar, 600) into v_ratt from zeus_agarbeslut b
-   where b.byggplan_id = (select x.id from zeus_byggplaner x where x.project_id = v_pid order by x.version desc limit 1)
+   where b.byggplan_id = (
+     select x.id from zeus_byggplaner x
+      where x.project_id = v_pid
+        -- En plan som föll utan att ägaren avvisade innehållet besvarar ingen kommentar: Zeus ersatte den innan något byggdes
+        -- (383, 484), eller så fick den ägarens ja men inte budgeten (400). Har den en egen kommentar gäller den.
+        and (exists (select 1 from zeus_agarbeslut q where q.byggplan_id = x.id and nullif(btrim(q.kommentar), '') is not null)
+             or not (x.status = 'ersatt' and not exists (select 1 from zeus_byggorder o where o.plan_id = x.id)
+                     or x.status = 'avslagen' and exists (select 1 from zeus_agarbeslut q where q.byggplan_id = x.id and q.svar = 'ja')))
+      order by x.version desc limit 1)
      and nullif(btrim(b.kommentar), '') is not null order by b.besvarad_at desc nulls last limit 1;
   if v_fick is not null and v_ratt is distinct from v_fick then
     new.goal := replace(new.goal, v_rubrik || v_fick, coalesce(v_rubrik || v_ratt, ''));
@@ -107,6 +116,8 @@ begin
               where b.project_id = p_projekt and nullif(btrim(a.kommentar), '') is not null and a.besvarad_at > v_sedan)
      or exists (select 1 from zeus_overstyrningar o where o.project_id = p_projekt and o.kontroll = 'riktning' and o.skapad_at > v_sedan)
      or exists (select 1 from zeus_projekt_tillagg t where t.project_id = p_projekt and t.created_at > v_sedan)
+     or exists (select 1 from zeus_meddelanden d where d.project_id = p_projekt and d.roll = 'agaren' and d.lage = 'planera'
+                 and d.skapad_at > v_sedan)
      or exists (select 1 from zeus_malprofil m where m.project_id = p_projekt and m.status = 'gallande' and m.skapad_at > v_sedan) then
     return null;
   end if;
