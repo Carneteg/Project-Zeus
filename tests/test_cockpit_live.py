@@ -74,7 +74,7 @@ window.__ckTask=(id,project,goal,status='running')=>({id,goal,status,cost_sek:nu
 window.__ckEvent=(task,m=1)=>({id:'event-'+task,task_id:task,event_type:'agent_result',data:{step:1},created_at:min(m)});
 export function createClient(){
  const q=(t)=>{const f=[],orders=[];let first=0,last=Infinity;const k={select(){return k},order(c,o={}){orders.push([c,o]);return k},limit(n){last=first+n;return k},range(a,b){first=a;last=b+1;return k},
-  gte(c,v){f.push(r=>r[c]>=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
+  gte(c,v){f.push(r=>r[c]>=v);return k},lte(c,v){f.push(r=>r[c]<=v);return k},lt(c,v){f.push(r=>r[c]<v);return k},
   eq(c,v){f.push(r=>r[c]===v);return k},neq(c,v){f.push(r=>r[c]!==v);return k},in(c,v){f.push(r=>v.includes(r[c]));return k},maybeSingle:async()=>({data:null}),
   or(s){f.push(r=>s.split(',').some(x=>{const m=/^(\w+)\.eq\.(.*)$/.exec(x);return m&&r[m[1]]===m[2]}));return k},
   then(ok,nej){if(window.__ckHang?.[t])return new Promise(()=>{});
@@ -940,7 +940,8 @@ class CockpitLive(unittest.TestCase):
                     belopp_sek:null,skapad_at:new Date().toISOString(),svar:'zeus_agarbeslut_svara'});
                 }""")
                 refresh()
-                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), '#idag')
+                # Mergen gör ägaren på GitHub; frågan på Idag har inga svar (1720).
+                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), 'https://github.com/Carneteg/Project-Zeus/pull/666')
                 p.evaluate("""() => {const D=window.__ckD,U=window.__ckU;
                   D.zeus_agarbeslut.find(q=>q.id===U(911)).status='ja';D.zeus_arende[0].underlag.giltigt_ja=true;
                   D.zeus_beslutsko=D.zeus_beslutsko.filter(q=>q.id!==U(911));}""")

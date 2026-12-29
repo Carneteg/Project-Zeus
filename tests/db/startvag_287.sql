@@ -171,8 +171,21 @@ select pg_temp.mutera287('zeus_kvitto_startvag_kandidater_287(text,timestamptz)'
   'and l.status = ''klar'' and l.tokens_out > 0 and l.created_at > p_nu - interval ''30 days'') is not null',
   4, 'vägar som aldrig har fungerat får prov');
 rollback;
--- E4. En redan valbar väg räknas som kandidat. Fall 3.
+-- E4. En redan valbar väg räknas som kandidat. Fall 3. Mutationen syns bara om väg 1 saknar kvitto också i sin andra
+--     byggklass efter provet i den första. Vägar som bara finns i en byggklass ställs därför sist; efter 525 står
+--     annars en sådan väg (claude-opus-5-5, bara koda-stor) först.
 begin;
+update zeus_routing r set ordning = r.ordning + 1000
+ where r.klass in ('koda-liten', 'koda-stor')
+   and not exists (select 1 from zeus_routing x where x.klass in ('koda-liten', 'koda-stor') and x.klass <> r.klass
+                      and x.provider = r.provider and x.model = r.model);
+-- Utan mutationen är självtestet grönt också med den ordningen, så att det är mutationen som fångas.
+do $$
+begin
+  if exists (select 1 from zeus_selftest_kvitto_startvag_287() where ok is not true) then
+    raise exception '287: självtestet är rött före mutation E4';
+  end if;
+end $$;
 select pg_temp.mutera287('zeus_kvitto_startvag_kandidater_287(text,timestamptz)',
   'where not p.valbar and p.klass is not null', 'where p.klass is not null',
   3, 'en valbar väg får nytt prov');

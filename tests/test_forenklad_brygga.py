@@ -544,9 +544,9 @@ class ForenkladBryggaResor:
             self.assertIn(bit, text)
         self.assertNotIn('0 kr', text)
         self.assertFalse(errors, errors)
-        # Ett godkänt förslag utan plan: Zeus kan godkänna planen själv (433), så sidan lovar ingen fråga om den.
+        # Ett godkänt förslag utan plan: ägaren godkänner varje plan själv tills vidare (527).
         p, errors = self._projektsida(fore="window.__ckD.zeus_produktforslag[0].status='godkand';window.__ckD.zeus_byggplaner=[]")
-        self.assertRegex(p.locator('.ps-kommer li').first.inner_text(), r'(?s)1\. Ny byggplan.*bygger Zeus direkt\. Annars får du frågan\.')
+        self.assertRegex(p.locator('.ps-kommer li').first.inner_text(), r'(?s)1\. Ny byggplan.*Inget byggs förrän du har godkänt den\.')
         self.assertFalse(errors, errors)
         # Utan läst publicering kan ett projekt i Analys vara publicerat, så steget är okänt.
         fore = "window.__ckD.board_projects[1].phase='Validering';window.__ckErrors={zeus_projekt_drift:'denied'}"
@@ -578,15 +578,17 @@ class ForenkladBryggaResor:
         self.assertEqual(rubrik.inner_text(), 'Modellerna Zeus använder')
         self.assertEqual(p.locator('[data-zn-vy]').all_inner_texts(), ['AI-modeller', 'Projekt', 'Roller'])
         self.assertEqual(p.locator('.zn-text b').all_inner_texts(), ['OpenAI', 'Moonshot', 'DeepSeek', 'Mistral', 'Jev', 'Gemini', 'Xiaomi MiMo', 'Anthropic'])
-        # Bara modellen med ett anrop igång rör sig. Överhoppade anrop och anrop äldre än sju dagar är inget arbete.
-        self.assertEqual(p.locator('.zn-nod.arbetar').evaluate_all('l=>l.map(e=>e.dataset.znNod)'), ['m:openai'])
-        self.assertEqual(p.locator('.zn-hub').inner_text().split('\n')[-1], '1 modell arbetar')
+        # En reservation är inte ett kvitto på att anropet har startat.
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
+        self.assertIn('Aktiva modeller kan inte verifieras', p.locator('.zn-hub').inner_text())
+        self.assertIn('Reserverat – start ej bekräftad', p.locator('[data-zn-nod="m:openai"]').inner_text())
+        self.assertEqual(self._zeus_val(p, 'm:openai')['Klara anrop, 7 dagar'], '1')
         a = self._zeus_val(p, 'm:anthropic')
         self.assertEqual((a['Klara anrop, 7 dagar'], a['Kostnad, 7 dagar'].replace('\u00a0', ' '), a['Modeller']), ('2', '12 kr', 'claude-a, claude-b'))
         self.assertEqual(self._zeus_val(p, 'm:gemini')['Kostnad, 7 dagar'].replace('\u00a0', ' '), '2 kr')
         self.assertEqual(self._zeus_val(p, 'm:mistral')['Kostnad, 7 dagar'], 'Okänd')
         d = self._zeus_val(p, 'm:deepseek')
-        self.assertEqual((d['Senast använd'], d['Klara anrop, 7 dagar'], d['Modeller']), ('Inte de senaste 7 dagarna', '0', 'Flash'))
+        self.assertEqual((d['Senast bekräftat anrop'], d['Klara anrop, 7 dagar'], d['Modeller']), ('Inget de senaste 7 dagarna', '0', 'Flash'))
         p.click('[data-zn-vy="p"]')
         self.assertEqual(rubrik.inner_text(), 'Var projekten är')
         self.assertEqual(p.locator('.zn-kolumner section h2').all_inner_texts(), ['Idé', 'Analys', 'Bygge', 'Marknad'])
@@ -607,6 +609,26 @@ class ForenkladBryggaResor:
                 self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd + 1)
         self.assertFalse(errors, errors)
 
+    def test_zeus_kundvag_foljer_valt_projekt(self):
+        p, errors = self._zeus(fore="""()=>{
+          const d=window.__ckD, id=window.__ckU;
+          d.board_projects.find(r=>r.id===id(9)).slug='elpriskollen';
+          d.board_projects.find(r=>r.id===id(10)).slug='lokal-pantinsamling';
+          const rad=d.zeus_projekt_drift[0];
+          rad.url='https://zeus-elpriskollen.vercel.app/';
+          d.zeus_projekt_drift.push({...rad,project_id:id(10)});
+        }""")
+        p.click('[data-zn-vy="p"]')
+        info = p.locator('.zn-info')
+        self._zeus_val(p, 'p:' + self._pid(p))
+        link = info.get_by_role('link', name='Öppna tjänsten')
+        self.assertEqual(link.get_attribute('href', timeout=3000), 'https://zeus-elpriskollen.vercel.app/')
+        self.assertIn('Aktuell kundversion ej verifierad', info.inner_text())
+        self._zeus_val(p, 'p:' + p.evaluate('window.__ckU(10)'))
+        self.assertEqual(link.count(), 0)
+        self.assertIn('Det som testas', info.inner_text())
+        self.assertFalse(errors, errors)
+
     def test_zeus_omlasning_behaller_val_och_fokus(self):
         p, errors = self._zeus()
         p.click('[data-zn-nod="m:openai"]')
@@ -617,9 +639,11 @@ class ForenkladBryggaResor:
         self.assertTrue(p.evaluate('window.__nod.isConnected'))
         p.evaluate("()=>{const r=window.__ckD.zeus_vaxel_log.find(r=>r.status==='reserverad');r.status='klar'}")
         p.evaluate(LAS_NU)
-        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        p.wait_for_function("""!document.querySelector('[data-zn-nod="m:openai"]').innerText.includes('Reserverat')""")
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
         self.assertEqual(p.evaluate('document.activeElement.dataset.znNod'), 'm:openai')
-        self.assertIn('Ingen arbetar nu', p.locator('.zn-hub').inner_text())
+        self.assertEqual(self._zeus_val(p, 'm:openai')['Klara anrop, 7 dagar'], '2')
+        self.assertIn('Aktiva modeller kan inte verifieras', p.locator('.zn-hub').inner_text())
         self.assertFalse(errors, errors)
 
     def test_zeus_puls_foljer_lasningen_med_markoren_i_faltet(self):
@@ -627,15 +651,18 @@ class ForenkladBryggaResor:
         p.fill('#znText', 'En påbörjad text')
         p.evaluate("()=>{window.__ckD.zeus_vaxel_log.find(r=>r.status==='reserverad').status='klar'}")
         p.evaluate(LAS_NU)
-        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        p.wait_for_function("""!document.querySelector('[data-zn-nod="m:openai"]').innerText.includes('Reserverat')""")
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
         self.assertEqual(p.evaluate("[document.activeElement.id,document.activeElement.value]"), ['znText', 'En påbörjad text'])
         self.assertFalse(errors, errors)
 
     def test_zeus_puls_stannar_nar_lasningen_stannat(self):
         p, errors = self._zeus()
-        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 1)
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
+        self.assertIn('Reserverat – start ej bekräftad', p.locator('[data-zn-nod="m:openai"]').inner_text())
         p.evaluate("()=>{window.__ckHang={zeus_vaxel_log:true};const f=Date.now;Date.now=()=>f()+61000}")
-        p.wait_for_function("!document.querySelector('.zn-nod.arbetar')")
+        p.wait_for_function("""!document.querySelector('[data-zn-nod="m:openai"]').innerText.includes('Reserverat')""")
+        self.assertEqual(p.locator('.zn-nod.arbetar').count(), 0)
         self.assertIn('Vad som pågår nu är okänt', p.locator('.zn-info').inner_text())
         self.assertIn('Okänt vem som arbetar', p.locator('.zn-hub').inner_text())
         self.assertFalse(errors, errors)
@@ -1065,12 +1092,12 @@ class ForenkladBryggaResor:
         self.assertFalse(errors, errors)
 
     def test_fraga_som_inte_raknas_gar_att_besvara_fran_lanken_i_arenden(self):
-        # Skyddade merger klassas som hanterade av källan. Svaret får inte bara finnas i den gömda Beslutskön.
+        # En teknisk fråga klassas som hanterad av källan. Svaret får inte bara finnas i den gömda Beslutskön.
         p, errors = self._sida()
         p.evaluate(IDAG_JS)
         p.evaluate(r"""() => { const D=window.__ckD,U=window.__ckU,rad=D.zeus_beslutsko.find(r=>r.id===U(960));
-         D.zeus_beslutsko=[{...rad,rubrik:'Skyddad merge: #666 Exempel',niva:'zeus',project_id:null,projekt:null}];
-         D.zeus_agarbeslut=[{...D.zeus_agarbeslut[0],typ:'ovrigt',project_id:null,bunt:'cockpit272:666:'+'a'.repeat(40),pr_nummer:666}];D.zeus_pagar_nu=[];
+         D.zeus_beslutsko=[{...rad,rubrik:'Teknisk fråga: Exempel',niva:'zeus',project_id:null,projekt:null}];
+         D.zeus_agarbeslut=[{...D.zeus_agarbeslut[0],typ:'ovrigt',project_id:null,bunt:null,beslutsklass:'teknisk'}];D.zeus_pagar_nu=[];
          const f=window.__ckAgarlage;window.__ckAgarlage=x=>{const l=f(x);l.vantar.poster.forEach(q=>{q.klass='hanteras';q.orsak='x';});l.vantar.hanteras=l.vantar.antal;l.vantar.antal=0;return l;};
          location.hash='#arenden'; }""")
         p.click('#vy a[href="#idag"]')
@@ -1081,6 +1108,29 @@ class ForenkladBryggaResor:
         kort.locator('text=Du svarade Nej.').wait_for()
         p.evaluate("location.hash='#projekt'")
         p.wait_for_function("window.__ckD.zeus_beslutsko.length===0")
+        self.assertFalse(errors, errors)
+
+    def test_skyddad_merge_ar_en_rad_med_lank_utan_ja_och_nej(self):
+        # Tobias 2026-12-29 (ärende 1720): bara mergen på GitHub räknas, så raden har en länk och inga svarsknappar.
+        p, errors = self._sida()
+        p.evaluate(IDAG_JS)
+        p.evaluate(r"""() => { const D=window.__ckD,U=window.__ckU,rad=D.zeus_beslutsko.find(r=>r.id===U(960));
+         D.zeus_beslutsko=[rad,{...rad,id:U(961),rubrik:'Skyddad merge: #666 <b>Exempel</b>',niva:'zeus',project_id:null,projekt:null}];
+         D.zeus_agarbeslut=[D.zeus_agarbeslut[0],{...D.zeus_agarbeslut[0],id:U(961),fragat_av:'cockpit_atgard',rubrik:'Skyddad merge: #666 <b>Exempel</b>',vid_ja:'Mergen väntar på giltigt kvalitetsbevis',project_id:null,bunt:'cockpit272:666:'+'a'.repeat(40),pr_nummer:666}];D.zeus_pagar_nu=[];
+         const f=window.__ckAgarlage;window.__ckAgarlage=x=>{const l=f(x);l.vantar.poster.filter(q=>q.nyckel==='ko-'+U(961)).forEach(q=>{q.klass='hanteras';q.orsak='x';});l.vantar.hanteras=1;l.vantar.antal--;return l;};
+         location.hash='#arenden'; }""")
+        p.click('#vy a[href="#idag"]')
+        p.wait_for_selector('#idagInlagg')
+        rad = p.locator('#idagInlagg li')
+        self.assertEqual(rad.count(), 1)
+        self.assertIn('<b>Exempel</b> (nr 666)', rad.inner_text())
+        self.assertIn('inget fullständigt provbevis', rad.inner_text())
+        self.assertEqual(rad.locator('a').get_attribute('href'), 'https://github.com/Carneteg/Project-Zeus/pull/666')
+        self.assertEqual(p.locator('#idagInlagg button').count(), 0)
+        self.assertEqual(p.locator('[data-idag-kort$="000961"]').count(), 0, 'inget svarskort för mergen')
+        self.assertEqual(p.locator('#idagOvriga').count(), 0)
+        self.assertEqual(p.locator('#vyRubrik').inner_text(), '1 beslut väntar på dig', 'raden räknas inte som beslut')
+        self.assertEqual(p.locator('[data-idag-kort$="000960"] [data-idag-gor="ja"]').count(), 1, 'andra frågor har kvar Ja')
         self.assertFalse(errors, errors)
 
     def test_bygguppdrag_visar_bestallningar_och_sag_till_codex(self):
