@@ -7,7 +7,6 @@ insert into public.agent_workers(name,enabled,capabilities,last_seen_at)
  values ('beredskap-lokalt',true,array['projekt'],now()-interval '16 minutes');
 create temporary view beredskap as
 :kontroll
-\g
 do $$
 begin
  if (select count(*) from beredskap where slug='rokprov-sandlada' and passerar_364 and not farsk
