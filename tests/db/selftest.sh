@@ -885,6 +885,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "451_kostnad_per_godkand.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$DIR/kostnad_451.sql" -c 'rollback'
   fi
+  # 525 (idékö 21): tre modellval som aldrig kan köras (claude-code, codex, jules) tas bort ur koda-stor. Provet rullas tillbaka.
+  if [ "$(basename "$f")" = "525_routning_utan_agentrader.sql" ]; then
+    $Q -d "$DB" -f "$DIR/routning_525.sql"
+  fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"
   fi

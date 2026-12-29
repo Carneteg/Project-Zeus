@@ -1,0 +1,16 @@
+{
+  "id": "claude-ideko-21-routningsrader-20261228",
+  "vad": "525 (idékö 21): Tre modellval som aldrig kan köras (claude-code, codex, jules) tas bort ur koda-stor.",
+  "kedjesteg": "K0, städning (idékö 21)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/525_routning_utan_agentrader.sql, supabase/rollback/525_routning_utan_agentrader.sql, supabase/migrations/vantar/525.json, tests/db/routning_525.sql, tests/db/startvag_287.sql, tests/db/selftest.sh, tests/test_migration_525.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja.",
+  "beroenden": "Kräver 038, 244 och 326 (i drift).",
+  "kraver_tobias": "Merge-ja och drift-ja bundet till sha256.",
+  "gren": "claude/ideko-21",
+  "pr": 1853,
+  "lage": "Byggd och testad lokalt 2026-12-28."
+}
