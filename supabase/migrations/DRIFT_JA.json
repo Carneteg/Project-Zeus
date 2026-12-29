@@ -1518,6 +1518,27 @@
       "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid, två sekunder efter Claudes besked om nattens arbete, där \"Provarloopens rättning\" stod med och där inget skulle sättas i drift utan hans ja. Det är inte visat att han hade läst beskedet, och orden kan också läsas som att drift kräver hans ja. Varken beskedet eller meddelandet nämner numret 523 eller SQL-filens sha256; beslutet om 523 och bindningen till filen ger Tobias genom att själv merga den här posten. 523 gör att Zeus känner igen när provaren har stoppat en del: delen startas om en gång när felet är nytt, och annars får ägaren frågan med rätt avsändare. Gäller inte påslag av provarloopen (provarloop.aktiv), som kräver ett eget ja. PR #1849, head 7a1022c94e9ee74a9a97fbc8a6a9fd8be15b81f4, squash-merge 2906b52256dff8cd3b7a42bb63d415f7c8d21d53, fristående GODKÄNN 8157137456 på exakt head, grön obligatorisk CI med databaskedjan (körning 52338091661, försök 2). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "9c527c296bb6ceaa699847ef058aa44aed71c8cf65be0e7119a676fc0471cff0",
       "rollback_sha256": "118cece17a7955f11870e2351be747b0eae6935506d59ac6bbe8cabf7e5d88dc"
+    },
+    "524": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Hans senare \"Ja till 45, 21, 23 och 19\" (2026-12-28 23:54) gällde merge, inte drift. Beslutet om 524 och bindningen till filen ger Tobias genom att själv merga den här posten. 524 (idékö 45) låter planeraren se vilka krav i ägarens förslag som återstår. Vem som godkänner planer ändras inte, och inga rader raderas. PR #1851, head e4262641a9700997085ca609a96239234307399f, squash-merge 63861abead5899804740006a6cb5dcfa69b37b2f, fristående GODKÄNN 8162308063 på exakt head, grön obligatorisk CI med databaskedjan (körning 52372334180). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "45a410e5c1c6976f211db502d0286a3a7c704ad363d808c9ff3d5e8f04cc3e8e",
+      "rollback_sha256": "95c723a9f1e6ad063c3116e805a788cb8c8d2a6a3b69e65aa3be5dd5dd4c4aba"
+    },
+    "525": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Hans senare \"Ja till 45, 21, 23 och 19\" (2026-12-28 23:54) gällde merge, inte drift. Beslutet om 525 och bindningen till filen ger Tobias genom att själv merga den här posten. 525 (idékö 21) RADERAR exakt tre rader ur zeus_routing i klassen koda-stor: ordning 1 anthropic/claude-code, ordning 2 openai/codex och ordning 3 gemini_aistudio/jules. De har aldrig körts genom växeln. Övriga sju modeller behåller sin inbördes ordning och flyttas upp tre platser. Återställningen lägger tillbaka de tre raderna med samma id, ordning och tid. PR #1853, head 292d6e9d77216a8bb144ae5c68a1dfd3aea29314, squash-merge cb536c1425779c185741d26ce6d646092393067b, fristående GODKÄNN 8168986636 på exakt head, grön obligatorisk CI med databaskedjan (körning 52435698016). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "e8900cff1c44bdffa935ca1615ec770872541ff37e50f0b4712354cd35ca3424",
+      "rollback_sha256": "2eb584e7b1777ace1bf7df15eef4552cb1c056d13eb34252f1883b9c4ca5e1d8"
+    },
+    "526": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Hans senare \"Ja till 45, 21, 23 och 19\" (2026-12-28 23:54) gällde merge, inte drift. Beslutet om 526 och bindningen till filen ger Tobias genom att själv merga den här posten. 526 (idékö 19) skapar det dagliga utskicksuppdraget bara när en kampanj väntar på arbete. Övriga scheman, utskickens spärrar och tak ändras inte, och inga rader raderas. PR #1854, head 69d1e098f06b3a868ac97da1705a7f9562f1588b, squash-merge 373769de1b8bfa2d49adec033e29ce45b886603b, fristående GODKÄNN 8174843530 på exakt head, grön obligatorisk CI med databaskedjan (körning 52452598277). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "51b1f276371e34be2cd23e2c0f8856930e5753dc2facd6a84e891c63bce4a418",
+      "rollback_sha256": "0314a225dac578d1912a90222f72cfcf1afc51d9534a580d3bc33f741bc56d0e"
     }
   },
   "readback_environment_audit": {
