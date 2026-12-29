@@ -17,8 +17,8 @@ decisions remain mandatory.
 
 ## 1. Classify and split
 
-1. Read current `main`, `docs/LESSONS.md`, the assignment's handoff file in
-   `docs/zeus/overlamning/` and the relevant tests and runbooks.
+1. Read current `main` and `docs/LESSONS.md`, search `docs/LESSONS-LOGG.md` for the
+   files you will touch, and read the assignment's handoff file in `docs/zeus/overlamning/` and the relevant tests and runbooks.
 2. Split only independent work into parallel tasks. Keep dependent changes in
    order.
 3. Record for every task: owner, candidate model, base SHA, allowed files and
