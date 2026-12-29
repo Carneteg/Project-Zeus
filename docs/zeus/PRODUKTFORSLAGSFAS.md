@@ -38,6 +38,6 @@ Prövat och bortvalt: att 433 själv godkänner en ersättningsplan som bär all
 
 ## 527: ägaren godkänner varje byggplan tills vidare (Tobias 2026-12-29)
 
-Reglerna i 408, 426 och 433 finns kvar men svarar inte i ägarens ställe medan 527 är i drift. Varje byggplan väntar på ägarens ja, också när förslaget är godkänt. Ägarens ja och nej, baslinjens Proceed och redan godkända planer är som förut.
+Reglerna i 408, 426 och 433 finns kvar men svarar inte i ägarens ställe medan 527 är i drift. Varje byggplan väntar på ägarens ja, också när förslaget är godkänt. Undantag: det schemalagda rökprovet kör sin egen testplan utan kort (ägarbeslut 2026-11-20). Ägarens ja och nej, baslinjens Proceed och redan godkända planer är som förut.
 
-Pausen hävs med återställningen av 527. Då ska också texterna i Kommandobryggan tillbaka (`63d-projekt.js`, `50c-ideer-skriv.js` och `67b-forslag-i-beslut.js`). Kort som redan väntar ligger kvar hos ägaren.
+Pausen hävs med återställningen av 527. Då ska också texterna i Kommandobryggan tillbaka (`63d-projekt.js`, `50c-ideer-skriv.js`, `67-produktforslag.js` och `67b-forslag-i-beslut.js`), liksom `docs/BESLUTSKO.md` och `tests/test_forenklad_brygga.py`. Kort som redan väntar ligger kvar hos ägaren.
