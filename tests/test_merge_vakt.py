@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import time
 import unittest
 import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
@@ -636,6 +637,11 @@ class BkA(unittest.TestCase):
             "väntar": [self.kommentar("Väntar på fristående GODKÄNN på " + HEAD)],
             "kan inte": [self.kommentar("Fristående granskare: kan inte ge GODKÄNN på " + HEAD)],
             "uppräkning": [self.kommentar("Fristående: svara GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN på " + HEAD)],
+            "begäran": [self.kommentar("Begär fristående GODKÄNN på exakt head " + HEAD)],
+            "återstår": [self.kommentar("Fristående granskning återstår. Behövs: GODKÄNN på " + HEAD)],
+            "återkallat": [self.kommentar("Återkallar fristående GODKÄNN på " + HEAD)],
+            "gäller inte": [self.kommentar(ja + " gäller inte längre")],
+            "villkorat": [self.kommentar(ja + ", under förutsättning att CI blir grön")],
             "delat": [self.kommentar("Fristående: GODKÄNN på %s för skriptet, UNDERKÄNN för migrationen" % HEAD)],
             "rubrik för annan head": [self.kommentar("GODKÄNN\n\nFristående. Head %s mot %s" % ("d" * 40, HEAD))],
             "i kodblock": [self.kommentar("```\n" + ja + "\n```")],
@@ -649,16 +655,24 @@ class BkA(unittest.TestCase):
     def test_ett_nej_upphaver_godkannandet(self):
         ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
         for text in ("UNDERKÄNN " + HEAD, "ÄNDRA på " + HEAD[:8], "ÅTGÄRDA först", "GODKÄNN EFTER RÄTTNING " + HEAD, "Underkänd.",
-                     "UNDERKÄNN. Felet finns mot main adf7846", "UNDERKÄNN. CI-körning 42469358676, 20261229", "UNDERKÄNN 20261229", "NACK"):
+                     "UNDERKÄNN. Felet finns mot main adf7846", "UNDERKÄNN. CI-körning 42469358676, 20261229", "UNDERKÄNN 20261229", "NACK", "UNDERKÄNN: 373769de tappar spärren",
+                     "INTE GODKÄND på " + HEAD, "EJ GODKÄNT på 44718b9b", "**Inte godkänd.**", "**Ändra**", "Åtgärda", "underkänd",
+                     "Granskningen gäller inte längre", "Jag återkallar godkännandet"):
             for tid in ("2026-11-06T14:00:00Z", "2026-11-06T14:30:00Z", "2026-11-06T18:00:00Z"):
                 with self.subTest(text=text, tid=tid):
                     self.assertIsNone(self.granskning(ja, self.kommentar(text, tid=tid)))
         # En äldre kommentar som senare ändras till ett nej räknas från ändringen.
         self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid="2026-11-06T13:00:00Z", updated_at="2026-11-06T14:30:00Z")))
         self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid=None)))
-        # Ett äldre nej, eller ett nej om en annan version, hindrar inte ett senare ja.
+        # Ett äldre nej hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
         self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + HEAD, tid="2026-11-06T13:00:00Z"), ja))
-        self.assertIsNotNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
+        self.assertIsNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
+
+    def test_lang_kommentar_lases_snabbt(self):
+        for text in ("\n" * 65000, "`" * 65000, "fristående" + " \n" * 32000, "Granskningsrunda 1/3 (" * 2900, "godkänn" + " " * 64000):
+            start = time.monotonic()
+            self.assertIsNone(v._utlatande({"body": text}, HEAD))
+            self.assertLess(time.monotonic() - start, 2)
 
     def test_granskning_kraver_alla_filer_och_obligatoriska_prov(self):
         ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)

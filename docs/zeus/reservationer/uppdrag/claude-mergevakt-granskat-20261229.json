@@ -6,7 +6,7 @@
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
   "status": "reserverad",
-  "skrivomrade": "scripts/merge_vakt.py, tests/test_merge_vakt.py, supabase/migrations/533_granskat_racker.sql, supabase/rollback/533_granskat_racker.sql, supabase/migrations/vantar/533.json, tests/db/granskat_racker_533.sql, tests/test_migration_533.py, tests/db/incidentprov_907.sh, tests/db/x7_lage.py, tests/db/selftest.sh, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS-LOGG.md",
+  "skrivomrade": "scripts/merge_vakt.py, tests/test_merge_vakt.py, supabase/migrations/533_granskat_racker.sql, supabase/rollback/533_granskat_racker.sql, supabase/migrations/vantar/533.json, tests/db/granskat_racker_533.sql, tests/test_migration_533.py, tests/db/incidentprov_907.sh, tests/db/x7_lage.py, tests/db/selftest.sh, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/LESSONS-LOGG.md, .claude/skills/goldfish-granskning/SKILL.md",
   "klart": "533 i drift, och en granskad merge av en DRIFT_JA-post ger inget ärende.",
   "beroenden": "Turordningen till main på 1243. Databaskedjan körs när testkön är ledig.",
   "kraver_tobias": "Merge (grindfil) och drift enligt AGENTS.md.",

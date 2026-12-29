@@ -35,14 +35,13 @@ BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
 ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
 # Utlåtandet från den fristående granskaren (Tobias 2026-12-29: "Nej, granskat räcker"). Ett ja läses smalt, ett nej brett.
-# Ett ja är GODKÄNN följt direkt av hela sha:n, eller en rubrik som slutar med GODKÄNN och sha:n därefter.
-_VERSION = r"[*_`]*(?:[ \t]+(?:på|för))?(?:[ \t]+exakt)?(?:[ \t]+(?:head|version))?[ \t:*_`]*"
-JA_RAD = re.compile(r"^(.*?)\bGODKÄNN\b" + _VERSION + r"([0-9a-f]{40})(?![0-9a-f])", re.M)
-JA_RUBRIK = re.compile(r"\A\s*((?:[^\n]*\n\s*){0,2}[^\n]*?)\bGODKÄNN[*_`. \t]*\n")
+# Ett ja är en rad som börjar med GODKÄNN, med högst "Granskningsrunda 2/3 (…):" eller "Fristående granskning:" före och
+# hela sha:n direkt efter, eller samma rad utan sha som rubrik och sha:n därefter. All annan text är inget ja.
+JA_RAD = re.compile(r"[ #*_`]{0,8}(?:Granskningsrunda \d{1,2}(?:/\d{1,2})?(?: \([^()]{1,160}\))? ?[:.,·]? ?|Bekräftelse av skillnaden: |Fristående (?:delta|kod)?granskning(?:, runda \d{1,2})?[:.] ?)?"
+                    r"[*_`]{0,3}GODKÄNN[*_`.]{0,4}(?: (?:på|för))?(?: exakt)?(?: head)?:? ?[*_`]{0,3}(?:([0-9a-f]{40})(?![0-9a-f])|$)")
 HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
-EJ_JA = re.compile(r"\b(?:inte|ej|inget|ingen|utan|väntar?|inväntar?|saknas?|krävs?|svara|om|när|innan|tidigare|förra)\b", re.I)
-NEJ = re.compile(r"\b(?:UNDERKÄN(?:N|D|T|NER)|Underkän(?:n|d|t|ner)|NACK|ÄNDRA|ÅTGÄRDA|(?i:godkänn[*_` ]+efter rättning))\b" + _VERSION
-                 + r"((?=[0-9]*[a-f])[0-9a-f]{7,40}(?![0-9a-f]))?")
+NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]{1,5}efter rättning|gäller inte|under förutsättning|förutsatt att|återkalla|dra[rs]? tillbaka"
+                 r"|\bnack\b|\båtgärda\b)|\bÄNDRA\b|^[ #*_`]{0,8}Ändra\b", re.M)
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
@@ -791,29 +790,28 @@ def ack(kommentarer, head, merged_at=None):
 
 
 def _utlatande(k, head):
-    """"ja" för ett fristående GODKÄNN på exakt head, "nej" för ett nej som kan gälla head, annars None."""
+    """"ja" för ett fristående GODKÄNN på exakt head, "nej" när kommentaren innehåller ett nej av något slag, annars None."""
     text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
-    text = "\n".join(r for r in text.split("\n") if not r.lstrip().startswith(">"))
+    rader = [r.strip() for r in text.split("\n") if r.strip() and not r.lstrip().startswith(">")]
     lage = (k.get("state") or "").upper()
-    # Ett nej räknas inte bara när det uttryckligen gäller en annan version.
-    nej = [m.group(1) for m in NEJ.finditer(text)]
-    if lage == "CHANGES_REQUESTED" or any(sha is None or head.startswith(sha) for sha in nej):
+    if lage == "CHANGES_REQUESTED" or NEJ.search("\n".join(rader)):
         return "nej"
-    if nej or lage == "DISMISSED" or not re.search("fristående", text, re.I):
+    if lage == "DISMISSED" or "fristående" not in text.lower():
         return None
-    rubrik = JA_RUBRIK.search(text)
-    if rubrik and not EJ_JA.search(rubrik.group(1)):
-        sha = HEL_SHA.search(text, rubrik.end())
-        return "ja" if sha and sha.group(0) == head else None
-    rad = next((m for m in JA_RAD.finditer(text) if not EJ_JA.search(m.group(1))), None)
-    return "ja" if rad and rad.group(2) == head else None
+    for i, rad in enumerate(rader):
+        m = JA_RAD.match(rad)
+        if m:
+            # Rubriken gäller bara överst i kommentaren.
+            sha = m.group(1) or (i < 3 and next(iter(HEL_SHA.findall("\n".join(rader[i + 1:]))), None))
+            return "ja" if sha == head else None
+    return None
 
 
 def fristaende(kommentarer, head, merged_at):
     """Det senaste fristående GODKÄNN för exakt den mergade headen, eller None när det inte är styrkt.
 
     Kommentaren ska ha en betrodd författare och vara skriven och senast ändrad före mergen. Ett nej upphäver ett ja
-    som skrevs tidigare eller samtidigt, även när nejet kom efter mergen eller skrevs in genom en senare ändring."""
+    som skrevs tidigare eller samtidigt, oavsett vilken version nejet nämner och även när det kom efter mergen."""
     ja, nej = [], []
     for k in kommentarer:
         if isinstance(k, dict) and (k.get("author_association") or "").upper() in BETRODDA:
