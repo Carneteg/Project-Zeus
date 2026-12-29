@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "docs/zeus/HARNESS-PLAN.md, docs/LESSONS.md (tillägg sist, delad fil), docs/zeus/reservationer/uppdrag/claude-harness-plan-h7-20261211.json (egen rad)",
   "klart": "PR mergad; H7 byggs från 12/12 (Tobias ja 2026-12-11 05:34 svensk tid).",
   "beroenden": [],
   "kraver_tobias": "Nej (ja till H7 givet 2026-12-11).",
-  "lage": "Tobias 2026-12-11 05:32 svensk tid frågade vad som krävs för att felet i förslagsfasen inte ska hända igen.",
+  "lage": "Klar: mergad i #1496 (avstämd mot main 2026-12-29: villkoret var bara merge). Tobias 2026-12-11 05:32 svensk tid frågade vad som krävs för att felet i förslagsfasen inte ska hända igen.",
   "gren": "claude/harness-plan-h7-torrkorning-20261211",
   "pr": 1496
 }
