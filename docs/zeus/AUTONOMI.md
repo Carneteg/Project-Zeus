@@ -15,7 +15,7 @@ Vid tvekan gäller den strängare klassen. Det som rör andra människor, pengar
 ### BK-A: Själv
 
 Allt internt inom taken:
-- planer, faserna Idé → Validering → Bygge, budget inom totaltaket, modellval, tid, dela en order och köra igen, starta och stoppa interna projekt;
+- planer (Tobias godkänner varje byggplan själv medan migration 527 är i drift), faserna Idé → Validering → Bygge, budget inom totaltaket, modellval, tid, dela en order och köra igen, starta och stoppa interna projekt;
 - merge och drift av ändringar som inte är destruktiva, och Vercel-byggen av Zeus egna sidor (`admin/`, `sites-admin/`);
 - SQL i drift som inte är destruktiv, och flaggor och inställningar utom dem i BK-C;
 - det som räknas upp i "Ändring 2026-11-25" nedan.

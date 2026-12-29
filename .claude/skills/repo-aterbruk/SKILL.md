@@ -8,7 +8,7 @@ description: Granska externa GitHub-repon för selektivt återbruk i Zeus eller 
 ## Arbeta från rätt sanning
 
 1. Läs aktuell `AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`,
-   `docs/OVERLAMNING.md` och relevanta lärdomar.
+   `docs/zeus/overlamning/README.md` och relevanta lärdomar.
 2. Läs `third_party/references/registry.json` före ny analys.
 3. Läs aktuellt mål, teknikval, blockerare och budget för Zeus eller det
    godkända projektet. Blanda inte ihop projekt.
