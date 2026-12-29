@@ -66,6 +66,17 @@ select pg_temp.kolla(namn, zeus_merge_granskad_533(b, 990533001, repeat('a', 40)
   ('tomt bevis', '{}'::jsonb, 'false')) f(namn, b, vantat);
 select pg_temp.kolla('inget bevis', zeus_merge_granskad_533(null, 990533001, repeat('a', 40))::text, 'false');
 
+-- Ägarens nej stoppar även utan Cockpits märkning, men inte när det gäller en äldre version av samma PR.
+savepoint n;
+set local session_replication_role = replica;
+insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, pr_nummer, bunt, status, svar, fragat_av)
+  values ('ovrigt', 'Prov 533', 'Prov 533: en syntetisk fråga som rullas tillbaka.', 'Ja.', 'Nej.', 990533001, 'cockpit272:990533001:' || repeat('c', 40), 'nej', 'nej', 'zeus');
+select pg_temp.kolla('ett nej till en äldre version stoppar inte', zeus_merge_granskad_533(pg_temp.bevis(990533001), 990533001, repeat('a', 40))::text, 'true');
+insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, pr_nummer, status, svar, fragat_av)
+  values ('ovrigt', 'Prov 533', 'Prov 533: en syntetisk fråga som rullas tillbaka.', 'Ja.', 'Nej.', 990533001, 'nej', 'nej', 'zeus');
+select pg_temp.kolla('ett nej utan märkning stoppar', zeus_merge_granskad_533(pg_temp.bevis(990533001), 990533001, repeat('a', 40))::text, 'false');
+rollback to n;
+
 -- Mutation: en prövning som alltid säger ja, eller alltid nej, ska fälla självtestet.
 savepoint m;
 create or replace function public.zeus_merge_granskad_533(p_bevis jsonb, p_pr integer, p_sha text) returns boolean

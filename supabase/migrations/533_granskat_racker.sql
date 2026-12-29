@@ -40,7 +40,8 @@ language sql stable security definer set search_path = public, pg_temp as $fn$
     and p_bevis #>> '{granskning,skriven_at}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
     and p_bevis #>> '{granskning,skriven_at}' < p_bevis #>> '{merge_identity,merged_at}'
     and not exists (select 1 from zeus_agarbeslut a where a.pr_nummer = p_pr and a.svar = 'nej'
-                      and (a.typ = 'merge_pr' or a.bunt = 'cockpit272:' || p_pr || ':' || (p_bevis ->> 'head_sha'))), false)
+                      -- Ett nej till en äldre version av samma PR hindrar inte den nya.
+                      and (coalesce(a.bunt, '') not like 'cockpit272:%' or a.bunt = 'cockpit272:' || p_pr || ':' || (p_bevis ->> 'head_sha'))), false)
 $fn$;
 revoke all on function public.zeus_merge_granskad_533(jsonb, integer, text) from public, anon, authenticated, service_role;
 

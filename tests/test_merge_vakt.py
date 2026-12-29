@@ -218,7 +218,7 @@ def bk_a_svar(andra=None):
             {"filename": "sites-admin/test-v3-cockpit.cjs", "patch": "@@ -1 +1 @@\n-a\n+b"}]),
         ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": [
             {"name": name, "id": i+1, "head_sha": HEAD, "app": {"id": 15368},
-             "status": "completed", "conclusion": "success"}
+             "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
             for i, name in enumerate((*v.kvalitet.REQUIRED, v.kvalitet.ANALYS))]}),
         ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
             {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
@@ -608,7 +608,8 @@ class BkA(unittest.TestCase):
     def test_fristaende_godkannande_pa_exakt_head_blir_bevis(self):
         for body in ("Fristående granskning: **GODKÄNN** på exakt head `%s` mot main `adf78462`." % HEAD,
                      "**GODKÄNN** på exakt head `%s`. Fristående, skrivskyddad granskare." % HEAD,
-                     "GODKÄNN\n\nRunda 2/3 · Fristående underagent\nHead `%s` mot bas `%s`" % (HEAD, "c" * 40)):
+                     "GODKÄNN\n\nRunda 2/3 · Fristående underagent\nHead `%s` mot bas `%s`" % (HEAD, "c" * 40),
+                     "## Granskningsrunda 3/3: GODKÄNN\n\n- **Sha:** `%s` (bas main `%s`)\n- Fristående läsare" % (HEAD, "c" * 40)):
             with self.subTest(body=body):
                 self.assertEqual(self.granskning(self.kommentar(body)), {
                     "utfall": "godkand", "head_sha": HEAD, "skriven_at": "2026-11-06T14:00:00Z", "obligatoriska": True,
@@ -630,6 +631,13 @@ class BkA(unittest.TestCase):
             "saknas": [self.kommentar(ja.replace("GODKÄNN", "GODKÄNN saknas"))],
             "inget godkännande": [self.kommentar(ja.replace("GODKÄNN", "inget GODKÄNN"))],
             "nej först": [self.kommentar("Fristående: UNDERKÄNN, blir GODKÄNN senare. " + HEAD)],
+            "utan godkännande": [self.kommentar("Fristående granskning: runda 3/3 är slut utan GODKÄNN. Ny head " + HEAD)],
+            "utan, som rubrik": [self.kommentar("Fristående runda 3/3 är slut utan GODKÄNN.\n\n" + HEAD)],
+            "väntar": [self.kommentar("Väntar på fristående GODKÄNN på " + HEAD)],
+            "kan inte": [self.kommentar("Fristående granskare: kan inte ge GODKÄNN på " + HEAD)],
+            "uppräkning": [self.kommentar("Fristående: svara GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN på " + HEAD)],
+            "delat": [self.kommentar("Fristående: GODKÄNN på %s för skriptet, UNDERKÄNN för migrationen" % HEAD)],
+            "rubrik för annan head": [self.kommentar("GODKÄNN\n\nFristående. Head %s mot %s" % ("d" * 40, HEAD))],
             "i kodblock": [self.kommentar("```\n" + ja + "\n```")],
             "i citat": [self.kommentar("> " + ja)],
             "dold": [self.kommentar("<!-- " + ja + " -->")],
@@ -640,22 +648,29 @@ class BkA(unittest.TestCase):
 
     def test_ett_nej_upphaver_godkannandet(self):
         ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
-        for text in ("UNDERKÄNN " + HEAD, "ÄNDRA på " + HEAD[:8], "ÅTGÄRDA först", "GODKÄNN EFTER RÄTTNING " + HEAD):
+        for text in ("UNDERKÄNN " + HEAD, "ÄNDRA på " + HEAD[:8], "ÅTGÄRDA först", "GODKÄNN EFTER RÄTTNING " + HEAD, "Underkänd.",
+                     "UNDERKÄNN. Felet finns mot main adf7846", "UNDERKÄNN. CI-körning 42469358676, 20261229", "NACK"):
             for tid in ("2026-11-06T14:00:00Z", "2026-11-06T14:30:00Z", "2026-11-06T18:00:00Z"):
                 with self.subTest(text=text, tid=tid):
                     self.assertIsNone(self.granskning(ja, self.kommentar(text, tid=tid)))
+        # En äldre kommentar som senare ändras till ett nej räknas från ändringen.
+        self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid="2026-11-06T13:00:00Z", updated_at="2026-11-06T14:30:00Z")))
+        self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid=None)))
         # Ett äldre nej, eller ett nej om en annan version, hindrar inte ett senare ja.
         self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + HEAD, tid="2026-11-06T13:00:00Z"), ja))
         self.assertIsNotNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
 
     def test_granskning_kraver_alla_filer_och_obligatoriska_prov(self):
         ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
-        runs = [{"name": n, "status": "completed", "conclusion": "success"} for n in v.kvalitet.REQUIRED]
-        self.assertTrue(v.obligatoriska_grona(runs))
+        runs = [{"name": n, "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
+                for n in v.kvalitet.REQUIRED]
+        merged = "2026-11-06T15:00:00Z"
+        self.assertTrue(v.obligatoriska_grona(runs, merged))
         for i in range(len(runs)):
-            self.assertFalse(v.obligatoriska_grona(runs[:i] + runs[i + 1:]))
-            for andring in ({"conclusion": "failure"}, {"conclusion": "skipped"}, {"status": "in_progress", "conclusion": None}):
-                self.assertFalse(v.obligatoriska_grona(runs[:i] + [dict(runs[i], **andring)] + runs[i + 1:]))
+            self.assertFalse(v.obligatoriska_grona(runs[:i] + runs[i + 1:], merged))
+            for andring in ({"conclusion": "failure"}, {"conclusion": "skipped"}, {"status": "in_progress", "conclusion": None},
+                            {"completed_at": "2026-11-06T15:00:01Z"}, {"completed_at": None}):
+                self.assertFalse(v.obligatoriska_grona(runs[:i] + [dict(runs[i], **andring)] + runs[i + 1:], merged))
         svar = bk_a_svar({("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [ja])})
         svar[("GET", GH + "/pulls/575")][1]["changed_files"] = 99
         self.assertIsNone(auto_av(kor(svar)[1])["granskning"])

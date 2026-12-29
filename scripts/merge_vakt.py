@@ -34,10 +34,15 @@ GRON = {"success", "neutral", "skipped"}
 BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
 ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
-# Utlåtandet från den fristående granskaren (Tobias 2026-12-29: "Nej, granskat räcker"). Det första i kommentaren gäller.
-UTLATANDE = re.compile(r"\b(?:(EJ|INTE|INGET|Inget|inget|inte|ej)[ *`]+)?(UNDERKÄNN|ÄNDRA|ÅTGÄRDA|GODKÄNN)\b([*` ]*(?:EFTER|saknas|krävs))?")
+# Utlåtandet från den fristående granskaren (Tobias 2026-12-29: "Nej, granskat räcker"). Ett ja läses smalt, ett nej brett.
+# Ett ja är GODKÄNN följt direkt av hela sha:n, eller en rubrik som slutar med GODKÄNN och sha:n därefter.
+_VERSION = r"[*_`]*(?:[ \t]+(?:på|för))?(?:[ \t]+exakt)?(?:[ \t]+(?:head|version))?[ \t:*_`]*"
+JA_RAD = re.compile(r"^(.*?)\bGODKÄNN\b" + _VERSION + r"([0-9a-f]{40})(?![0-9a-f])", re.M)
+JA_RUBRIK = re.compile(r"\A\s*((?:[^\n]*\n\s*){0,2}[^\n]*?)\bGODKÄNN[*_`. \t]*\n")
 HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
-NAMND_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
+EJ_JA = re.compile(r"\b(?:inte|ej|inget|ingen|utan|väntar?|inväntar?|saknas?|krävs?|svara|om|när|innan|tidigare|förra)\b", re.I)
+NEJ = re.compile(r"\b(?:UNDERKÄN(?:N|D|T|NER)|Underkän(?:n|d|t|ner)|NACK|ÄNDRA|ÅTGÄRDA|(?i:godkänn[*_` ]+efter rättning))\b" + _VERSION
+                 + r"([0-9a-f]{7,40}(?![0-9a-f]))?")
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
@@ -785,41 +790,50 @@ def ack(kommentarer, head, merged_at=None):
     return acks[-1], None
 
 
-def fristaende(kommentarer, head, merged_at):
-    """Det senaste fristående utlåtandet för exakt den mergade headen, eller None när ett GODKÄNN inte är styrkt.
+def _utlatande(k, head):
+    """"ja" för ett fristående GODKÄNN på exakt head, "nej" för ett nej som kan gälla head, annars None."""
+    text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
+    text = "\n".join(r for r in text.split("\n") if not r.lstrip().startswith(">"))
+    lage = (k.get("state") or "").upper()
+    # Ett nej räknas inte bara när det uttryckligen gäller en annan version.
+    nej = [m.group(1) for m in NEJ.finditer(text)]
+    if lage == "CHANGES_REQUESTED" or any(sha is None or head.startswith(sha) for sha in nej):
+        return "nej"
+    if nej or lage == "DISMISSED" or not re.search("fristående", text, re.I):
+        return None
+    rubrik = JA_RUBRIK.search(text)
+    if rubrik and not EJ_JA.search(rubrik.group(1)):
+        sha = HEL_SHA.search(text, rubrik.end())
+        return "ja" if sha and sha.group(0) == head else None
+    rad = next((m for m in JA_RAD.finditer(text) if not EJ_JA.search(m.group(1))), None)
+    return "ja" if rad and rad.group(2) == head else None
 
-    Ett ja kräver en betrodd författare, ordet fristående, GODKÄNN som kommentarens första utlåtande och hela headens
-    sha som den första sha:n från utlåtandet och framåt (annars den första i kommentaren), och att kommentaren är
-    skriven och senast ändrad före mergen. Ett senare nej upphäver det. Ett nej räknas brett: också med kort sha,
-    utan sha, eller skrivet efter mergen. "GODKÄNN EFTER RÄTTNING" är ett nej."""
-    senaste, nej = None, None
-    for k in sorted((k for k in kommentarer if isinstance(k, dict)), key=_tid):
-        if (k.get("author_association") or "").upper() not in BETRODDA:
-            continue
-        text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
-        text = "\n".join(r for r in text.split("\n") if not r.lstrip().startswith(">"))
-        m = UTLATANDE.search(text)
-        lage = (k.get("state") or "").upper()
-        if not m and lage != "CHANGES_REQUESTED":
-            continue
-        if lage == "CHANGES_REQUESTED" or m.group(1) or m.group(3) or m.group(2) != "GODKÄNN":
-            namnda = NAMND_SHA.findall(text)
-            if k.get("commit_id") == head or not namnda or any(head.startswith(s) for s in namnda):
-                nej = k
-            continue
-        gallande = HEL_SHA.search(text, m.start()) or HEL_SHA.search(text)
-        if gallande and gallande.group(0) == head and lage != "DISMISSED" \
-                and re.search("fristående", text, re.I) and _fore(k, merged_at):
-            senaste = k
-    if senaste is None or (nej is not None and _tid(nej) >= _tid(senaste)):
+
+def fristaende(kommentarer, head, merged_at):
+    """Det senaste fristående GODKÄNN för exakt den mergade headen, eller None när det inte är styrkt.
+
+    Kommentaren ska ha en betrodd författare och vara skriven och senast ändrad före mergen. Ett nej upphäver ett ja
+    som skrevs tidigare eller samtidigt, även när nejet kom efter mergen eller skrevs in genom en senare ändring."""
+    ja, nej = [], []
+    for k in kommentarer:
+        if isinstance(k, dict) and (k.get("author_association") or "").upper() in BETRODDA:
+            dom = _utlatande(k, head)
+            if dom == "nej":
+                nej.append(max(_tid(k), k.get("updated_at") or ""))
+            elif dom == "ja" and _fore(k, merged_at):
+                ja.append(k)
+    if not ja:
+        return None
+    senaste = max(ja, key=_tid)
+    if any(not tid or tid >= _tid(senaste) for tid in nej):
         return None
     return {"utfall": "godkand", "head_sha": head, "url": senaste.get("html_url"), "skriven_at": _tid(senaste)}
 
 
-def obligatoriska_grona(runs):
-    """De fyra obligatoriska proven har kört klart och gått igenom på headen, efter att undantagna körningar tagits bort."""
+def obligatoriska_grona(runs, merged_at):
+    """De fyra obligatoriska proven gick igenom på headen före mergen, efter att undantagna körningar tagits bort."""
     return all(any(r.get("name") == namn and r.get("status") == "completed" and r.get("conclusion") == "success"
-                   for r in runs) for namn in kvalitet.REQUIRED)
+                   and "" < (r.get("completed_at") or "") <= merged_at for r in runs) for namn in kvalitet.REQUIRED)
 
 
 def merge_identity(pr, nr, sha):
@@ -961,7 +975,7 @@ def bedom(gh, sha, nr, pr):
             ut['ack_sha'], ut['ack_av'], ut['ack_url'] = head, (k.get('user') or {}).get('login'), k.get('html_url')
         # Tobias 2026-12-29: granskat och gröna prov räcker, även för filer i C-listan. Databasen (533) avgör; auto rörs inte.
         granskad = fristaende(kommentarer, head, pr["merged_at"])
-        ut['granskning'] = dict(granskad, obligatoriska=obligatoriska_grona(runs)) \
+        ut['granskning'] = dict(granskad, obligatoriska=obligatoriska_grona(runs, pr["merged_at"])) \
             if granskad and alla_filer else None
         ut['kvalitet'] = kvalitet.fran_ci(filer, runs, head, protected=ut['c_lista'],
                                          ci_gron=ut['ci'] == 'gron', blockerande_fynd=blockerare)
