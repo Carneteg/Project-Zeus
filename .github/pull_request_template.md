@@ -4,7 +4,7 @@ Kedjesteg: K_/M_ eller undantag (säkerhet, pengar, dataförlust, rött i drift)
 
 <!-- Regel R1 i docs/plan/ANDA-TILL-ANDA-2026-11-17.md och annat läggs i docs/zeus/IDEKO.md, båda i det privata repot Carneteg/Zeus-private.
      Lägger PR:en till en migration: numret ska stå i docs/zeus/RESERVATIONER.json med den här grenen.
-     Arbetsgången står i AGENTS.md, avsnittet "Arbetsgång". -->
+     Arbetsgången står i AGENTS.md, avsnittet "Gällande ordning från 2026-11-17". -->
 
 ## Varför
 
