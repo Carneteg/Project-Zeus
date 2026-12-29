@@ -1,0 +1,15 @@
+{
+  "id": "codex-nummerlas",
+  "vad": "Förebygg dubbelbokning av ett migrationsnummer på olika bygggrenar med en gemensam reservation i GitHub.",
+  "kedjesteg": "K4: undanröj nummerkrock vid rättning av fastnad leverans",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/reservera_migration.py, tests/test_reservera_migration.py, README.md (kommando för reservation)",
+  "klart": "Två bygggrenar som tävlar om samma nummer får exakt en vinnare. Ett identiskt omtag är säkert.",
+  "beroenden": "Befintliga reservationsrader och GitHub. Ingen migration eller ändring av CI.",
+  "kraver_tobias": "Ingen drift eller ändring av mandat.",
+  "gren": "codex/nummerlas",
+  "pr": null
+}
