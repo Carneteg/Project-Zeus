@@ -51,7 +51,7 @@ kopieras till ett annat projekts repo.
 | `browser_controller.py` | Persistent Chromium (Playwright), text-/etikettbaserad interaktion |
 | `sites-admin/index.html` | Kommandobryggan, ägarens adminyta på Vercel från main (`https://project-zeus-sites-admin.vercel.app`): portfölj, beslutskö, cockpit, rapporter, scheman, godkännanden. Codex samordnar nuvarande filägarskap; äldre Claude-ägarskap är historik |
 | `admin/index.html` | Den gamla Vercel-adminen, samma funktioner. Låses när Kommandobryggan klarar allt |
-| `docs/SAMARBETE.md` | Vem gör vad (ägaren, ChatGPT, Claude, Board OS), reglerna och passloggen |
+| `docs/SAMARBETE.md` | Hur parterna arbetar ihop: överlämning, samordning, modellval, drift och grindar |
 | `ship/` | Tidigare publiceringsyta. Produktpublicering enligt v2.0 beskrivs i `docs/projekt/INSTALLATION.md`; Zeus-repot är publikt (ägarbeslut 2026-12-10) |
 | `supabase/migrations/` | Hela kontrollplanet som SQL — taken och spärrarna bor här, inte i Python |
 | `tests/` | `python -m unittest discover tests` |
@@ -110,7 +110,7 @@ Skilj alltid mellan kod på `main`, genomförda migrationer, aktiv worker och ve
 - Vad Zeus kan, nivå för nivå (beskrivet, kodat, testat lokalt, i drift, verifierat i drift): [`docs/KAPACITETSREGISTER.md`](docs/KAPACITETSREGISTER.md).
 - Förbättringsprogrammet och dess status: [`docs/build-orders/INDEX.md`](docs/build-orders/INDEX.md).
 - Vilka migrationer som är körda i drift: [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json).
-- Samarbete och överlämningar: [`docs/SAMARBETE.md`](docs/SAMARBETE.md) och [`docs/OVERLAMNING.md`](docs/OVERLAMNING.md). Kontrollera driften separat.
+- Samarbete och överlämningar: [`docs/SAMARBETE.md`](docs/SAMARBETE.md) och [`docs/zeus/overlamning/`](docs/zeus/overlamning/README.md). Kontrollera driften separat.
 - GitHub-referenser ska bedömas efter bidrag till godkänd leverans och försäljning, kostnad, driftbörda, licens och överlapp med befintlig kod. Nedladdad kod är inte en verifierad integration.
 
 ## Kommandobryggans meny (v3)

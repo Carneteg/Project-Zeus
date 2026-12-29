@@ -9,15 +9,16 @@ Follow `SAMORDNING-1`–`SAMORDNING-8` and `MODELLRUTT-1`–`MODELLRUTT-7` in
 `docs/SAMARBETE.md`. Those contracts are authoritative; this skill is the
 execution checklist.
 
-Owner decision #681 and `docs/zeus/KVALITET.md` govern this checklist: AI review
-is optional, internal verification is labelled internal, and evidence must match
-the exact final head. Risk-based tests, blocking findings and owner-reserved
-decisions remain mandatory; an unavailable AI reviewer is not a blocker.
+`AGENTS.md` decides when review is required: every PR needs GODKÄNN from an
+independent reviewer on the exact final head before merge. `docs/zeus/KVALITET.md`
+sets the risk-based evidence. Internal verification is labelled internal and never
+replaces the independent review. Tests, blocking findings and owner-reserved
+decisions remain mandatory.
 
 ## 1. Classify and split
 
-1. Read current `main`, `docs/LESSONS.md`, `docs/OVERLAMNING.md` and the
-   relevant tests and runbooks.
+1. Read current `main`, `docs/LESSONS.md`, the assignment's handoff file in
+   `docs/zeus/overlamning/` and the relevant tests and runbooks.
 2. Split only independent work into parallel tasks. Keep dependent changes in
    order.
 3. Record for every task: owner, candidate model, base SHA, allowed files and
@@ -42,9 +43,8 @@ time, and security/correctness/external-effect risk.
 
 Route simple checks to a fast inexpensive model, bounded code to a strong code
 model, architecture/security/root-cause work to the strongest verified
-reasoning model within budget, and visual QA to a visually strong model. Pick a
-separate builder and reviewer when a separate AI review is requested, preferably
-using different verified agents or models. This does not add a general AI-ACK gate.
+reasoning model within budget, and visual QA to a visually strong model. The
+builder is never the reviewer; use a separate agent without the builder's context.
 
 ## 3. Dispatch and supervise
 
@@ -60,13 +60,13 @@ using different verified agents or models. This does not add a general AI-ACK ga
 
 - Verify the complete diff and relevant risk-based evidence on the exact final
   head and require green mandatory checks with no blocking findings.
-- Code, workflow, SQL and runtime changes follow #681. Medium risk adds functional
+- Code, workflow, SQL and runtime changes follow `docs/zeus/KVALITET.md`. Medium risk adds functional
   tests and code analysis; high risk adds security and negative tests with a
   documented risk; critical risk also requires real isolated testing, a working
   rollback path and an explicit owner decision before execution.
-- AI review is optional. When requested, assign it separately from the builder
-  and keep it read-only. Internal verification is never an independent AI-ACK.
-  Missing AI review does not waive any test, version, security or owner gate.
+- The independent reviewer is separate from the builder, read-only and bound to
+  the exact head. Without GODKÄNN the PR is not merged; other unblocked work
+  continues meanwhile. At most three review rounds per PR.
 - On failure, preserve the evidence, reclassify the problem and choose another
   model or strategy. Never blindly rerun.
 - Recheck price and reservation before every new paid attempt. Unknown price,
