@@ -11,6 +11,6 @@
   "beroenden": "Del 1 mergas först. Databaskedjan körs när testkön är ledig enligt turordningen på 1243.",
   "kraver_tobias": "Drift enligt AGENTS.md.",
   "gren": "claude/farre-fragor-532",
-  "pr": null,
+  "pr": 1886,
   "lage": "Migration, återställning och prov är skrivna och gröna lokalt."
 }
