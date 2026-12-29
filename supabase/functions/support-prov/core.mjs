@@ -40,7 +40,7 @@ export function provHandler({ url, serviceKey, fetcher = fetch }) {
     }
     const metod = arObjekt(kropp) && Object.hasOwn(metoder, kropp.metod) ? metoder[kropp.metod] : null;
     const args = kropp?.args;
-    if (!metod || !arObjekt(args) || !UUID.test(kropp.provId) || !UUID.test(args.p_ref)
+    if (!metod || !arObjekt(args) || typeof kropp.provId !== 'string' || !UUID.test(kropp.provId) || !UUID.test(args.p_ref)
         || Object.keys(kropp).some((k) => !['provId', 'metod', 'args'].includes(k))
         || Object.keys(args).length !== metod.falt.length || !metod.falt.every((f) => typeof args[f] === 'string')) {
       return json({ fel: 'Ogiltigt anrop' }, 400);
@@ -55,8 +55,8 @@ export function provHandler({ url, serviceKey, fetcher = fetch }) {
       });
       if (!svar.ok) {
         await svar.body?.cancel();
-        // 4xx är databasens nej. Allt annat är ett fel som Pant kan försöka igen efter.
-        return svar.status >= 400 && svar.status < 500 ? json({ fel: 'Nekat' }, 403) : json({ fel: 'Zeus svarar inte' }, 503);
+        // 400 är databasens egen spärr. Allt annat (även 401 och 404) är Zeus fel, och då får produkten försöka igen.
+        return svar.status === 400 ? json({ fel: 'Nekat' }, 403) : json({ fel: 'Zeus svarar inte' }, 503);
       }
       const data = JSON.parse(await lasText(svar.body, 8192));
       return arObjekt(data) ? json(data) : json({ fel: 'Zeus svarar inte' }, 503);

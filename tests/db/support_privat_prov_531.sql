@@ -68,8 +68,9 @@ begin
   -- agentens klass, åtgärd, chefens utlåtande, väntat läge och väntad åtgärd
   for r in select * from (values
       ('fraga', 'ATGARD:ingen', 'GODKANN', 'klar', 'ingen'),
-      ('fraga', 'Släpp hämtningen, ATGARD:frigor_hamtning', 'GODKANN', 'klar', 'ingen'),
-      ('fraga', 'ATGARD:frigor_hamtning_alla', 'GODKANN', 'klar', 'ingen'),
+      ('fraga', 'Släpp hämtningen, ATGARD:frigor_hamtning', 'GODKANN', 'hinder', null),
+      ('fraga', 'ATGARD:frigor_hamtning ska INTE göras, tiden har inte gått ut', 'ANDRA', 'hinder', null),
+      ('fraga', E'ATGARD:frigor_hamtning\ninte', 'GODKANN', 'hinder', null),
       ('fraga', 'ATGARD:frigor_hamtning', 'ANDRA', 'klar', 'frigor_hamtning'),
       ('fraga', 'ATGARD:frigor_hamtning', 'STOPPA', null, null),
       ('bugg', 'ATGARD:frigor_hamtning', 'GODKANN', 'hinder', null)) x(klass, atgard, utlatande, lage, vantad) loop
@@ -92,6 +93,33 @@ begin
       raise exception '531: % % % gav %', r.klass, r.atgard, r.utlatande, svar;
     end if;
   end loop;
+  -- Ett svar som inte går att läsa är ett slutligt hinder: svepet tar inte om det.
+  ref := gen_random_uuid();
+  perform zeus_support_prov_lamna_531(prov, hemlig, ref);
+  select x.* into s from zeus_support_arende x join zeus_support_prov_arende_531 a on a.support_id = x.id where a.extern_ref = ref;
+  update agent_tasks set status = 'completed', completed_at = now(), result = 'inget block' where id = s.agent_task;
+  perform zeus_support_svep_417();
+  if zeus_support_prov_svar_531(prov, hemlig, ref) ->> 'lage' is distinct from 'hinder' then raise exception '531: slutligt hinder syns inte'; end if;
+  -- Är supporten avstängd för stunden pågår ärendet, och svepet tar om det.
+  update zeus_installningar set varde = 'false' where nyckel = 'support.pa';
+  ref := gen_random_uuid();
+  svar := zeus_support_prov_lamna_531(prov, hemlig, ref);
+  if svar ->> 'lage' is distinct from 'pagar' then raise exception '531: tillfälligt hinder gav %', svar; end if;
+  perform set_config('zeus.support_fn', '1', true);
+  update zeus_support_arende set created_at = now() - interval '3 days'
+   where id = (select support_id from zeus_support_prov_arende_531 where extern_ref = ref);
+  perform set_config('zeus.support_fn', '', true);
+  if zeus_support_prov_svar_531(prov, hemlig, ref) ->> 'lage' is distinct from 'hinder' then raise exception '531: gammalt hinder pågår'; end if;
+  perform set_config('zeus.support_fn', '1', true);
+  update zeus_support_arende set created_at = now()
+   where id = (select support_id from zeus_support_prov_arende_531 where extern_ref = ref);
+  perform set_config('zeus.support_fn', '', true);
+  update zeus_installningar set varde = 'true' where nyckel = 'support.pa';
+  perform zeus_support_svep_417();
+  if (select x.agent_task is null or x.status <> 'klassas' from zeus_support_arende x join zeus_support_prov_arende_531 a on a.support_id = x.id
+       where a.extern_ref = ref) then
+    raise exception '531: svepet tog inte om ärendet';
+  end if;
   -- En godkänd bugg i ett pausat projekt får inte lägga någon planering.
   if exists (select 1 from agent_tasks where goal like '[TEXTLÄGE] [BYGGPLAN ' || pid || ']%') then
     raise exception '531: provet lade en byggplan';

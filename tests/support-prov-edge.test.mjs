@@ -24,7 +24,7 @@ test('de tre metoderna når bara sina egna funktioner', async () => {
 test('fel form når aldrig databasen', async () => {
   let antal = 0;
   const h = med(async () => { antal++; return Response.json({}); });
-  for (const k of ['{', 'null', '[]', giltig('skapa'), giltig('constructor'), giltig('__proto__'), { ...giltig(), provId: 'x' }, { ...giltig(), extra: 1 },
+  for (const k of ['{', 'null', '[]', giltig('skapa'), giltig('constructor'), giltig('__proto__'), { ...giltig(), provId: 'x' }, { ...giltig(), provId: [id] }, { ...giltig(), extra: 1 },
     giltig('las', { p_ref: 'x' }), giltig('las', { p_ref: ref, p_id: id }), giltig('las', { p_ref: ref, p_nyckel: 'x' }), giltig('las', null),
     giltig('kvittera'), giltig('kvittera', { p_ref: ref, p_handelse: 1 }), 'x'.repeat(2049)]) {
     assert.equal((await h(anrop(k))).status, 400, JSON.stringify(k));
@@ -38,7 +38,7 @@ test('fel ger fasta texter utan nycklar', async () => {
   const lacka = service + nyckel;
   for (const [fetcher, status] of [
     [async () => new Response(lacka, { status: 400 }), 403],
-    [async () => new Response(lacka, { status: 500 }), 503],
+    ...[401, 404, 409, 429, 500].map((status) => [async () => new Response(lacka, { status }), 503]),
     [async () => new Response('', { status: 302, headers: { Location: 'https://annan.invalid' } }), 503],
     [async () => { throw new Error(lacka); }, 503],
     [async () => new Response('x'.repeat(8193)), 503],

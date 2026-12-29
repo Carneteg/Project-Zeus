@@ -78,13 +78,14 @@ language sql stable security definer set search_path = public, pg_temp as $fn$
     when p_roll = 'supportagent' then E'\n\n'
       || 'Regel för det här provet: när ett lag har tagit en hämtning och tiden har gått ut utan att den markerats som hämtad '
       || 'får hämtningen släppas, så att givaren väljer en ny tid. Det är en enskild händelse och ingen bugg: klassen är fraga. '
-      || 'Börja intern_atgard med exakt ATGARD:frigor_hamtning om hämtningen ska släppas, annars med exakt ATGARD:ingen. '
+      || 'Hela intern_atgard ska vara exakt ATGARD:frigor_hamtning om hämtningen ska släppas, annars exakt ATGARD:ingen. '
+      || 'Skriv inget mer i det fältet, varken skäl eller punkt. '
       || 'Appen utför åtgärden först när supportchefen har godkänt den. Skriv därför inte att den redan är gjord.'
     else E'\n\n'
       || 'Regel för det här provet: när ett lag har tagit en hämtning och tiden har gått ut utan att den markerats som hämtad '
-      || 'får hämtningen släppas, så att givaren väljer en ny tid. Intern åtgärd ska börja med ATGARD:frigor_hamtning eller '
-      || 'ATGARD:ingen. Ditt GODKANN eller ANDRA godkänner också åtgärden, och appen utför den då. Skriv STOPPA om åtgärden är fel '
-      || 'eller saknas.' end
+      || 'får hämtningen släppas, så att givaren väljer en ny tid. Hela den interna åtgärden ska vara exakt ATGARD:frigor_hamtning '
+      || 'eller ATGARD:ingen. Ditt GODKANN eller ANDRA godkänner också åtgärden, och appen utför den då. Skriv STOPPA om åtgärden är '
+      || 'fel, saknas eller säger emot svaret till kunden.' end
 $fn$;
 
 do $byt531$
@@ -117,7 +118,8 @@ begin
   end loop;
 end $byt531$;
 
--- Utfärdar tillståndet. Bara databasens ägare eller Tobias inloggning. Bara hashen lämnas, aldrig nyckeln.
+-- Utfärdar tillståndet. Ingen webbroll har körrätt, så i drift körs den och avsluta_531 av databasens ägare i SQL efter
+-- Tobias ja. Bara hashen lämnas, aldrig nyckeln.
 create function public.zeus_support_prov_skapa_531(p_project uuid, p_nyckel_sha256 text, p_dagar int, p_max int) returns uuid
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
@@ -167,7 +169,8 @@ language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
   p zeus_support_prov_531;
   s zeus_support_arende;
-  v_ok boolean;
+  v_kod text;
+  v_lage text;
 begin
   p := zeus_support_prov_las_531(p_id, p_nyckel);
   select x.* into s from zeus_support_arende x join zeus_support_prov_arende_531 a on a.support_id = x.id
@@ -176,13 +179,20 @@ begin
     raise exception 'zeus_spärr: 531: okänt ärende';
   end if;
   -- Åtgärden gäller bara när supportchefen själv har godkänt den, inte efter STOPPA och ett rådslag.
-  v_ok := s.status = 'klar' and s.klass in ('fraga', 'onskemal') and s.utlatande in ('GODKANN', 'ANDRA');
+  -- Hela fältet ska vara koden. Text runt den kan säga tvärtom, så allt annat är ett slutligt hinder.
+  v_kod := case when s.klass in ('fraga', 'onskemal') and s.utlatande in ('GODKANN', 'ANDRA')
+                then substring(btrim(s.intern_atgard, E' \t\r\n') from '^ATGARD:(frigor_hamtning|ingen)$') else 'ingen' end;
+  -- Ett hinder som svepet i 417 tar om (samma villkor och tidsgräns) pågår fortfarande. Alla andra hinder är slutliga.
+  v_lage := case
+    when s.status = 'klar' and v_kod is not null then 'klar'
+    when s.status in ('ny', 'klassas', 'granskas', 'radslag') then 'pagar'
+    when s.status = 'hinder' and s.created_at > now() - interval '2 days'
+      and ((s.klass is null and s.agent_task is null)
+           or (s.klass in ('fraga', 'bugg', 'onskemal') and s.chef_task is null and s.utlatande is null)
+           or (s.utlatande = 'STOPPA' and s.radslag_id is null)) then 'pagar'
+    else 'hinder' end;
   return jsonb_build_object(
-    'lage', case when s.status = 'klar' then 'klar' when s.status in ('ny', 'klassas', 'granskas', 'radslag') then 'pagar' else 'hinder' end,
-    'atgard', case when s.status <> 'klar' then null
-                   when v_ok and s.intern_atgard ~ '^ATGARD:frigor_hamtning([^a-z0-9_]|$)' then 'frigor_hamtning'
-                   else 'ingen' end,
-    'svar', case when s.status = 'klar' then s.slutligt_svar end);
+    'lage', v_lage, 'atgard', case when v_lage = 'klar' then v_kod end, 'svar', case when v_lage = 'klar' then s.slutligt_svar end);
 end $fn$;
 
 create function public.zeus_support_prov_lamna_531(p_id uuid, p_nyckel text, p_ref uuid) returns jsonb
@@ -268,7 +278,7 @@ begin
     select * into s from zeus_support_arende where project_id = pid;
     kedja := kedja || (select (goal like '%ATGARD:frigor_hamtning%')::text from agent_tasks where id = s.agent_task);
     update agent_tasks set status = 'completed', completed_at = now(),
-           result = E'```json\n{"klass":"fraga","svar":"Du kan snart välja en ny tid.","intern_atgard":"ATGARD:frigor_hamtning. Tiden gick ut.","eskalering":"ingen"}\n```'
+           result = E'```json\n{"klass":"fraga","svar":"Du kan snart välja en ny tid.","intern_atgard":"ATGARD:frigor_hamtning","eskalering":"ingen"}\n```'
      where id = s.agent_task;
     select * into s from zeus_support_arende where project_id = pid;
     kedja := kedja || coalesce(zeus_support_prov_svar_531(prov, hemlig, ref1) ->> 'atgard', '-');
