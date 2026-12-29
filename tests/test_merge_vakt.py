@@ -602,8 +602,8 @@ class BkA(unittest.TestCase):
         return auto_av(http).get("granskning")
 
     @staticmethod
-    def kommentar(body, tid="2026-11-06T14:00:00Z", assoc="OWNER", **mer):
-        return {"body": body, "author_association": assoc, "user": {"login": "x"}, "created_at": tid,
+    def kommentar(body, tid="2026-11-06T14:00:00Z", assoc="OWNER", forbehall="\n\nFörbehåll: inga", **mer):
+        return {"body": body + forbehall, "author_association": assoc, "user": {"login": "x"}, "created_at": tid,
                 "html_url": "https://github.com/Carneteg/Project-Zeus/pull/575#issuecomment-1", **mer}
 
     def test_fristaende_godkannande_pa_exakt_head_blir_bevis(self):
@@ -615,6 +615,18 @@ class BkA(unittest.TestCase):
                 self.assertEqual(self.granskning(self.kommentar(body)), {
                     "utfall": "godkand", "head_sha": HEAD, "skriven_at": "2026-11-06T14:00:00Z", "obligatoriska": True,
                     "url": "https://github.com/Carneteg/Project-Zeus/pull/575#issuecomment-1"})
+
+    def test_utan_raden_om_forbehall_ar_det_inget_ja(self):
+        ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
+        for rad in ("", "\n\nVänta med merge tills kedjan är grön.", "\n\nStoppa mergen.", "\n\nMåste rättas före merge.",
+                    "\n\nFörbehåll: rätta rad 3", "\n\nFörbehåll: inga utom rad 3", "\n\nFörbehåll: inga, men vänta",
+                    "\n\nInga förbehåll nämnda", "\n\n> Förbehåll: inga", "\n\n```\nFörbehåll: inga\n```",
+                    "\n\nSkriv raden Förbehåll: inga"):
+            with self.subTest(rad=rad):
+                self.assertIsNone(self.granskning(self.kommentar(ja, forbehall=rad)))
+        for rad in ("\n\n**Förbehåll:** inga.", "\n- Förbehåll: inga\n\nMer text."):
+            with self.subTest(rad=rad):
+                self.assertIsNotNone(self.granskning(self.kommentar(ja, forbehall=rad)))
 
     def test_granskning_som_inte_ar_styrkt_ger_inget_bevis(self):
         ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD

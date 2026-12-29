@@ -1775,7 +1775,8 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   fristående GODKÄNN på exakt mergad version före mergen, och gröna obligatoriska prov.
 - Läs ett ja smalt och ett nej brett. Ett ja kräver en bestämd rad med hela sha:n. Fri text som nämner GODKÄNN är inget ja,
   och varje senare kommentar från någon betrodd upphäver jaet. Tre granskningsrundor föll på försök att känna igen alla nej
-  i fri text. En regel om ordningen behöver ingen ordlista. Pröva mot riktig historik (185 PR:er) före första granskningen.
+  i fri text. En fjärde föll på förbehåll i samma kommentar som jaet
+  ("men merga inte än"). Låt granskaren skriva `Förbehåll: inga` och kräv raden. Den och en regel om ordningen behöver ingen ordlista. Pröva mot riktig historik (185 PR:er) före första granskningen.
 - Ändras `zeus_merge_vakt` måste självtesterna 316, 320 och 395 följa med, eftersom de låser källans md5 i kedja.
 
 ## 2026-12-29: driftlik provkopia för 516 och 518

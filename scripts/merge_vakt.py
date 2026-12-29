@@ -39,6 +39,8 @@ ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-
 # hela sha:n direkt efter, eller samma rad utan sha som rubrik och sha:n därefter. All annan text är inget ja.
 JA_RAD = re.compile(r"[ #*_`]{0,8}(?:Granskningsrunda \d{1,2}(?:/\d{1,2})?(?: \([^()]{1,160}\))? ?[:.,·]? ?|Bekräftelse av skillnaden: |Fristående (?:delta|kod)?granskning(?:, runda \d{1,2})?[:.] ?)?"
                     r"[*_`]{0,3}GODKÄNN[*_`.]{0,4}(?: (?:på|för))?(?: exakt)?(?: head)?:? ?[*_`]{0,3}(?:([0-9a-f]{40})(?![0-9a-f])|$)")
+# Granskaren måste själv skriva att inget förbehåll finns. Utan raden är det inget ja, så inget förbehåll behöver kännas igen.
+FORBEHALL = re.compile(r"^[ *_`-]{0,8}Förbehåll:[*_` ]{0,4}inga[.*_` ]{0,4}$", re.M)
 HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
 KORT_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
 NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]{1,5}efter rättning|gäller inte|under förutsättning|förutsatt att|återkalla|dra[rs]? tillbaka"
@@ -799,7 +801,8 @@ def _utlatande(k, head):
     lage = (k.get("state") or "").upper()
     if lage == "CHANGES_REQUESTED" or NEJ.search("\n".join(rader)):
         return "nej"
-    if lage == "DISMISSED" or "fristående" not in text.lower():
+    if lage == "DISMISSED" or "fristående" not in text.lower() \
+            or not FORBEHALL.search("\n".join(rader)):
         return None
     for i, rad in enumerate(rader):
         m = JA_RAD.match(rad)
