@@ -1748,3 +1748,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Pröva löftet med formuleringar som byggaren inte har sett. Tre granskningar lade till ord; den fjärde provade 242 nya fraser och
   200 släpptes, även en ny betaltjänst vid namn. Bygg ett sådant prov före den första granskningen.
 - Liten vinst och en risk som ägaren uttryckligen har undantagit: lämna tillbaka valet till ägaren i stället för att laga listan.
+
+## 2026-12-29: en borttagen routningsrad kan göra ett annat provs mutation osynlig (525 och 287)
+- 525 var grön i sitt eget prov, men databaskedjans grund föll i `tests/db/startvag_287.sql`, mutation E4. Självtestet för 287 var
+  grönt. Mutationen syntes bara när väg 1 fanns i två byggklasser, och ordningen i `koda-stor` avgjorde vilken väg som blev etta.
+- Ett mutationsprov ska själv ställa fram det läge som mutationen behöver, och visa att självtestet är grönt i det läget före mutationen.
+- Ändras rader i `zeus_routing`: kör `SELFTEST_DEL=grund` lokalt på ett tomt kluster före etiketten. 276–302 körs sist, efter
+  nummerordningen, så provet för den egna migrationen hittar inte felet.
