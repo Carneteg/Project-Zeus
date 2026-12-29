@@ -5,10 +5,10 @@
   "byggare": "claude",
   "granskare": "fristående Claude-underagent på exakt slutversion; Tobias mergar",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "docs/zeus/ROLLER.md och egen uppdragsrad.",
   "klart": "ROLLER.md säger vem som samordnar, utan ändrad granskning, merge eller drift.",
-  "lage": "Tobias mergar mellan två provturer på main.",
+  "lage": "Mergad av Tobias 2026-12-28 (#1837, 5450f1d8).",
   "gren": "claude/project-thread-s3sn5w",
   "pr": 1837
 }
