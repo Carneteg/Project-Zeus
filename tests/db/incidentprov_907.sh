@@ -150,6 +150,7 @@ $Q -d "$DB" -f "$DIR/provarstopp_523.sql" || fel "Provarens stopp 523"
 mig "$DB" "$REPO"/supabase/migrations/523_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '523 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/planerarens_krav_524.sql" || fel "Planerarens krav 524"
 mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '524 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/utfallsvakt_529.sql" || fel "Utfallsvakt 529"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

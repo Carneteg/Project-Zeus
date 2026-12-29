@@ -7,7 +7,7 @@
   "granskare": "Fristående OpenAI-underagent på exakt head. Separat beslut om merge.",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/529_utfallsvakt.sql, supabase/rollback/529_utfallsvakt.sql, supabase/migrations/vantar/529.json, docs/zeus/reservationer/migrationer/529.json, tests/db/utfallsvakt_529.sql, tests/db/selftest.sh, docs/zeus/reservationer/uppdrag/codex-drift-1229.json, docs/zeus/overlamning/codex-drift-1229.md",
+  "skrivomrade": "supabase/migrations/529_utfallsvakt.sql, supabase/rollback/529_utfallsvakt.sql, supabase/migrations/vantar/529.json, docs/zeus/reservationer/migrationer/529.json, tests/db/utfallsvakt_529.sql, tests/db/selftest.sh, tests/db/incidentprov_907.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/zeus/reservationer/uppdrag/codex-drift-1229.json, docs/zeus/overlamning/codex-drift-1229.md",
   "klart": "Avgränsade regressioner gröna och oberoende granskning.",
   "beroenden": [],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
