@@ -19,8 +19,10 @@ Tobias klistrade in regeltexten 2026-12-29 07:19 svensk tid ([kvittens på #1243
 
 *Claudes tolkning, som Tobias kan ändra:*
 
-- Beställda uppgifter är sådana som Tobias redan har sagt ja till. Uppdragsraden som Codex lägger (avsnittet om idékön nedan) krävs fortfarande, eftersom den visar vem som är ansvarig och vilka filer som är upptagna.
+- Beställda uppgifter är sådana som Tobias redan har sagt ja till. Uppdragsraden krävs fortfarande, eftersom den visar vem som är ansvarig och vilka filer som är upptagna.
 - Den som startar något skriver en rad på [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243) med uppgift, ansvarig och filer. Databaskedjan, merge till main och driftkörningar tas en i taget och samordnas där före start.
+
+Tobias svarade "ja" 2026-12-29 07:23 på frågan "Får Dot själv skriva in sina uppgifter i uppdragslistan när Codex inte är igång?". Dot kontrollerar först att ingen annan har uppgiften: uppdragsraderna, öppna PR:er och #1243. Raden följer med i Dots egen PR. *Claudes tolkning, som Tobias kan ändra:* Codex är inte igång när Codex inte har pushat eller kommenterat på fyra timmar, samma gräns som i överlämningsregeln. Annars lägger Codex raden.
 
 ## Idékön till Codex och Dot från 2026-12-12
 
@@ -29,7 +31,7 @@ Tobias 2026-12-12 10:32 UTC, ordagrant i [ägarprotokollet](https://github.com/C
 Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
 
 - **Codex och Dot** tar raderna i [IDEKO.md](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/IDEKO.md) som Tobias har sagt ja till: planerar, bygger och för status där. Första raderna är 47 ([#1522](https://github.com/Carneteg/Project-Zeus/issues/1522)) och 46 ([#1523](https://github.com/Carneteg/Project-Zeus/issues/1523)).
-- **Dot** är inte part i [AGENTS.md](../../AGENTS.md) eller [RESERVATIONER.json](RESERVATIONER.json). Tills Tobias säger något annat bygger Dot under en uppdragsrad som Codex lägger, på en `codex/`-gren, med Codex regler för granskning (fristående underagent), reserv och fyratimmarsregel. Merge och drift följer AGENTS.md som förut.
+- **Dot** är inte part i [AGENTS.md](../../AGENTS.md) eller [RESERVATIONER.json](RESERVATIONER.json). Tills Tobias säger något annat bygger Dot under en uppdragsrad som Codex lägger (från 2026-12-29 Dot själv när Codex inte är igång, se ovan), på en `codex/`-gren, med Codex regler för granskning (fristående underagent), reserv och fyratimmarsregel. Merge och drift följer AGENTS.md som förut.
 - **Claude** bygger den roadmap som redan är beslutad: harness-planen ([HARNESS-PLAN.md](HARNESS-PLAN.md)), förslagspanelen (idékö 48), kravprov 435 och flödesprov 437 en spärr i taget, och flytten av affärsdokumenten. Claude startar ingen ny idékörad.
 - **Pågående rader** slutförs av den som har dem (IDEKO regel 1), till exempel 48 hos Claude.
 - **Undantag:** Claude rättar fortfarande fel som stoppar bygget, kedjan eller driften, också när felet har en rad i idékön, eftersom felsökning och drift är Claudes ordinarie område i tabellen nedan. Claude säger då till på radens ärende och för in det i IDEKO.md.
