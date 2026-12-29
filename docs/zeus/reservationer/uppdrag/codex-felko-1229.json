@@ -7,7 +7,7 @@
   "granskare": "Fristående OpenAI-underagent på exakt head. Separat beslut om merge.",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "scripts/felko_avstamning.sql, tests/db/felko_avstamning.sql, docs/zeus/reservationer/uppdrag/codex-felko-1229.json, docs/zeus/overlamning/codex-felko-1229.md",
+  "skrivomrade": "scripts/felko_avstamning.sql, tests/db/felko_avstamning.sh, docs/zeus/reservationer/uppdrag/codex-felko-1229.json, docs/zeus/overlamning/codex-felko-1229.md",
   "klart": "Avgränsade regressioner gröna och oberoende granskning.",
   "beroenden": [],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",

@@ -1,7 +1,14 @@
--- Kör i lokal kopia med psql -v ON_ERROR_STOP=1. Jämför varje uppdrag, även avbrutna.
+#!/bin/sh
+# Kör mot lokal PG16 med databasnamnet som argument.
+set -eu
+cd "$(dirname "$0")/../.."
+{
+cat <<'SQL'
 begin;
 create temp table avstamning as
-\ir ../../scripts/felko_avstamning.sql
+SQL
+cat scripts/felko_avstamning.sql
+cat <<'SQL'
 do $$
 begin
   if exists((select id from agent_tasks where i_felko except all select id from avstamning)
@@ -11,3 +18,5 @@ begin
   end if;
 end $$;
 rollback;
+SQL
+} | psql -X -v ON_ERROR_STOP=1 -d "${1:?databas saknas}"
