@@ -11,6 +11,17 @@ Allt nedan är *Claudes tolkning, som Tobias kan ändra*:
 - **Granskning, merge och drift** är oförändrade och följer [AGENTS.md](../../AGENTS.md). En uppgift från Dot är aldrig ägarens ja.
 - Där Dot bygger något själv gäller avsnittet om idékön nedan.
 
+### Dot startar beställda uppgifter utan Claudes klartecken från 2026-12-29
+
+Tobias klistrade in regeltexten 2026-12-29 07:19 svensk tid ([kvittens på #1243](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8176560695)), ordagrant:
+
+> Dot får starta redan beställda, körklara och reversibla uppgifter inom sitt mandat utan förhandsgranskning eller klartecken från Claude. En ansvarig per uppgift och en skrivare per fil. Samordna när arbetet berör samma filer, testkö eller driftsättning. Oberoende granskning sker när resultatet finns och inför merge eller drift där gällande regler kräver det. Befintliga krav på tester, ägarbeslut, budget och driftgodkännande är oförändrade. Dot godkänner inte åt Tobias.
+
+*Claudes tolkning, som Tobias kan ändra:*
+
+- Beställda uppgifter är sådana som Tobias redan har sagt ja till. Uppdragsraden som Codex lägger (avsnittet om idékön nedan) krävs fortfarande, eftersom den visar vem som är ansvarig och vilka filer som är upptagna.
+- Den som startar något skriver en rad på [#1243](https://github.com/Carneteg/Project-Zeus/issues/1243) med uppgift, ansvarig och filer. Databaskedjan, merge till main och driftkörningar tas en i taget och samordnas där före start.
+
 ## Idékön till Codex och Dot från 2026-12-12
 
 Tobias 2026-12-12 10:32 UTC, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md#idékön-till-codex-och-dot-2026-12-12): "kan vi göra som så att codex och dot tar hand om ideen kön så bygger du utefter den road map som redan är uppsatt?" Om vilka rader som går först: "ta detta" (47 och 46).

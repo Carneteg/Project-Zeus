@@ -1,0 +1,13 @@
+{
+  "id": "claude-roller-dot-start-20261229",
+  "vad": "Föra in i ROLLER.md att Dot får starta beställda uppgifter utan klartecken från Claude (Tobias 2026-12-29).",
+  "kedjesteg": "undantag (styrfil, ägarbeslut)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt slutversion; Tobias mergar",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/ROLLER.md och egen uppdragsrad.",
+  "klart": "ROLLER.md återger regeln ordagrant, utan ändrad granskning, merge eller drift.",
+  "lage": "Tobias mergar efter #1854 och #1855.",
+  "gren": "claude/project-thread-s3sn5w"
+}
