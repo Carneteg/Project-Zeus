@@ -20,13 +20,12 @@ Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_byggplaner`, `zeus_byggor
 
 Steg 6–8 (besök, erbjudande, betalning och support) läses direkt i databasen enligt källorna nedan. Siffrorna skrivs inte här, eftersom repot är publikt.
 
-**Migrationer:** 482, 486, 504, 516, 524, 525 och 526 ligger på main men står inte i `i_drift` i STATUS.json. De kräver drift-ja innan de installeras.
+**Migrationer:** 482, 486, 504 och 516 ligger på main men står inte i `i_drift` i STATUS.json. De kräver drift-ja innan de installeras.
 
 ## Nästa steg och vem som äger det
 
 | Spår | Vad | Ägare | Väntar på | Klart när |
 |---|---|---|---|---|
-| Zeus: 524, 525 och 526 | Drift (#1858) | Claude | PR:en mergad med Tobias ja | alla tre i `i_drift` |
 | Zeus: 519 | Nio röda delprov (#1829), företräde i provkön | Codex | krockfri gren och GODKÄNN på exakt head | mergad och grön natt |
 | Zeus: idékön | 52, 57, 45, 48, 56 enligt `IDEKO.md` i Zeus-private | Codex och Claude | turordningen i #1243 | varje punkt kvitterad i drift |
 | Zeus: mallar och provrättning | Planeraren väljer rätt mall; fel prov skrivs om utan att delen stannar | Claude | bygge och drift-ja | en del rättas utan stopp i drift |

@@ -93,6 +93,7 @@ sandlåda utan att ändra inställningen, se [KRAVPROV.md](docs/zeus/KRAVPROV.md
 - `docs/BESLUTSKO.md` — beslutskön; från migration 253 får den bara affärsbeslut och ägaråtgärder, och tekniska händelser blir ärenden (`zeus_arende`) med rutinmandatet (`zeus_mandat`) och leveranskvittot (`zeus_leveranskvitto`)
 - [`docs/BOARD_OS.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/BOARD_OS.md) (i Carneteg/Zeus-private) — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
 - `docs/LESSONS.md` — bindande arbets- och säkerhetsregler, läses före varje uppdrag
+- `docs/LESSONS-LOGG.md` — daterade lärdomar, söks vid behov
 - `docs/ROADMAP.md` — vision och säkerhetscharter
 - `docs/TODO.md` — vad som faktiskt väntar, på ägaren och på bygget
 
