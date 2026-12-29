@@ -221,8 +221,8 @@ Provkörning av en byggplan (från 2026-12-22, bara för hand): `scripts/provkor
 spärrarna innan något byggs och ger en samlad lista. Den rapporterar bara och är ingen spärr:
 [`docs/zeus/PROVKORNING.md`](docs/zeus/PROVKORNING.md).
 
-**Provarloopen (514)** är installerad och avstängd. `zeus-provarloop-prov.yml` startas för hand från main och provar den på rökprovets
-sandlåda utan att slå på den, se [KRAVPROV.md](docs/zeus/KRAVPROV.md).
+**Provarloopen (514)** är på sedan 2026-12-29 (`provarloop.aktiv`, Tobias ja) och provar varje publicerad del innan den godkänns. `zeus-provarloop-prov.yml` startas för hand från main och provar den på rökprovets
+sandlåda utan att ändra inställningen, se [KRAVPROV.md](docs/zeus/KRAVPROV.md).
 
 ## Doktrin och dokument
 
