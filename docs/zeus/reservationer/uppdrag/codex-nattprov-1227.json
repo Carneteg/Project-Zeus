@@ -1,0 +1,15 @@
+{
+  "pr": 1829,
+  "id": "codex-nattprov-1227",
+  "gren": "codex/nattprov-1227",
+  "vad": "Återställ nattprovens källkedja och respektera molntaket.",
+  "kedjesteg": "Undantag (rött i drift)",
+  "byggare": "codex",
+  "granskare": "Fristående Codex-underagent",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "519, tests/db, migrationsordning",
+  "klart": "Verifierade regressionsprov och granskning.",
+  "lage": "Lokal rättelse från 8703b850. Ingen drift.",
+  "kraver_tobias": "Separat beslut om drift och merge."
+}

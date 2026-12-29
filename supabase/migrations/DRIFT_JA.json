@@ -1539,6 +1539,20 @@
       "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Hans senare \"Ja till 45, 21, 23 och 19\" (2026-12-28 23:54) gällde merge, inte drift. Beslutet om 526 och bindningen till filen ger Tobias genom att själv merga den här posten. 526 (idékö 19) skapar det dagliga utskicksuppdraget bara när en kampanj väntar på arbete. Övriga scheman, utskickens spärrar och tak ändras inte, och inga rader raderas. PR #1854, head 69d1e098f06b3a868ac97da1705a7f9562f1588b, squash-merge 373769de1b8bfa2d49adec033e29ce45b886603b, fristående GODKÄNN 8174843530 på exakt head, grön obligatorisk CI med databaskedjan (körning 52452598277). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "51b1f276371e34be2cd23e2c0f8856930e5753dc2facd6a84e891c63bce4a418",
       "rollback_sha256": "0314a225dac578d1912a90222f72cfcf1afc51d9534a580d3bc33f741bc56d0e"
+    },
+    "527": {
+      "datum": "2026-12-29",
+      "citat": "ja",
+      "kalla": "Tobias i projektchatten 2026-12-29 07:18 svensk tid, svar på frågan om Zeus egna godkännanden av byggplaner ska pausas. Svaret gällde att bygga pausen och nämner varken numret eller SQL-filens sha256. Hans kortsvar 2026-12-29 12:34 svensk tid, \"Ja, lägg in den\", gällde merge, inte drift. Beslutet om 527 och bindningen till filen ger Tobias genom att själv merga den här posten. 527 (idékö 62) gör att ägaren svarar själv på varje byggplan tills vidare. Nattens rökprov kör sin egen testplan utan kort (ägarbeslut 2026-11-20) och berörs inte. Inga rader raderas, och pausen hävs med återställningen. PR #1859, head f09a8d3340d9a17f6256e50678f4127f7e8139e0, squash-merge d5545f779fca4fa4802bb040162a0eebf918d64f, fristående GODKÄNN 8181818232 på exakt head, grön obligatorisk CI med databaskedjan (körning 52496549955). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "2cafda44420a43f49df9c9f363bca49cab05e0826e9eaeae2b1af8be45a71d6a",
+      "rollback_sha256": "fe1da9594c083f3f4ea17e211f2bb54d2332a6f3abc72b2ffc7e7dab6bebac8e"
+    },
+    "519": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 519 och bindningen till filen ger Tobias genom att själv merga den här posten. 519 rättar sju självtester så att de följer det befintliga månadstaket och källorna efter 513, och lägger till ett läsprov. Inga budgetgränser, beslut, scheman eller rader ändras. PR #1829, head 717e232a12aa477e93887ec48f7c83f15adf7df3, squash-merge 78336d1c163fee5140dfd37f3290f5706af64b0c, fristående GODKÄNN 8186199038 på exakt head, grön obligatorisk CI med databaskedjan (körning 52525324703). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "bebffebdf8759deaac4d296e6d09fd4e08fe18c231f1d416125b06fd89a66735",
+      "rollback_sha256": "1f130e5f6e608e843d9332adbf473f5e449b5f77f127d09f5a494c38fe055b2a"
     }
   },
   "readback_environment_audit": {

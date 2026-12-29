@@ -618,6 +618,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "522_budgetvakt.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "516_planeringsrad.sql" ]; then continue; fi  # X7 efter 506 och 510
+  if [ "$(basename "$f")" = "519_nattprov.sql" ]; then continue; fi  # X7 efter 513
   if [ "$(basename "$f")" = "520_planering_med_fable.sql" ]; then continue; fi  # X7: kräver 363 och 428
   # 510 kräver 456 och provas i samma slutprov (rolltexter_452.sh).
   if [ "$(basename "$f")" = "510_gemensamma_lardomar.sql" ]; then continue; fi

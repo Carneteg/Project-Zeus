@@ -63,6 +63,7 @@ for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
 done
 while read -r f; do
   case "$f" in */522_budgetvakt.sql) continue ;; esac  # provas sist i egen transaktion
+  case "$f" in */519_nattprov.sql) continue ;; esac
   # 474 ligger redan i basen. Behåll ordinarie kedja med 456 och pröva
   # också 464 utan 456 både före och efter 472–473 i en kastbar kopia.
   case "$f" in
@@ -154,6 +155,7 @@ mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2;
 $Q -d "$DB" -f "$DIR/planja_bara_agaren_527.sql" || fel "Plan-ja bara av ägaren 527"
 mig "$DB" "$REPO"/supabase/migrations/527_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '527 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/budgetvakt_522.sql" || fel "Budgetvakt 522"
+$Q -d "$DB" -f "$DIR/nattprov_519.sql" || fel "Nattprov 519"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 
