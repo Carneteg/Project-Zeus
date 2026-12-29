@@ -1,0 +1,15 @@
+{
+  "id": "codex-acl-prov",
+  "vad": "Isolera behörighets- och källproven från tidsprovet i nattkedjans testmiljö.",
+  "kedjesteg": "K4: rött kontraktsprov på #1883",
+  "byggare": "codex",
+  "granskare": "fristående Codex-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "tests/db/nightly_isolation_probe.py, tests/test_nightly_isolation.py",
+  "klart": "Provet kräver rätt avslag och resultat för just sitt körnings-id, med diagnostik vid avvikelse.",
+  "beroenden": "Endast kastbar testmiljö. Inga ändringar på 518 eller i nattköraren.",
+  "kraver_tobias": "Ingen drift eller ändring av mandat.",
+  "gren": "codex/acl-prov",
+  "pr": null
+}
