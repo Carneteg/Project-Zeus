@@ -649,7 +649,7 @@ class BkA(unittest.TestCase):
     def test_ett_nej_upphaver_godkannandet(self):
         ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
         for text in ("UNDERKÄNN " + HEAD, "ÄNDRA på " + HEAD[:8], "ÅTGÄRDA först", "GODKÄNN EFTER RÄTTNING " + HEAD, "Underkänd.",
-                     "UNDERKÄNN. Felet finns mot main adf7846", "UNDERKÄNN. CI-körning 42469358676, 20261229", "NACK"):
+                     "UNDERKÄNN. Felet finns mot main adf7846", "UNDERKÄNN. CI-körning 42469358676, 20261229", "UNDERKÄNN 20261229", "NACK"):
             for tid in ("2026-11-06T14:00:00Z", "2026-11-06T14:30:00Z", "2026-11-06T18:00:00Z"):
                 with self.subTest(text=text, tid=tid):
                     self.assertIsNone(self.granskning(ja, self.kommentar(text, tid=tid)))

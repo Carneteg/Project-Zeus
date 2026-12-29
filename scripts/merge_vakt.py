@@ -42,7 +42,7 @@ JA_RUBRIK = re.compile(r"\A\s*((?:[^\n]*\n\s*){0,2}[^\n]*?)\bGODKÄNN[*_`. \t]*\
 HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
 EJ_JA = re.compile(r"\b(?:inte|ej|inget|ingen|utan|väntar?|inväntar?|saknas?|krävs?|svara|om|när|innan|tidigare|förra)\b", re.I)
 NEJ = re.compile(r"\b(?:UNDERKÄN(?:N|D|T|NER)|Underkän(?:n|d|t|ner)|NACK|ÄNDRA|ÅTGÄRDA|(?i:godkänn[*_` ]+efter rättning))\b" + _VERSION
-                 + r"([0-9a-f]{7,40}(?![0-9a-f]))?")
+                 + r"((?=[0-9]*[a-f])[0-9a-f]{7,40}(?![0-9a-f]))?")
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
