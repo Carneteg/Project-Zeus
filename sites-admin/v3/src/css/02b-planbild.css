@@ -1,0 +1,22 @@
+/* Byggplanen som bild (52d): delarna i ordning på Styrning och jämförelsen med ett förslag, även på Idag. */
+.plan-stor{font:700 24px/1.2 var(--display);margin:12px 0 8px}
+.plan-stapel{display:flex;gap:3px;margin:8px 0}.plan-stapel i{flex:1;height:10px;border-radius:3px;background:var(--kant)}
+.plan-stapel .klar{background:var(--projekt)}.plan-stapel .nu{background:var(--moln)}.plan-stapel .fel{background:var(--fel)}
+.plan-vag{list-style:none;margin:12px 0 0;padding:0}.plan-vag>li{position:relative;padding-left:44px;min-width:0;overflow-wrap:anywhere}
+.plan-vag>li:not(:last-child)::before{content:"";position:absolute;left:15px;top:36px;bottom:-7px;width:2px;background:var(--kant)}
+.plan-vag>li.klar:not(:last-child)::before{background:var(--projekt)}
+.plan-nr{position:absolute;left:0;top:6px;width:32px;height:32px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;border:2px solid var(--kant);background:var(--yta);font-size:14px;font-weight:700}
+.klar>.plan-nr{background:var(--projekt);border-color:var(--projekt);color:var(--yta)}
+.nu>.plan-nr{border-color:var(--moln);color:var(--moln)}.fel>.plan-nr{border-color:var(--fel);color:var(--fel)}
+.plan-vag>li>details>summary{min-height:44px;justify-content:space-between;gap:8px;list-style:none;font-weight:400}
+.plan-vag>li>details>summary::-webkit-details-marker{display:none}
+.plan-vag>li:is(.nu,.fel)>details>summary{font-weight:600}
+.plan-vag p{margin:0 0 8px}.plan-vag code{word-break:break-all}
+#styrPlan .num,.plan-ruta .num,.plan-vag .chip{white-space:nowrap}.plan-vag .chip{flex:none}
+.plan-dold{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.plan-byt{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin:8px 0}.plan-byt.ensam{grid-template-columns:minmax(0,1fr)}
+.plan-ruta{height:100%;box-sizing:border-box;padding:12px;border:2px solid var(--projekt);border-radius:10px;overflow-wrap:anywhere}
+.plan-ruta.ny{border-style:dashed;border-color:var(--du)}.plan-ruta strong{display:block;margin-top:6px;font:700 19px/1.3 var(--display)}
+.plan-forslag{border-top:1px solid var(--kant);margin-top:16px;padding-top:16px}.plan-forslag h3{margin:0}
+.plan-mer{border-top:1px solid var(--kant);margin-top:12px}.plan-mer>summary{min-height:44px;color:var(--lank)}
+.plan-namn{margin:0 0 12px;padding-left:24px}

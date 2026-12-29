@@ -667,8 +667,9 @@ MALLAR = {'statisk': MALL}
 def mall_for_plan(plan):
     """401: the template name (a key in MALLAR) for an approved build plan (zeus_byggplaner: 'delar', 'motivering').
 
-    The interface is fixed: one argument (the plan as a dict, or None) and a name back. Until more templates exist
-    every plan gets the static template. Never raises: an unknown or malformed plan also gets 'statisk'."""
+    Always 'statisk': the repository is seeded before the first plan exists (383), so there is no plan to choose from.
+    What a later plan needs beyond the static template (a database, functions) is added when the order that needs it
+    is built, see cloud/grund.py. Never raises."""
     return 'statisk'
 
 

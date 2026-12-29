@@ -108,7 +108,8 @@ for(const scenario of ['ok','duplicate','lost-rpc','wrong-attempt','wrong-http',
       // stoppar före tredje modellen. En panelpaus stoppar redan vid Opus.
       const paus=scenario==='m4-panel-stop';
       assert.deepEqual(reservations.map(p=>p.p_rad.model),paus?[opus]:[opus,'test-model'],body);
-      assert.equal(skipped,paus?0:1);
+      // Fable (kritisk planering) saknar pris här och ger därför alltid en hoppad rad först.
+      assert.equal(skipped,paus?1:2);
       assert.deepEqual(calls,[]);
       assert.equal(JSON.parse(body).fel,'budget_sparr');
       assert.equal(response.ok,false);

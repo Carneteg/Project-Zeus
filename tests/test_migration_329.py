@@ -162,7 +162,7 @@ class Migration329(unittest.TestCase):
         # Före drift under ej_i_drift, efter kvittot under i_drift; aldrig båda listorna.
         self.assertNotEqual("329" in status["ej_i_drift"], "329" in status["i_drift"])
         rad = status["driftordning"]["329"]
-        for text in ("Kräver 315 och 323", "Ej i drift", "Advisors väntas oförändrade"):
+        for text in ("Kräver 315 och 323", "Advisors väntas oförändrade"):
             self.assertIn(text, rad)
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["329"]
         self.assertEqual(ja["citat"], "det ingår i ditt mandat")

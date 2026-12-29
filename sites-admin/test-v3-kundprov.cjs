@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'v3/index.html'),'utf8');
+const a=src.indexOf('function znKundProvHtml('),b=src.indexOf('// Det som lagas först',a);
+assert.ok(a>=0&&b>a);
+const renderHtml=new Function('znVy','znData','esc','psTid','b',src.slice(a,b)+'return znInfoHtml(b);');
+const render=(m,d,pid)=>renderHtml(m,d,s=>String(s).replaceAll('<','&lt;'),()=> 'tid',{pid,not:'',val:{namn:'<script>',rader:[['Steg','Bygge'],['Vem har nästa steg','Chef']]}});
+const row={project_id:'E',publicerad_at:'2026-12-27T09:00:00Z',url:'https://zeus-elpriskollen.vercel.app/'};
+const d={tid:Date.now(),projekt:{data:[{id:'E',slug:'elpriskollen'},{id:'P',slug:'lokal-pantinsamling'}]},drift:{data:[row,{...row,project_id:'P'}]}};
+const h=render('p',d,'E');
+for(const s of ['Det kunden ser','Det som testas','Öppna tjänsten','Aktuell kundversion ej verifierad','Steg','Vem har nästa steg','&lt;script>'])assert.ok(h.includes(s),s);
+assert.ok(!h.includes('<script>'));
+assert.equal((h.match(/Öppna tjänsten/g)||[]).length,1);
+for(const x of [render('p',d,'P'),render('p',{...d,gammal:true},'E'),render('p',{...d,drift:{fel:true,data:[row]}},'E'),render('p',{...d,drift:{data:[{...row,url:row.url+'bad'}]}},'E'),render('p',{...d,drift:{data:[{...row,publicerad_at:'okänd'}]}},'E'),render('p',{...d,drift:{data:{}}},'E')])assert.ok(!x.includes('Öppna tjänsten'));
+for(const m of ['m','r'])assert.ok(!render(m,d,'E').includes('Det kunden ser'));
+assert.ok(!render('p',d,'saknas').includes('Det kunden ser'));
+console.log('Kundvyn: byggd HTML, rätt projekt och vy, säker länk, okänd version och negativa kontrollfall OK.');

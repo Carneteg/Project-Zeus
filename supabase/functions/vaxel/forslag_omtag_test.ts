@@ -47,7 +47,7 @@ function bedomning(route: Route, reason: string, kostnad: number): Assessment {
 
 Deno.test("724fca61: med fast plats går Opus och Astra utan kvitto före den verifierade billiga modellen", () => {
   const fast = forslagOmtagFastPlats({ klass: "skriva", forslag_omtag: true, topp: true });
-  const [opus, astra] = kritiskSkrivaToppar(toppar, [luna, mistral], { kritiskSkriva: fast, prov: false })
+  const [opus, astra] = kritiskSkrivaToppar(toppar, { planering: false, fastPlats: fast })
     .map((x) => ({ ...x, topp: true }));
   const ranked = rank([
     { route: luna, assessment: bedomning(luna, "eligible", 0.21) },
@@ -60,7 +60,7 @@ Deno.test("724fca61: med fast plats går Opus och Astra utan kvitto före den ve
 
 Deno.test("utan forslag_omtag är rangordningen oförändrad (verifierade först)", () => {
   const fast = forslagOmtagFastPlats({ klass: "skriva", forslag_omtag: undefined, topp: true });
-  const [opus, astra] = kritiskSkrivaToppar(toppar, [luna, mistral], { kritiskSkriva: fast, prov: false })
+  const [opus, astra] = kritiskSkrivaToppar(toppar, { planering: false, fastPlats: fast })
     .map((x) => ({ ...x, topp: true }));
   const ranked = rank([
     { route: luna, assessment: bedomning(luna, "eligible", 0.21) },

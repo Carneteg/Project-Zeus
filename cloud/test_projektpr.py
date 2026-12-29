@@ -159,7 +159,7 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, **kw):
+            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, provning=None, **kw):
         db = db or FakeDb()
         granskare = FakeGranskare(granskning or [utlatande()], granskarens_modell, granskarfel)
         byggare = FakeVaxel(svar)
@@ -168,7 +168,7 @@ class Flodet(unittest.TestCase):
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
                            run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
                            run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer, prov=prov,
-                           **({'granskning_typad': True} if typad else {}), **({'bevis': bevis} if bevis else {}))
+                           **({'granskning_typad': True} if typad else {}), **({'bevis': bevis} if bevis else {}), **({'provning': provning} if provning else {}))
         return res, db, granskare
 
     # Ägarbeslutet 2026-12-24: på projektvägen stoppar sakfel mergen, övriga fynd följs upp, och utan granskning ingen merge.
@@ -303,6 +303,86 @@ class Flodet(unittest.TestCase):
         self.assertTrue(res['ok'])
         self.assertEqual([k['nr'] for k in historik['kriterier']], [1])
         self.assertIn('kriterium 2 är uppfyllt: Syns inte.', res['granskningsfynd'][-1]['text'])
+
+    def test_forsta_databasdelen_i_ett_nytt_projekt_far_grunden_i_samma_pr(self):
+        from cloud import test_grund as tg
+        seed = Path(self.tmp.name) / 'seed'
+        tg.nytt_repo(seed)
+        sh('git', 'add', '-A', cwd=seed)
+        sh('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'mall', cwd=seed)
+        sh('git', 'push', '-q', str(self.bare), 'main', cwd=seed)
+        bygg = [[tool('read_file', 1, sokvag='ORDER.md'), tool('write_file', 2, sokvag='api/_db.js', innehall='egen'),
+                 tool('write_file', 3, sokvag='db/migrationer/001_skapa.sql', innehall=tg.SQL)], self.BYGG[1]]
+        gh, historik = FakeGitHub(), {}
+        res, db, granskare = self.kor(bygg, gh, granskare=None, typad=True, familjer=self.FAMILJER, _forsok=historik,
+                                      sokvagar=tg.VAGAR)
+        self.assertTrue(res['ok'], res)  # skyddsreglerna och sökvägsspärren släpper fram Zeus egna filer
+        self.assertIn('api/_db.js', historik['grund'])
+        # Zeus grund är ingen leverans, inte heller när orderns sökvägar täcker den.
+        for n, vagar in enumerate((tg.VAGAR, ['db/migrationer/001_skapa.sql', 'api/rad.js', 'tests/'], ['db/', 'api/', 'index.html'])):
+            with self.subTest(vagar), self.assertRaisesRegex(pb.ByggFel, 'byggaren ändrade inga filer'):
+                shutil.rmtree(self.work / 'r')
+                self.kor([self.BYGG[1]], FakeGitHub(), typad=True, familjer=self.FAMILJER, sokvagar=vagar, run_id=124 + n)
+        visa = lambda f: subprocess.run(['git', 'show', f"{res['head']}:{f}"], cwd=self.bare, capture_output=True, text=True).stdout
+        self.assertIn("import pg from 'pg'", visa('api/_db.js'))  # byggaren fick inte skriva över den
+        self.assertEqual(visa('db/migrationer/001_skapa.sql'), tg.SQL)
+        fraga = granskare.anrop[0]
+        self.assertIn('Zeus har själv skrivit projektets grund, inte byggaren', fraga['system'])
+        self.assertIn('`package-lock.json`', fraga['system'])
+        self.assertIn('## Databasgrund, redan skriven av Zeus', fraga['messages'][0]['content'])
+
+    def test_ett_fel_kravprov_skrivs_om_och_delen_gar_vidare_till_granskaren(self):
+        from cloud import kravprov as kpm
+        krav = {'id': 'K1', 'text': 'Sidan hälsar med Hej', 'matt': 'texten'}
+        huvud = ("import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport fs from 'node:fs';\n"
+                 "test('k', () => assert.ok(fs.readFileSync('index.html', 'utf8').includes('%s')));\n")
+
+        class Db(FakeDb):
+            def installning(self, nyckel):
+                return nyckel == 'kravprov.aktiv'
+
+            def rpc(self, name, args):
+                super().rpc(name, args)
+                if name == 'zeus_kravprov_order_435':
+                    return {'krav': [krav], 'i_ordern': ['K1'], 'bygg_leverantor': 'anthropic'}
+                return super().rpc(name, args) if name == 'zeus_byggorder_kontext' else None
+
+        class Skribent(FakeVaxel):
+            def create(self, **req):
+                self.anrop.append(req)
+                self.total_sek += 1.0
+                if req['tools'][0]['name'] == 'kravprov':
+                    return {'content': [{'type': 'tool_use', 'name': 'kravprov', 'input': {
+                        'prov': [{'id': 'K1', 'innehall': huvud % 'Hej!'}]}}]}
+                return {'content': [{'type': 'tool_use', 'name': 'provdom', 'input': {
+                    'fel_i': 'prov', 'skal': 'provet kräver ett utropstecken', 'innehall': huvud % 'Hej'}}]}
+
+        def sandbox(root, cmd, **_):
+            if cmd[0] != 'node':
+                return 0, 'ok'
+            r = subprocess.run(cmd, cwd=root, capture_output=True, timeout=60)
+            return r.returncode, (r.stdout + r.stderr).decode()
+        # Klar en gång: bygget nekas, och nästa klar prövar provet. Utan nekande prövas det efter bygget.
+        for tak in (pb.PROV_NEKAD, 0):
+            with self.subTest(tak), mock.patch.object(pb, 'PROV_NEKAD', tak):
+                gh, db, historik = FakeGitHub(), Db(), {}
+                bygg = [self.BYGG[0], self.BYGG[1], [tool('klar', 13, sammanfattning='Sidan finns.')]]
+                granskare = FakeGranskare([utlatande()], 'anthropic/x')
+                fabrik = {'koda-liten': FakeVaxel(bygg), 'granska': granskare, kpm.KLASS: Skribent([])}
+                res = pp.run_order(order(_forsok=historik), db=db, tokens=self.token,
+                                   vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / f'r{tak}',
+                                   run_id=200 + tak, request=gh, sandbox=sandbox, run=self.run_git, sleep=lambda s: None,
+                                   granskarfamiljer=lambda: ['anthropic', 'xiaomi_mimo'], granskning_typad=True)
+                self.assertTrue(res['ok'], res)
+                self.assertEqual(historik['kravprov']['omskrivna'], {'K1': 'provet kräver ett utropstecken'})
+                self.assertEqual(historik['kravprov_kostnad_sek'], 2.0)
+                self.assertGreaterEqual(dict(db.rpcs)['zeus_byggorder_inlamnad']['p_kostnad_sek'], 2.0)
+                fraga = granskare.anrop[0]
+                self.assertIn('`tests/krav/K1.krav.mjs` skrevs om av Zeus efter bygget', fraga['system'])
+                self.assertIn('Lita inte på den bedömningen', fraga['system'])
+                self.assertIn('provet kräver ett utropstecken', fraga['messages'][0]['content'])
+                self.assertIn("includes('Hej'))", fraga['messages'][0]['content'])  # det som mergas är det nya provet
+                self.assertNotIn("includes('Hej!'))", fraga['messages'][0]['content'])
 
     def test_en_bild_med_svenskt_namn_blir_bevis_saknas(self):
         gh = FakeGitHub()
@@ -541,6 +621,151 @@ class Flodet(unittest.TestCase):
         self.assertIs(args['p_godkand'], False)
         self.assertIn('ingen CI', args['p_motivering'])
         self.assertEqual(reviewer.anrop, [])
+
+    # 514: provaren använder den publicerade delen efter mergen men före zeus_byggorder_granskad.
+    class ProvDb(FakeDb):
+        def __init__(self, aktiv=True, underlag={'hela': True, 'delar': []}):
+            super().__init__()
+            self.aktiv, self.underlag = aktiv, underlag
+
+        def installning(self, nyckel):
+            return self.aktiv if nyckel == 'provarloop.aktiv' else None
+
+        def rpc(self, name, args):
+            svar = super().rpc(name, args)
+            if name == 'zeus_provarloop_underlag_514':
+                if isinstance(self.underlag, Exception):
+                    raise self.underlag
+                return self.underlag
+            return svar
+
+    def provad(self, utfall='godkand', *, db=None, vercel='success', kasta=None, forhinder=None, **mer):
+        gh, anrop = FakeGitHub(), []
+        gh.sha_statuses[MERGE_SHA] = [] if vercel is None else [{'context': 'Vercel', 'state': vercel}]
+
+        def provning(o, underlag, client, familjer, url, kostnad):
+            anrop.append((underlag, familjer, url, kostnad, len(self.merges(gh)), [n for n, _ in db.rpcs]))
+            if kasta:
+                raise kasta
+            return {'utfall': utfall, 'motivering': mer.pop('motivering', 'Provaren: Dubbelklick ger två bokningar.'),
+                    'rapport': '### Provaren', 'fynd': [], 'kostnad_sek': 0.6, 'varv': 9, 'sekunder': 100, **mer}
+        provning.forhinder = lambda familjer, kostnad: forhinder
+        db = db or self.ProvDb()
+        res, db, _ = self.typat(gh, db=db, provning=provning)
+        return res, db, gh, anrop
+
+    def test_provaren_ja_godkanner_efter_provet(self):
+        res, db, gh, anrop = self.provad(fynd=[{'typ': 'bevis_saknas', 'text': 'Provaren såg ett fel som inte gick att återskapa.'}])
+        self.assertIs(res['ok'], True)
+        underlag, familjer, url, kostnad, mergar, fore = anrop[0]
+        self.assertEqual((len(anrop), mergar, url), (1, 1, pp.produktionsadress(order()['slug'])))
+        self.assertNotIn('anthropic', familjer)  # aldrig byggarens egen familj
+        self.assertNotIn('zeus_byggorder_granskad', fore)
+        self.assertIs(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')['p_godkand'], True)
+        self.assertIn('zeus_granskning_uppfoljning_508', db.namn())
+        self.assertIn('### Provaren', self.kommentarer(gh))
+        self.assertEqual(res['kostnad_sek'], round(kostnad + 0.6, 4))
+
+    def test_provarens_nej_stoppar_delen_med_en_rattning(self):
+        res, db, gh, _ = self.provad('underkand')
+        self.assertIs(res['ok'], False)
+        self.assertEqual(len(self.merges(gh)), 1)
+        args = [a for n, a in db.rpcs if n == 'zeus_byggorder_granskad']
+        self.assertEqual([(a['p_godkand'], a['p_motivering']) for a in args], [(False, 'Provaren: Dubbelklick ger två bokningar.')])
+        self.assertIn('mergad men underkänd', res['text'])
+
+    def test_provhinder_ar_varken_ja_eller_nej(self):
+        for fall in ({'utfall': 'hinder', 'motivering': 'Provaren kunde inte starta: för lite tid.'}, {'kasta': RuntimeError('hemligt')},
+                     {'vercel': None}):
+            with self.subTest(fall=fall):
+                self.tearDown()
+                self.setUp()
+                res, db, gh, _ = self.provad(**fall)
+                self.assertEqual((res['ok'], res['verifieringsarbete']), (False, 'provare_saknas'))
+                self.assertNotIn('zeus_byggorder_granskad', db.namn())
+                self.assertEqual(db.namn().count('zeus_byggorder_granskningshinder'), 1)
+                self.assertNotIn('hemligt', json.dumps(db.rpcs, ensure_ascii=False))
+                # Migration 523 läser "kunde inte starta" som att inget är mergat.
+                self.assertRegex(next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskningshinder')['p_motivering'],
+                                 '^Provaren (kunde inte genomföra provet|stannade)')
+
+    def test_misslyckad_deploy_underkanns_utan_prov(self):
+        res, db, _, anrop = self.provad(vercel='failure')
+        self.assertEqual((res['ok'], anrop), (False, []))
+        self.assertIn('Produkten startar inte', next(a for n, a in db.rpcs if n == 'zeus_byggorder_granskad')['p_motivering'])
+
+    def test_provaren_av_andrar_inget(self):
+        for db in (self.ProvDb(aktiv=False), self.ProvDb(aktiv=None), self.ProvDb(underlag=None)):
+            with self.subTest(aktiv=db.aktiv):
+                self.tearDown()
+                self.setUp()
+                res, db, gh, anrop = self.provad(db=db)
+                self.assertEqual((res['ok'], anrop, len(self.merges(gh))), (True, [], 1))
+        self.assertIn('zeus_provarloop_underlag_514', pp.RPC)
+
+    def test_tillfalligt_lasfel_med_provaren_av_stoppar_inte(self):
+        db = self.ProvDb(aktiv=False)
+        svar = [ConnectionError('nätet')]
+        riktig = db.installning
+        db.installning = lambda n: (_ for _ in ()).throw(svar.pop()) if svar and n == 'provarloop.aktiv' else riktig(n)
+        res, _, gh, anrop = self.provad(db=db)
+        self.assertEqual((res['ok'], anrop, len(self.merges(gh)), svar), (True, [], 1, []))
+
+    def test_olasbart_provunderlag_mergar_inget(self):
+        for u in (ConnectionError('nätet'), {'delar': 'x'}):
+            with self.subTest(u=u):
+                self.tearDown()
+                self.setUp()
+                res, db, gh, anrop = self.provad(db=self.ProvDb(underlag=u))
+                self.assertEqual((res['verifieringsarbete'], anrop, self.merges(gh)), ('provare_saknas', [], []))
+                self.assertNotIn('zeus_byggorder_granskad', db.namn())
+
+    def test_forhinder_mergar_inget(self):
+        res, db, gh, anrop = self.provad(forhinder='Provaren kunde inte starta: för lite tid.')
+        self.assertEqual((res['verifieringsarbete'], anrop, self.merges(gh)), ('provare_saknas', [], []))
+        self.assertNotIn('zeus_byggorder_granskad', db.namn())
+        self.assertIn('byggd; leveransen är inte provad', res['text'])
+
+    def test_avbruten_under_provet_propagerar(self):
+        with self.assertRaises(pp.Avbruten):
+            self.provad(kasta=pp.Avbruten())
+
+    def test_underkand_granskning_provas_inte(self):
+        anrop = []
+        res, db, _ = self.typat(FakeGitHub(), [utlatande(False, fynd=[('sakfel', 'Rubriken saknas på sidan.')])],
+                                db=self.ProvDb(), provning=lambda *a: anrop.append(a))
+        self.assertEqual((res['ok'], anrop), (False, []))
+
+    def test_provets_tid_och_kostnad_ryms_i_jobbet_och_ordern(self):
+        class Db:
+            granskarfamiljer = None
+
+            def installning(self, nyckel):
+                return {'bygge.order_max_sek': 20}.get(nyckel, 'zeus-projekt')
+        env = {'ZEUS_BYGGARE_APP_ID': '1', 'ZEUS_BYGGARE_APP_KEY': 'k', 'GITHUB_RUN_ID': '77', 'ZEUS_TIMEOUT_MIN': '20'}
+        for kostnad, tak in ((1.0, pp.pvm.MAX_SEK), (12.0, 8.0)):
+            with mock.patch.object(pp.pvm, 'prova') as prova, mock.patch.object(pp.bv, 'chrome', lambda: '/chrome'):
+                pp._projekt_forbered(order(), Db(), env)['provning'](order(), {}, None, ['openai'], 'u', kostnad)
+            kw = prova.call_args.kwargs
+            self.assertEqual((kw['tak_sek'], kw['run_id'], kw['binar']), (tak, 77, '/chrome'))
+            self.assertAlmostEqual(kw['tid_s'], 12 * 60, delta=5)
+        # Före mergen: publiceringens väntan dras av, så 20 minuters jobb räcker i början men inte efter sex minuter.
+        klocka = [0]
+        p = pp.Provning(Db(), env, now=lambda: klocka[0])
+        with mock.patch.object(pp.bv, 'chrome', lambda: '/chrome'):
+            self.assertIsNone(p.forhinder(['openai'], 1.0))
+            self.assertIn('familj', p.forhinder([], 1.0))
+            self.assertIn('pengar', p.forhinder(['openai'], 19.5))
+            klocka[0] = 6 * 60
+            self.assertIn('tid', p.forhinder(['openai'], 1.0))
+        # Domarens tid får bara förlänga bygget så långt att CI, granskning och merge hinns med.
+        for jobb, tak, gatt, utrymme in ((30, 15, 0, 0), (30, 10, 0, 300), (30, 10, 120, 180), (30, 10, 900, 0), (60, None, 0, 0)):
+            klocka[0] = 0
+            p = pp.Provning(Db(), {'ZEUS_TIMEOUT_MIN': str(jobb)}, now=lambda: klocka[0])
+            klocka[0] = gatt
+            self.assertEqual(p.utrymme(tak), utrymme)
+        arbete = (ROOT / '.github/workflows/zeus-project-build.yml').read_text(encoding='utf-8')
+        self.assertIn('ZEUS_TIMEOUT_MIN: ${{ inputs.timeout_min }}', arbete)
 
     def test_langt_sakfel_haller_motiveringens_granser(self):
         gh = FakeGitHub()

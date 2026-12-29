@@ -138,6 +138,18 @@ EFTER["513"] = "508"
 EFTER["515"] = "513"
 # 510 följer 506 i den ordnade basen. 516 behöver båda.
 EFTER["516"] = "510"
+# 517 byter 390:s läsning av leveranskvitton och kräver 466:s publiceringskontroll i kvittot.
+EFTER["517"] = "466"
+# 520 byter källor från 273, 363 och 428 och läggs sist.
+EFTER["520"] = "516"
+# 514 läggs sist: 515–517 och 520 är före den i driftordningen.
+EFTER["514"] = "520"
+# 521 hänger på 513:s svep och läser 515:s stoppkoder. Den läggs sist, efter 514.
+EFTER["521"] = "514"
+# 523 byter källor från 508, 513, 515 och 521.
+EFTER["523"] = "521"
+# 524 byter funktioner från 425 och 433 och provas sist.
+EFTER["524"] = "523"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

@@ -160,7 +160,7 @@ class Migration330(unittest.TestCase):
         self.assertEqual(sorted(z.forutsattningar("330", MIG, status)), ["237", "250", "327"])
         rad = status["driftordning"]["330"]
         for text in ("Kräver 237, 250 och 327", "327 är driftsatt 2026-11-17, zeus-drift-godkand körning 65, men står under ej_i_drift",
-                     "C-listad", "Ej i drift", "Advisors väntas oförändrade", "repo_id"):
+                     "C-listad", "Advisors väntas oförändrade", "repo_id"):
             self.assertIn(text, rad)
         ja = json.loads((ROOT / "supabase/migrations/DRIFT_JA.json").read_text(encoding="utf-8"))["migrationer"]["330"]
         self.assertEqual(ja["citat"], "ja till dessa: Läsrätt till importerade Carneteg-repon (Mingle)")
