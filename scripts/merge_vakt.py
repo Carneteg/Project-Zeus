@@ -42,6 +42,8 @@ JA_RAD = re.compile(r"[ #*_`]{0,8}(?:Granskningsrunda \d{1,2}(?:/\d{1,2})?(?: \(
 HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
 KORT_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
 NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]{1,5}efter rättning|gäller inte|under förutsättning|förutsatt att|återkalla|dra[rs]? tillbaka"
+                 r"|\bmerga\w*\b[^.\n]{0,40}\b(?:inte|ej|först)\b|\b(?:inte|ej)\b[^.\n]{0,20}\bmerga|\bvillkor\w*[*_` ]{0,4}:"
+                 r"|\b(?:ett|två|tre|kvarstående) blockerande\b|blockerande[^.\n]{0,20}\bkvar"
                  r"|\bnack\b|\båtgärda\b)|\bÄNDRA\b|^[ #*_`]{0,8}Ändra\b", re.M)
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
@@ -821,7 +823,8 @@ def fristaende(kommentarer, head, merged_at):
         dom, senast = _utlatande(k, head), max(_tid(k), k.get("updated_at") or "")
         if dom == "ja" and _fore(k, merged_at):
             ja.append(k)
-        elif dom == "nej" and any(head.startswith(x) for x in KORT_SHA.findall(k.get("body") or "")):
+        elif dom == "nej" and (
+                k.get("commit_id") == head or any(head.startswith(x) for x in KORT_SHA.findall(k.get("body") or ""))):
             return None
         elif dom == "nej" or not senast or not merged_at or _tid(k) < merged_at:
             upphaver.append(senast)

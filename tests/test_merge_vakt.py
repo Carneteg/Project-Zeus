@@ -642,6 +642,10 @@ class BkA(unittest.TestCase):
             "återkallat": [self.kommentar("Återkallar fristående GODKÄNN på " + HEAD)],
             "gäller inte": [self.kommentar(ja + " gäller inte längre")],
             "villkorat": [self.kommentar(ja + ", under förutsättning att CI blir grön")],
+            "förbehåll": [self.kommentar(ja + ", men merga inte än")],
+            "väntar på kön": [self.kommentar(ja + "\n\nMergas inte förrän platsen i kön är klar.")],
+            "villkor": [self.kommentar(ja + "\n\n**Villkor:** rätta X före merge")],
+            "kvarstående fynd": [self.kommentar(ja + "\n\nEtt blockerande fynd kvarstår.")],
             "delat": [self.kommentar("Fristående: GODKÄNN på %s för skriptet, UNDERKÄNN för migrationen" % HEAD)],
             "rubrik för annan head": [self.kommentar("GODKÄNN\n\nFristående. Head %s mot %s" % ("d" * 40, HEAD))],
             "i kodblock": [self.kommentar("```\n" + ja + "\n```")],
@@ -672,12 +676,15 @@ class BkA(unittest.TestCase):
         self.assertIsNotNone(self.granskning(ja, self.kommentar("Mergad.", tid="2026-11-06T15:30:00Z")))
         # Ett nej på samma version står kvar även när någon annan sedan säger ja.
         self.assertIsNone(self.granskning(self.kommentar("UNDERKÄNN " + HEAD[:8], tid="2026-11-06T13:00:00Z"), ja))
+        nej = {"body": "Underkänd.", "state": "CHANGES_REQUESTED", "commit_id": HEAD, "author_association": "OWNER",
+               "submitted_at": "2026-11-06T13:00:00Z"}
+        self.assertIsNone(v.fristaende([nej, ja], HEAD, "2026-11-06T15:00:00Z"))
         # Ett äldre nej på en annan version hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
         self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + "d" * 40, tid="2026-11-06T13:00:00Z"), ja))
         self.assertIsNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
 
     def test_lang_kommentar_lases_snabbt(self):
-        for text in ("\n" * 65000, "`" * 65000, "fristående" + " \n" * 32000, "Granskningsrunda 1/3 (" * 2900, "godkänn" + " " * 64000):
+        for text in ("\n" * 65000, "`" * 65000, "fristående" + " \n" * 32000, "Granskningsrunda 1/3 (" * 2900, "godkänn" + " " * 64000, "villkor" * 9000):
             start = time.monotonic()
             self.assertIsNone(v._utlatande({"body": text}, HEAD))
             self.assertLess(time.monotonic() - start, 2)
