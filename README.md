@@ -8,7 +8,7 @@ Zeus tar en idé hela vägen till produkt, marknadsföring och försäljning. Sy
 
 ## Läget just nu
 
-Projektens läge i kedjan står i [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md), och vilka migrationer som körs i drift står i [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json). En PR som ändrar vad som körs uppdaterar den av dem som berörs. Äldre notiser ligger i [arkivet](docs/zeus/arkiv/README-NOTISER-2026-11.md).
+Projektens läge i kedjan står i [`docs/zeus/KEDJELAGE.md`](docs/zeus/KEDJELAGE.md), och vilka migrationer som körs i drift står i [`supabase/migrations/STATUS.json`](supabase/migrations/STATUS.json). En PR som ändrar vad som körs uppdaterar fortfarande det här avsnittet (Tobias 2026-10-30, docs/PLAN.md i Carneteg/Zeus-private). Äldre notiser ligger i [arkivet](docs/zeus/arkiv/README-NOTISER-2026-11.md).
 
 Vem som gör vad står i [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md), och arbetsreglerna i [`AGENTS.md`](AGENTS.md).
 

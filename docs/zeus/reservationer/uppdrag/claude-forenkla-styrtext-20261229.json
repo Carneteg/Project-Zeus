@@ -6,7 +6,7 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "README.md, OPERATIONS.md, docs/zeus/KEDJELAGE.md, docs/zeus/LAGE.md, docs/zeus/KO.md, docs/zeus/BYGGPLAN.md, docs/zeus/arkiv/, en regeltext i docs/zeus/RESERVATIONER.json och egen uppdragsrad. Inga styrfiler.",
+  "skrivomrade": "README.md, OPERATIONS.md, docs/zeus/KEDJELAGE.md, docs/zeus/LAGE.md, docs/zeus/KO.md, docs/zeus/BYGGPLAN.md, docs/zeus/arkiv/, en regeltext i docs/zeus/RESERVATIONER.json och egen uppdragsrad. Status och läge på 80 uppdragsrader vars klart-villkor är uppfyllt. Inga styrfiler.",
   "klart": "PR:en är mergad till main efter fristående GODKÄNN och grön CI.",
   "lage": "PR öppen. Styrfilerna och LESSONS.md tas i egna PR:er efter #1856.",
   "beroenden": [],

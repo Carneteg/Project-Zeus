@@ -8,7 +8,7 @@ Måttet på framsteg enligt regel R2 i [planen ända till ända](https://github.
 
 ## Läget, avläst i drift 2026-12-29 kl. 07.59 CET
 
-Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_byggplaner`, `zeus_byggorder`, `zeus_projektbyggen`, `zeus_projekt_besok`, `zeus_projekt_leveranskvitton`, `zeus_projekt_erbjudanden`, `zeus_produktforslag`) och `supabase/migrations/STATUS.json` på main `cb536c14`. Inget skrivet.
+Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_byggplaner`, `zeus_byggorder`, `zeus_projektbyggen`, `zeus_projekt_leveranskvitton`, `zeus_produktforslag`) och `supabase/migrations/STATUS.json` på main `cb536c14`. Inget skrivet.
 
 | Steg i kedjan | Elpriskollen (pausad) | Pant (pausad) | Kommunradar (pausad) | Vatten (avvecklat) |
 |---|---|---|---|---|
@@ -17,13 +17,10 @@ Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_byggplaner`, `zeus_byggor
 | 4 Byggordrar | 23 godkända, 6 underkända, 9 stoppade | 23 godkända, 22 underkända, 5 stoppade | inga | 12 godkända, 1 stoppad |
 | 5 Publicerad | ja, zeus-elpriskollen.vercel.app | ja, zeus-lokal-pantinsamling.vercel.app | adress registrerad, `status` = vantar | ja, zeus-dagens-vattenstand-och-bad.vercel.app |
 | 5 Leveranskvitton | 16 klara, 7 ofullständiga | 1 klart, 11 ofullständiga | inga | 2 klara, 10 ofullständiga |
-| 6 Besök | 79, senast 25/12 | 32, senast 27/12 | 0 | 28, senast 10/12 |
-| 7 Erbjudande och betalning | 1 erbjudande, i Stripes testläge | 0 | 0 | 0 |
-| 8 Support | finns ingen tabell ännu (K7) | – | – | – |
 
-Ingen verifierad intäkt finns i något projekt (`intakt_verifierad_sek` är 0).
+Steg 6–8 (besök, erbjudande, betalning och support) läses direkt i databasen enligt källorna nedan. Siffrorna skrivs inte här, eftersom repot är publikt.
 
-**Migrationer:** 482, 486, 504, 516, 523, 524 och 525 ligger på main men står inte i `i_drift` i STATUS.json. De kräver drift-ja innan de installeras. 504 och 516 väntar enligt Tobias beslut 2026-12-29.
+**Migrationer:** 482, 486, 504, 516, 523, 524 och 525 ligger på main men står inte i `i_drift` i STATUS.json. De kräver drift-ja innan de installeras.
 
 ## Nästa steg och vem som äger det
 
@@ -48,8 +45,5 @@ Bara SELECT, mot drift, en gång i veckan inför veckorapporten, där tabellen s
 | 3 Startunderlag | `zeus_projektanalys`: sparade rader per projekt; antal försök och nekade omgångar |
 | 4 Plan och bygge | `zeus_byggorder`: antal ordrar per projekt och senaste datum |
 | 5 Publicerad | `zeus_projektbyggen.url`: satt eller inte |
-| 6 Besök | `zeus_projekt_besok`, som `zeus_besok_registrera` skriver, per projekt |
-| 7 Erbjudande och betalning | `zeus_projekt_erbjudanden` per projekt, och betalningar i `board_revenue` |
-| 8 Support | finns ingen tabell ännu (K7) |
 
 Kolumnnamnen kontrolleras mot schemat innan frågorna sparas i veckorapporten; sidan anger källorna, inte färdig SQL.
