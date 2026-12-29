@@ -37,23 +37,27 @@ begin
  where enabled and name like 'Idé%';
  if has_function_privilege('service_role','public.zeus_budgetvakt_522(integer,integer,uuid[])','execute')
  then raise exception 'API kan skriva larm'; end if;
+ if zeus_utskick_har_arbete_526() then raise exception 'Oväntad kampanj'; end if;
  perform dispatch_due_schedules();
  if (select count(*) from nya522)<>2 or exists(select from nya522 where goal like '% extra' or goal like '%[UTSKICK]%')
  then raise exception 'Fel uppdrag vid BoardOS-stopp'; end if;
  select max(id) into kvitto from agent_events where event_type='budgetvakt_522';
  if not exists(select from agent_events where id=kvitto and data->>'boardos'='100'
-   and jsonb_array_length(data->'budgetstopp')=2) then raise exception 'Saknar stoppkvitto'; end if;
+   and jsonb_array_length(data->'budgetstopp')=1) then raise exception 'Saknar stoppkvitto'; end if;
+ if zeus_utskick_har_arbete_526() then raise exception 'Oväntad kampanj'; end if;
  perform dispatch_due_schedules();
  if (select max(id) from agent_events where event_type='budgetvakt_522')<>kvitto then raise exception 'Dubbellarm'; end if;
  update agent_schedules set last_run_on=null where enabled;
  update provtak set total=200;
+ if zeus_utskick_har_arbete_526() then raise exception 'Oväntad kampanj'; end if;
  perform dispatch_due_schedules();
  if exists(select from agent_schedules where enabled and last_run_on is not null)
- or (select jsonb_array_length(data->'budgetstopp') from agent_events where event_type='budgetvakt_522' order by id desc limit 1)<>4
+ or (select jsonb_array_length(data->'budgetstopp') from agent_events where event_type='budgetvakt_522' order by id desc limit 1)<>3
  then raise exception 'Globaltak'; end if;
  update provtak set total=70;
+ if zeus_utskick_har_arbete_526() then raise exception 'Oväntad kampanj'; end if;
  perform dispatch_due_schedules();
- if (select count(*) from nya522)<>4 or (select data->'budgetstopp' from agent_events where event_type='budgetvakt_522' order by id desc limit 1)<>'[]'::jsonb
+ if (select count(*) from nya522)<>3 or (select data->'budgetstopp' from agent_events where event_type='budgetvakt_522' order by id desc limit 1)<>'[]'::jsonb
  then raise exception 'Återgång eller dubblett'; end if;
  execute (select def from efter522);
 end $$;

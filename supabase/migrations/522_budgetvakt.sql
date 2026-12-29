@@ -35,20 +35,22 @@ begin
  end if;
 end $$;
 revoke all on function public.zeus_budgetvakt_522(integer,integer,uuid[]) from public, anon, authenticated, service_role;
--- Två kända källtexter (med och utan kommentar).
+-- Efter 526. Behåll kampanjvillkoret.
 do $guard$
 declare fn regprocedure := 'public.dispatch_due_schedules()'::regprocedure;
   src text := pg_get_functiondef(fn);
   fore text := (select md5(prosrc) from pg_proc where oid=fn);
 begin
-  if fore not in ('4225c67f9e7e1d0ffb66a1737fda3dbc','6b2f057bb7af50ac53ad63ba3873c659') then raise exception 'Okänd schemaläggare 522'; end if;
+  if fore is distinct from 'b37fd7dbb209dd763c1ceac9f66a62f7' then raise exception 'Okänd schemaläggare 522'; end if;
   src := replace(src,$a$over_budget boolean;$a$,$b$b integer; g integer; stopp uuid[] := '{}';$b$);
   src := replace(src,$a$select blocked into over_budget from public.board_budget_status();$a$,$b$select case when blocked is null or blocked is distinct from (total_sek>=cap_sek) then 100 else public.zeus_budgetniva_522(total_sek,cap_sek) end,
          case when blocked is null or blocked is distinct from (total_sek>=cap_sek) then 100 else public.zeus_budgetniva_522(total_sek,public.zeus_budget_globalt_tak()) end
     into strict b,g from public.board_budget_status();$b$);
   src := replace(src,$a$select * from agent_schedules$a$,$b$select a.*, public.zeus_global_bevakning_522(a) as global_522 from public.agent_schedules a$b$);
   src := replace(src,$a$      and (not budget_gated or not over_budget)
-  loop$a$,$b$    order by a.id for update of a
+      and (position('[UTSKICK]' in goal) = 0 or zeus_utskick_har_arbete_526())
+  loop$a$,$b$      and (position('[UTSKICK]' in goal) = 0 or zeus_utskick_har_arbete_526())
+    order by a.id for update of a
   loop
     if s.budget_gated is not false and (g=100 or (b=100 and not s.global_522)) then
       stopp := array_append(stopp,s.id);
@@ -62,6 +64,6 @@ begin
   end;$b$);
   execute src;
   if (select md5(prosrc) from pg_proc where oid=fn) <>
-    (case fore when '4225c67f9e7e1d0ffb66a1737fda3dbc' then '93bf9846b78ecbd474792d520a7244d5' else '1f1379ceb85e78e7542c2dd3f20bcc40' end)
+    '4767eda11969483bbd306ca3012f37d8'
     then raise exception 'Fel efterbild 522'; end if;
 end $guard$;

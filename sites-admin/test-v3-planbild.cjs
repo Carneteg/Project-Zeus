@@ -58,6 +58,9 @@ h = visa([gammal], ordrar('planerad'), fast('okänt'));
 assert(h.includes('Står still') && h.includes('data-styr-atgard="korigen" data-task="' + U(143) + '"') && !h.includes('Byt plan?'));
 h = visa([gammal], ordrar('planerad'), fast('budget_spärr: uppdraget har förbrukat 5 av 5 kr'));
 assert(!h.includes('data-styr-atgard') && h.includes('under Fastnade uppdrag'), 'budgetstopp: Kör igen hjälper inte');
+// Provarens stopp är ett fel i produkten, inget tekniskt fel.
+h = visa([gammal], ordrar('stoppad').map((o) => (o.status === 'stoppad' ? { ...o, utfall: 'Provaren: Bokningen sparas två gånger.' } : o)));
+assert(h.includes('Provaren hittade fel i den färdiga produkten.') && !h.includes('tekniskt fel'));
 
 // Bara ett förslag, och ingen plan alls.
 h = visa([ny], []);

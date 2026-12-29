@@ -1734,3 +1734,24 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   byggverktyg (`vercel build` med en påhittad `.vercel/project.json` räcker), inte bara med egna textprov.
 - En modell som ska döma om koden uppfyller ett krav måste se koden utan luckor. Rader som doldes för provskribenten (`export const`)
   gjorde att domaren inte såg priset och sade nej. Pröva domaren både mot rätt kod och mot kod med inlagda fel.
+
+## 2026-12-28: en ny sorts stopp måste läggas in överallt där stopptexten läses
+- Databasen skiljer stoppen åt på textens inledning ("Granskaren: Sakfel", "K1 stoppar"). Provarens "Provaren: ..." lades till i molnet
+  (514) utan att frågan till ägaren (508, 513, 515) och omstarten (521) kände igen den. Sök efter de gamla inledningarna i alla
+  funktioner i G0 (`pg_proc.prosrc`) när en ny läggs till, och pröva ordningen mellan stoppen, inte bara varje stopp för sig (523).
+- Handvalda fall missade att ett rättat, nyare fel dolde ett äldre orättat. Kör alla ordningar av tre stopp mot två fasta regler i
+  stället: det är billigt i databasen (1 728 ordningar på sex sekunder) och hittar det direkt.
+
+## 2026-12-28: en ordlista kan inte lova att något nytt alltid fångas (524)
+- Innan en spärr lättas: kör den färdiga regeln mot de verkliga fallen, inte en skiss. När bara den första spärren togs bort släpptes
+  inget fall igenom, för nästa spärr tog över. Den färdiga regeln hade sparat 1 av 24 kort.
+- Pröva löftet med formuleringar som byggaren inte har sett. Tre granskningar lade till ord; den fjärde provade 242 nya fraser och
+  200 släpptes, även en ny betaltjänst vid namn. Bygg ett sådant prov före den första granskningen.
+- Liten vinst och en risk som ägaren uttryckligen har undantagit: lämna tillbaka valet till ägaren i stället för att laga listan.
+
+## 2026-12-29: en borttagen routningsrad kan göra ett annat provs mutation osynlig (525 och 287)
+- 525 var grön i sitt eget prov, men databaskedjans grund föll i `tests/db/startvag_287.sql`, mutation E4. Självtestet för 287 var
+  grönt. Mutationen syntes bara när väg 1 fanns i två byggklasser, och ordningen i `koda-stor` avgjorde vilken väg som blev etta.
+- Ett mutationsprov ska själv ställa fram det läge som mutationen behöver, och visa att självtestet är grönt i det läget före mutationen.
+- Ändras rader i `zeus_routing`: kör `SELFTEST_DEL=grund` lokalt på ett tomt kluster före etiketten. 276–302 körs sist, efter
+  nummerordningen, så provet för den egna migrationen hittar inte felet.

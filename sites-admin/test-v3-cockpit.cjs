@@ -676,5 +676,34 @@ function setup(data, rpcSvar = {}, { bekrafta = true } = {}) {
   }
 
   require('./test-v3-cockpit-arbete.cjs');
+  // The actual AI-models view uses a different projection from the Cockpit cards.
+  {
+    const {ctx}=setup(grund());
+    const now=Date.parse('2026-12-27T18:00:00Z');
+    const active=(status,offset)=>vm.runInContext(
+      'znModeller('+JSON.stringify({lev:{data:[]},logg:{data:{rader:[{provider:'anthropic',model:'testmodell',status,created_at:new Date(now+offset*1000).toISOString(),kostnad_sek:0}]}},gammal:false})+','+now+').some(x=>x.arbetar)',ctx);
+    const actual={ko:active('reserverad',-10), framtid:active('reserverad',120),gammal:active('reserverad',-601), avslutad:active('klar',-10)};
+    assert.deepEqual(actual,{ko:false,framtid:false,gammal:false,avslutad:false},
+      'Zeus → AI-modeller: reservation är inte ett startkvitto; framtid, gammal och terminal är inte pågående');
+  }
+  {
+    const {ctx}=setup(grund());
+    const now=Date.parse('2026-12-27T18:00:00Z');
+    const card=(status,offset)=>vm.runInContext(
+      'znModeller('+JSON.stringify({lev:{data:[]},logg:{data:{rader:[{provider:'anthropic',model:'testmodell',status,created_at:new Date(now+offset*1000).toISOString(),kostnad_sek:0}]}},gammal:false})+','+now+').find(x=>x.id==="anthropic")',ctx);
+    assert.equal(card('reserverad',-10).lage,'Reserverat – start ej bekräftad');
+    assert.equal(card('reserverad',-10).senast,0);
+    assert.equal(card('klar',120).senast,0);
+    assert.equal(card('klar',-10).senast,now-10000);
+    assert.equal(card('klar',-10).arbetar,false);
+  }
+  {
+    const {ctx}=setup(grund());
+    const dag=Date.parse('2026-12-27T18:00:00Z');
+    const card=vm.runInContext('znModeller({lev:{data:[]},logg:{data:{kapad:true,rader:[]}}},'+dag+')[0]',ctx);
+    assert(card.lage.includes('Okänt – ofullständig logg'));
+    assert.equal(card.rader[0][1],'Okänt – ofullständig logg');
+    assert.match(read('v3/src/js/63e-zeus.js'),/\.lte\('created_at',new Date\(nu\)\.toISOString\(\)\)/);
+  }
   console.log('test-v3-cockpit: ok');
 })().catch((e) => { console.error('test-v3-cockpit: FEL', e.stack); process.exit(1); });
