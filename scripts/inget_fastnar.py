@@ -9,9 +9,9 @@ REPO = "Carneteg/Project-Zeus"
 DB = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DRIFT = "supabase/migrations/DRIFT_JA.json"
 # "GODKÄNN EFTER RÄTTNING" är inget godkännande. Rubrikraden "Granskningsrunda 3/3, <vad>: GODKÄNN <sha>" är det (#1787, #1826).
-# En rubrikrad som nämner mer än ett utlåtande (en mall eller en jämförelse) är inget ja.
-JA = re.compile(r"(?m)^[#* ]*(?:Granskningsrunda \d+/3\b(?![^\n]*(?:UNDERKÄNN|GODKÄNN[^\n]*GODKÄNN))[^\n]*?[:·][* ]*)?"
-                r"GODKÄNN\b(?![* ]*EFTER)")
+# En rad som räknar upp utlåtandena, eller säger att ett ja saknas eller krävs, är inget ja.
+JA = re.compile(r"(?m)^[#*` ]*(?:Granskningsrunda \d+/3\b(?![^\n]*(?:UNDERKÄNN|ÄNDRA|GODKÄNN[^\n]*GODKÄNN))[^\n]*?[:·.)][*` ]*)?"
+                r"GODKÄNN\b(?![*` ]*(?:EFTER|saknas|krävs|, GODKÄNN))")
 NEJ = re.compile(r"UNDERKÄNN|GODKÄNN[* ]+EFTER")
 
 
