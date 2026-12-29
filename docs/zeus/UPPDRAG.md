@@ -1,17 +1,8 @@
-# Zeus uppdrag och styrmodell
+# Zeus uppdrag, mandat och målbild
 
-**Gällande granskning och mandat:** följ [AGENTS.md](../../AGENTS.md) och [AUTONOMI.md](AUTONOMI.md). [#681:s riskbaserade kvalitetsmodell](KVALITET.md) är den historiska grunden. Den upphäver inte senare krav på fristående granskning, exakt PR-version, obligatoriska prov eller ägarbeslut där sådana krävs. Intern verifiering räknas inte som fristående. Skydd, budget och driftvillkor består.
+Uppslag. Vid krock gäller [AGENTS.md](../../AGENTS.md) och [AUTONOMI.md](AUTONOMI.md) före den här filen. Avsnitt 1–9 och bilagan är Tobias ord från 2026-11-02 med hans senare tillägg och har oförändrad numrering, eftersom kod och migrationer hänvisar till den. Avsnitt 10 är det operativa mandatet (2026-12-04 till 2026-12-06) och avsnitt 11 målbilden (2026-12-14); båda låg tidigare i egna filer.
 
-Källa: Tobias, 2026-11-02, ordagrant. Både Claude Code och Zeus kärna läser detta vid varje start. Det kompletterar
-"Zeus AI innovation review and execution plan"; vid krock gäller planens stegordning och evidensgrindar.
-
-**Från 2026-11-05 gäller [AUTONOMI.md](AUTONOMI.md) före detta dokument där de krockar** (Tobias beslut: Zeus beslutar
-själv, och bara första gången något involverar andra människor kräver hans ja).
-
-**Från 2026-11-06 gäller också avsnittet "Bygg framåt" i [AUTONOMI.md](AUTONOMI.md)** (tillägg 2026-11-06). Avsaknad
-av bevis blir normalt en arbetsuppgift, inte ett avslag. Planens evidensgrindar avgör vad som får kallas klart och när
-en fas är passerad, men saknade bevis stoppar inte arbetet: de blir undersöknings- och bygguppgifter. Rött bevis (en
-kontroll som visar fel) stoppar som förut.
+Saknade bevis blir normalt en arbetsuppgift, inte ett avslag. Planens evidensgrindar avgör vad som får kallas klart och när en fas är passerad. Rött bevis (en kontroll som visar fel) stoppar som förut.
 
 ## 1. Uppdraget
 Zeus är mitt leveranssystem och styrande organ för alla mina projekt. Zeus ska:
@@ -146,3 +137,87 @@ Nivåerna (Tobias ja 2026-11-02): nivå 1 Gemini Flash Lite, Haiku 5.5, Mistral 
 - Kontext hämtas endast från det aktuella projektets egna repo och mappar – projekt hålls strikt åtskilda.
 
 Google Drive (Tobias 2026-11-02): Zeus läser med eget servicekonto, nyckeln i Vault. En mapp per projekt (t.ex. `Drive/Zeus/<projektnamn>`). GitHub först; Drive läggs till när mappen finns.
+
+---
+
+## 10. Operativt mandat
+
+Ägarbeslut 4–6 december 2026. [Rollkartan](ROLLKARTA.md) och [förtydligandet om tekniska rättningar](https://github.com/Carneteg/Project-Zeus/issues/1334#issuecomment-7462082644) gäller den ordinarie projektledningen. Normativt mandat är inte bevis på att en funktion är i drift. Detta ändrar inte säkerhets-, kostnads-, behörighets-, gransknings-, merge- eller driftgrindar.
+
+### Vem äger vad?
+
+| Roll | Ansvar |
+| --- | --- |
+| Tobias, ägare | Sätter mål, budget och mandat. Beslutar om väsentligt ändrad omfattning, pengar och budgettak, ny åtkomst, externa åtaganden, materiell risk och övriga ägarreserverade frågor enligt [AGENTS.md, "Alltid Tobias"](../../AGENTS.md#alltid-tobias). |
+| Zeus, portfölj-vd | Prioriterar mellan projekt och avropar behöriga modeller genom Växeln. Äger eskalerade tekniska hinder och rättningar av gemensam infrastruktur. Delegerar projektets utförande via projekt-vd och följer upp tills resultatet är verifierat. |
+| Projekt-vd (projektledare i kod och äldre text) | Äger utförandet i sin projektcell: samordnar produktutveckling, marknad, försäljning, teknisk drift och support enligt mandat och produktens behov. Löser lokala hinder, rapporterar blockerande avvikelser till Zeus och återrapporterar med bevis. |
+| Teknisk drift per projekt | Bevakar datakällornas färskhet och fel, tjänstens tillgänglighet och aktiv release. Upptäcker och kvitterar incidenter, stoppar berörd release när det behövs, återställer till senast verifierad version inom mandatet och verifierar att funktionen och data är stabila efteråt. |
+| Specialist, underagent eller modell | Tar emot ett avgränsat uppdrag och returnerar förslag, byggresultat eller bevis till uppdragsgivaren. Övertar inte projektansvar, utökar inte mandat och skapar inte en ägarfråga själv. |
+| Claude och Codex | Förbättrar Zeus-infrastrukturen enligt befintliga reservationer och mandat. De får arbeta direkt i produkterna inom respektive befintliga mandat enligt [ROLLER.md](ROLLER.md) ([#1243](https://github.com/Carneteg/Project-Zeus/issues/1243)). Direkt produktarbete redovisas separat från Zeus autonoma leveranser. Reservregeln gäller redan tilldelade bygguppdrag, inte ordinarie tekniska hinder hos Zeus och P/T-projektledaren. |
+
+Zeus använder LLM-omdöme för prioritering, delegering, bedömning och teknisk återhämtning. Kod kontrollerar åtkomst, budget, tester och kvitton. Projektets mandat och läge ligger i befintliga beständiga projektuppgifter, inte i en modells minne. En ny modell får samma relevanta, tillåtna kontext. I loggen skiljs föreslagen, vald och faktiskt anropad modell åt.
+
+### Arbetsgång: beställning, hinder och återrapportering
+
+1. **En uppdragsgivare per uppgift.** Projekt-vd beställer arbetet i sin projektcell; Zeus ger projekt-vd prioritering och tekniskt stöd och får beställa arbete i den gemensamma plattformen. Använd befintlig orderkedja. Ange ansvarig mottagare, repo och revision, syfte, behörighet, budget, beviskrav och uppföljningstid. Behåll skillnaden mellan föreslaget, beställt, kvitterat, påbörjat och verifierat.
+2. **Projekt-vd upptäcker och rapporterar hinder.** Kontrollera felkö, byggstart, verifiering och utebliven kvittens i befintliga signaler, utan att väcka pausade projekt. Lös lokala hinder, annars eskalera samma uppdrag till Zeus med symtom, bevis, prövad åtgärd och effekt på leveransen.
+3. **Zeus beställer rättningen inom mandatet.** Vid osäkerhet avropar Zeus en behörig modell för en avgränsad andra bedömning, väljer åtgärd och beställer bygge och prov inom godkänd omfattning. Skilj kvot och otillgänglighet från nekat förslag, verifieringsfel och policyspärr. Om rättningen inte kan starta, behåll ärendet med ansvarig, kontrolltid och villkor för omprövning. Ett försökstak stoppar upprepning, inte uppföljning. Ingen blind rundgång, inga dubbletter och inget kringgående av policy eller kostnadstak.
+4. **Projektledaren provar och rapporterar.** Bifoga verifierat resultat på samma spår. Zeus återupptar eller prioriterar om och stänger först när beviset matchar kriteriet. Ett skapat kort, ett modellsvar eller en journal ensam är inte ett resultat.
+5. **Ägaren får bara sitt beslut.** Vid en ändring som kräver ägaren skickar Zeus alternativ, konsekvens och rekommendation. Ett redan giltigt ja återanvänds. Andra projekt fortsätter inom sina mandat.
+
+### Drift av tekniska migrationer
+
+Sedan 2026-12-07 har Claude ett stående drift-ja för tekniska migrationer utanför C-listan, efter fristående GODKÄNN på exakt head, grön CI, grön G0-simulering och merge. C-listade migrationer, destruktiv SQL, nycklar och pengar kräver fortfarande Tobias summabundna ja. Se [AUTONOMI.md, ändring 2026-12-07](AUTONOMI.md#ändring-2026-12-07-stående-drift-ja-för-tekniska-migrationer).
+
+### Larmväg för teknisk drift
+
+Teknisk drift larmar projektledaren och Zeus med omfattning, första observation, påverkan, aktiv revision, prövad åtgärd och nästa kontrolltid. Projektledaren kvitterar och samordnar utförandet. **Zeus ansvarar för att larma Tobias:** skyndsamt vid materiell påverkan eller en pågående incident där ett ägarbeslut behövs, annars som en avgränsad beslutsfråga med alternativ och rekommendation. Ett allvarligt lägeslarm är information, inte ett krav på godkännande av teknisk återhämtning som redan ryms inom mandatet. Rutinlarm och återställningar inom mandat stannar hos Zeus och P/T; tekniska fel blir inte ägarkort.
+
+Vid återställning verifieras tidigare revision, relevant användarflöde, dataintegritet och källornas läge; stäng inte incidenten bara för att deployjobbet blev grönt. Dela inte kunduppgifter i larmet. Om den säkra återställningen överskrider mandatet, håll den berörda handlingen och redovisa det uttryckliga beslut som behövs. Detta avsnitt ger inte nya driftbehörigheter.
+
+### Så vet vi att det fungerar
+
+Första provet återspelar vattenprojektets planeringsstopp genom ordinarie worker/Växel: ledaren rapporterar, Zeus väljer och avropar verifierad reserv, sparar beslutsbevis och driver samma uppdrag vidare till projektbunden plan och vanlig byggorder. Kontrollera även fall utan behörig reserv, faktiskt nekat format, tidigare kvotbrist som upphört och orelaterad rankning i annan projektcell. Testet får inte självt skriva modellkvitto eller tvinga fram ordern.
+
+Innan fler mallar, roller eller ny stödinfrastruktur byggs runt Zeus: kör **ett** operativt helhetsprov på en fungerande produkt, med en användare som stöter på ett problem → support sparar och kvitterar ett ärende → Zeus beställer samma förbättring av P/T → P/T kvitterar, bygger och provar → användaren får verifierad förbättring → samma ärende stängs. Håll isär omprovet av vattenbygget och det operativa helhetsprovet. Använd testpersoner och testdata där skarpt mandat saknas. Testad transport eller artificiella kvitton är inte ett bevis från ordinarie kö. Ingen provning får skapa en ny spärr för redan beslutat produktarbete.
+
+[Projektmåtten](PROJEKTMATT.md) är godkännandekrav. Rapportera ett syntetiskt helhetsprov som processbevis och ett användarmått som skarpt bevis var för sig. Saknas relevant mätunderlag är produktprovet inte godkänt. Efter den första kompletta kedjan kan fler roller och affärsmodeller provas enligt [#1139](https://github.com/Carneteg/Project-Zeus/issues/1139). Tekniska handgrepp eller deltagande från Claude och Codex redovisas som assisterade etapper, inte som Zeus självständiga helhetsbevis.
+
+---
+
+## 11. Målbild
+
+Ägarbeslut 2026-12-14, ordagrant i [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/48a4278e4ec620112c93b628f0d773d8ca60d294/docs/zeus/AGARBESLUT.md#revision-åtgärdsplan-och-målbild-2026-12-14) (Zeus-private PR #6, merge-commit 48a4278e).
+
+Avsnittet beskriver riktningen för Zeus, alltså vad parterna arbetar mot. Den är ett mål och ingen grind. Den inför, ändrar eller tar inte bort några säkerhets-, budget-, mandat-, gransknings-, merge- eller driftgrindar. Vad som får göras och vem som beslutar styrs av [AGENTS.md](../../AGENTS.md), [AUTONOMI.md](AUTONOMI.md), [ROLLER.md](ROLLER.md) och [ROLLKARTA.md](ROLLKARTA.md). Affärsuppgifter som siffror, kunder, priser och planer finns i Zeus-private, inte här.
+
+### Vad Zeus ska bli
+
+Zeus ska bli en självständig produktbyggare. Zeus ska ta en godkänd idé hela vägen till en produkt som används och ger intäkter, och sedan ta hand om den. Zeus ska kunna göra samma sak för sig själv.
+
+### Sex förmågor, för varje projekt och för Zeus själv
+
+| Förmåga | Målet är uppnått när |
+| --- | --- |
+| Bygga | En order går från krav till publicerad sida. Det kräver en mergad PR, grön CI, ett kvitto som visar vad som provats och ett godkänt QA-prov, utan manuellt ingrepp. |
+| Marknadsföra | Projektet har en kanal, ett budskap och mätning, och besöken går att läsa per källa. |
+| Sälja | Erbjudandet och priset är godkända enligt gällande grindar, och betalningarna är bundna till rätt projekt, konto och miljö. |
+| Supporta | Frågor och felrapporter tas emot i en kanal som faktiskt finns, besvaras och leder till ärenden. |
+| Produktutveckla | Lärdomar, QA-utfall och användarsignaler blir nästa version, med ett mätbart mål. |
+| Förbättra sig själv | Samma fem förmågor används på Zeus, inom Zeus egen budget och med samma grindar. |
+
+Läget per förmåga följs upp utanför det här avsnittet, i den löpande lägesbilden och i [KEDJELAGE.md](KEDJELAGE.md).
+
+### Riktning för arbetet
+
+Följande punkter är mål och förslag. Ingen av dem blir en regel förrän den har beslutats enligt gällande ordning.
+
+1. Status och flaggor ska stämma med verkligheten, så att Zeus kan lita på sina egna data.
+2. Kostnader, uppdrag och betalningar ska kunna knytas till rätt projekt.
+3. Automatiska upprepningar ska ha tak, så att ett återkommande hinder ger ett enda ärende.
+4. Validering ska visa att det finns efterfrågan innan ett bygge växer.
+5. Ett projekt i taget ska gå hela vägen genom alla förmågor innan bredden ökar.
+
+### Mått
+
+Måtten som redan finns gäller, till exempel andelen byggorder som godkänns på första försöket enligt [överlämningsmallen](overlamning/README.md), och målet är noll tekniska hinder lämnade till Tobias och noll affärsbeslut som Zeus fattar utan att fråga. Testprojekt räknas inte in i portföljens mått.
