@@ -1769,3 +1769,5 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Självtesterna för 341 och 344 listar producenterna i registret, och 343 låser 341:s summa. Sök efter registrets namn i alla
   självtester, inte bara efter funktionens md5, innan en rad läggs till.
 - Ett räknande uttryck i samma sats som funktionen som skriver ser inte det nya. Kör funktionen först och räkna i nästa sats.
+- Ett läge som stoppar planeringen måste räkna ägarens ord från när den senaste planen beställdes, inte från när den blev klar.
+  Annars tappas det ägaren skriver medan planen byggs. Pröva varje väg en begäran kan komma in, även omförsök (356, 383).

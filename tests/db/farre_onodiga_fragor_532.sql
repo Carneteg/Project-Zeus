@@ -37,7 +37,7 @@ begin
   returning id into p.plan;
   insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, byggplan_id, status, svar, svar_av, besvarad_at, kommentar, fragat_av)
   values ('ovrigt', 'Prov 532: plan 1', 'Prov 532: ett plankort.', 'Ja.', 'Nej.', p.pid, p.plan, 'verkstalld', 'ja', 'agaren@prov.invalid',
-          now() - interval '6 days', 'Kommentar till plan ett.', 'zeus');
+          now() - interval '6 days', null, 'zeus');
   insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, titel, mal, klart_nar, sokvagar, budget_sek, status, klass, utfall, kostnad_sek, created_at, uppdaterad_at)
   values (p.plan, p.pid, 1, 0, 'Del 1', 'Sidan byggs.', array['Sidan visar tre platser', 'Källan står vid varje värde'], array['index.html'], 10,
           'godkand', 'koda-liten', 'Klar.', 5, now() - interval '5 days', now() - interval '4 days');
@@ -66,7 +66,7 @@ begin
 end $f$;
 create function pg_temp.plan(p_version int, p_status text, p_kommentar text, p_timmar int) returns text language sql as $f$
   select format($q$with n as (insert into zeus_byggplaner (project_id, version, delar, total_sek, sha256, status, motivering, beslutad_at, created_at)
-      select pid, %s, '[{"nr":1}]', 1, repeat('6', 64), %L, 'Prov 532: en senare plan.', now() - interval '%s hours', now() - interval '%s hours' from p532 returning id, project_id)
+      select pid, %s, '[{"nr":1}]', 1, repeat('6', 64), %L, 'Prov 532: en senare plan.', now() - interval '%s hours', now() - interval '%s hours 30 minutes' from p532 returning id, project_id)
     insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, byggplan_id, status, svar, svar_av, besvarad_at, kommentar, fragat_av)
       select 'ovrigt', 'Prov 532: plan', 'Prov 532: ett plankort.', 'Ja.', 'Nej.', project_id, id, 'verkstalld', 'nej', 'agaren@prov.invalid',
              now() - interval '%s hours', %L, 'zeus' from n;$q$, p_version, p_status, p_timmar, p_timmar, p_timmar, p_kommentar) $f$;
@@ -109,9 +109,10 @@ end $f$;
 
 -- Felen före 532.
 select pg_temp.kolla('före: frågan om en inlagd ändring ligger kvar', pg_temp.fraga('overlamning476:', 'lost', null), 'vantar');
-select pg_temp.kolla('före: en färdig produkt får en ny plan', pg_temp.med('', $$select pg_temp.lagg('planera')$$), 'Kommentar till plan ett.');
+select pg_temp.kolla('före: en färdig produkt får en ny plan', pg_temp.med('', $$select pg_temp.lagg('planera')$$), 'utan kommentar');
 select pg_temp.kolla('före: planeraren får kommentaren till en äldre plan',
-  pg_temp.med(pg_temp.plan(2, 'ersatt', null, 48), $$select pg_temp.lagg('planera')$$), 'Kommentar till plan ett.');
+  pg_temp.med($$update zeus_agarbeslut set kommentar = 'Kommentar till plan ett.' where byggplan_id = (select plan from p532);$$
+  || pg_temp.plan(2, 'ersatt', null, 48), $$select pg_temp.lagg('planera')$$), 'Kommentar till plan ett.');
 
 select pg_temp.kolla('före: en slut budget ger en fråga om ett färdigt projekt', pg_temp.med($$update zeus_projektmandat set budget_bygge_sek = 0 where project_id = (select pid from p532);
   update board_projects set created_at = now() - interval '9 days' where id = (select pid from p532)$$,
@@ -137,9 +138,8 @@ select pg_temp.kolla('timplaneringen lägger inget', pg_temp.med('', $$select co
 select pg_temp.kolla('ett krav som inte är byggt', pg_temp.med($$update zeus_byggorder set status = 'stoppad' where plan_id = (select plan from p532)$$, q), 'planerar') from sag532;
 select pg_temp.kolla('en plan som väntar på ägaren', pg_temp.med(pg_temp.plan(2, 'forslag', null, 2), q), 'vantar: en plan väntar på ja eller byggs') from sag532;
 select pg_temp.kolla('ett nej utan kommentar', pg_temp.med(pg_temp.plan(2, 'avslagen', null, 48), q), fardig) from sag532;
-select pg_temp.kolla('ett gammalt nej utan kommentar ger ingen ny plan efter sju dygn', pg_temp.med($$update zeus_byggplaner set klar_at = now() - interval '40 days'
-  where id = (select plan from p532); update zeus_agarbeslut set besvarad_at = now() - interval '41 days' where byggplan_id = (select plan from p532); $$
-  || pg_temp.plan(2, 'avslagen', null, 400), q), fardig) from sag532;
+select pg_temp.kolla('ett gammalt nej utan kommentar ger ingen ny plan efter sju dygn',
+  pg_temp.med(pg_temp.plan(2, 'avslagen', null, 180), q), fardig) from sag532;
 select pg_temp.kolla('ett nej med kommentar är en begäran', pg_temp.med(pg_temp.plan(2, 'avslagen', 'Bygg en karta i stället.', 48), q), 'planerar') from sag532;
 select pg_temp.kolla('ett senare nej utan kommentar avslutar begäran', pg_temp.med(pg_temp.plan(2, 'avslagen', 'Bygg en karta i stället.', 60)
   || pg_temp.plan(3, 'avslagen', null, 48), q), fardig) from sag532;
@@ -150,6 +150,26 @@ select pg_temp.kolla('en ny riktning är en begäran', pg_temp.med($$insert into
   select pid, 'riktning', 'byggplan', 'Bygg vidare med en karta.', 'agaren' from p532$$, q), 'planerar') from sag532;
 select pg_temp.kolla('ett tillägg är en begäran', pg_temp.med($$insert into zeus_projekt_tillagg (project_id, request_id, text, bas_version, kravversion)
   select pid, gen_random_uuid(), 'Lägg till en karta.', 0, 1 from p532$$, q), 'planerar') from sag532;
+select pg_temp.kolla('ett tillägg medan planen byggdes är en begäran', pg_temp.med($$insert into zeus_projekt_tillagg (project_id, request_id, text, bas_version, kravversion, created_at)
+  select pid, gen_random_uuid(), 'Lägg till en karta.', 0, 1, now() - interval '5 days' from p532$$, q), 'planerar') from sag532;
+select pg_temp.kolla('ett tillägg som en senare plan har besvarat', pg_temp.med($$insert into zeus_projekt_tillagg (project_id, request_id, text, bas_version, kravversion, created_at)
+  select pid, gen_random_uuid(), 'Lägg till en karta.', 0, 1, now() - interval '5 days' from p532;$$ || pg_temp.plan(2, 'avslagen', null, 48), q), fardig) from sag532;
+select pg_temp.kolla('ett tillägg efter att nästa plan skrevs är en begäran', pg_temp.med($$insert into zeus_projekt_tillagg (project_id, request_id, text, bas_version, kravversion, created_at)
+  select pid, gen_random_uuid(), 'Lägg till en karta.', 0, 1, now() - interval '40 hours' from p532;$$
+  || pg_temp.plan(2, 'avslagen', null, 48) || $$update zeus_byggplaner set beslutad_at = now() - interval '8 days' where version = 2 and project_id = (select pid from p532)$$, q), 'planerar') from sag532;
+select pg_temp.kolla('en kommentar till ett ja är en begäran', pg_temp.med($$update zeus_agarbeslut set kommentar = 'Lägg till en karta sedan.',
+  besvarad_at = now() - interval '5 days' where byggplan_id = (select plan from p532)$$, q), 'planerar') from sag532;
+select pg_temp.kolla('ett ja på en ny baslinje är en begäran', pg_temp.med($$update zeus_malprofil set skapad_at = now() where project_id = (select pid from p532)$$, q), 'planerar') from sag532;
+select pg_temp.kolla('ett nekat planformat prövas om', pg_temp.med($$with t as (insert into agent_tasks (goal, workspace_id, status, completed_at, error, styrkontrakt_version, styrkontrakt_sha256)
+  select '[TEXTLÄGE] [BYGGPLAN ' || pid || '] Prov 532.', (select id from zeus_workspaces where slug = 'zeus'), 'failed', now(),
+         'zeus_spärr: svaret saknar ett JSON-block med planen', a.version, a.sha256 from p532, zeus_styrkontrakt_aktiv() a returning id),
+    e as (insert into agent_events (task_id, event_type, data) select id, 'byggplan_forslag_nekat', '{}' from t)
+  insert into zeus_vaxel_log (task_id, workspace_id, klass, status, provider, model, kostnad_sek)
+    select id, (select id from zeus_workspaces where slug = 'zeus'), 'skriva', 'klar', 'prov', 'prov', 0 from t$$,
+  $$select coalesce(zeus_projekt_fardigt_532((select pid from p532)), 'inte färdig') || (zeus_plan_omforsok_356((select pid from p532)) ->> 'nekad')$$), 'inte färdigtrue');
+select pg_temp.kolla('en plan som Zeus ersatte skrivs om', pg_temp.med(pg_temp.plan(2, 'ersatt', null, 48), q), 'planerar') from sag532;
+select pg_temp.kolla('ett nej på ett nytt förslag är ingen begäran', pg_temp.med($$insert into zeus_produktforslag (project_id, version, vad, for_vem, funktioner, ingar_inte, krav, ytor, team, kostnad_sek, status, agarens_svar, besvarad_at)
+  select project_id, 2, vad, for_vem, funktioner, ingar_inte, krav, ytor, team, kostnad_sek, 'avslagen', 'nej', now() from zeus_produktforslag where project_id = (select pid from p532)$$, q), fardig) from sag532;
 select pg_temp.kolla('ett nytt mål är en begäran', pg_temp.med($$update zeus_malprofil set kalla = 'agare', skapad_at = now() where project_id = (select pid from p532)$$, q), 'planerar') from sag532;
 select pg_temp.kolla('ett nytt godkänt förslag ger en plan', pg_temp.med($$update zeus_produktforslag set besvarad_at = now() where project_id = (select pid from p532)$$, q), 'planerar') from sag532;
 select pg_temp.kolla('utan godkänt förslag är inget färdigt', pg_temp.med($$update zeus_produktforslag set status = 'avslagen' where project_id = (select pid from p532)$$, q), 'planerar') from sag532;
@@ -162,13 +182,15 @@ select pg_temp.kolla('ingen fråga om nästa steg', pg_temp.med($$update zeus_pr
   update board_projects set created_at = now() - interval '9 days' where id = (select pid from p532)$$,
   'select pg_temp.vakt()'), '0');
 -- En kundrapporterad bugg får sin rättningsplan.
-select pg_temp.kolla('en kundrapporterad bugg planeras', pg_temp.med($y$create or replace function public.zeus_support_rattning_planera_423(p_support uuid) returns jsonb
-  language plpgsql as $i$ begin return to_jsonb(pg_temp.lagg('support_423')); end $i$$y$, $$select zeus_support_rattning_planera_423(null) #>> '{}'$$), 'Kommentar till plan ett.');
+select pg_temp.kolla('en kundrapporterad bugg planeras', pg_temp.med($$insert into zeus_support_arende
+  (id, project_id, testperson, kund_ref, fraga, status, klass) select '53200000-0000-4000-8000-000000000532', pid, true, 'prov-532',
+  'Knappen gör ingenting.', 'bugg', 'bugg' from p532$$,
+  $$select (x ->> 'lagt') || coalesce(x ->> 'hinder', '') from zeus_support_rattning_planera_423('53200000-0000-4000-8000-000000000532') x$$), 'true');
 
 -- 3. Kommentaren.
 select pg_temp.kolla('kommentaren till den senaste planen följer med', pg_temp.med(pg_temp.plan(2, 'avslagen', 'Bygg en karta i stället.', 48),
   $$select pg_temp.lagg('planera')$$), 'Bygg en karta i stället.');
-select pg_temp.kolla('en kommentar till en äldre plan följer inte med', pg_temp.med($$update zeus_byggorder set status = 'stoppad' where plan_id = (select plan from p532);$$
+select pg_temp.kolla('en kommentar till en äldre plan följer inte med', pg_temp.med($$update zeus_agarbeslut set kommentar = 'Kommentar till plan ett.' where byggplan_id = (select plan from p532);$$
   || pg_temp.plan(2, 'ersatt', null, 48), $$select pg_temp.lagg('planera')$$), 'utan kommentar');
 
 -- 4. Återställningen ger exakt källorna före, och 532 går att lägga in igen.

@@ -4,9 +4,12 @@
 --                      säga när ändringen är inlagd, stängd eller åter i arbete. Den låg kvar, eftersom 476 bara stänger ärendet.
 --   Ägarens kommentar  Planeraren fick projektets senaste kommentar, även när den gällde en äldre plan. Nu får den bara
 --                      kommentaren till den senaste planen. Texten rättas när uppdraget läggs, så målets låsta källa (327) är orörd.
+--                      Undantag: 367 bygger om ett mål som kapats vid 8000 tecken och får då samma kommentar som förut.
 --   Läget färdig       När alla krav i det godkända förslaget är byggda och ingen plan pågår beställer Zeus ingen ny plan. Ägaren ber
 --                      om en ny genom en kommentar till en plan, en ny riktning, ett tillägg, ett nytt mål eller ett nytt förslag.
---                      Ägarens egna beställningar går inte genom spärren, och en kundrapporterad bugg (423) rättas som förut.
+--                      Det gäller också det ägaren sa medan den senaste planen skrevs eller byggdes. Ett nej på ett nytt förslag är
+--                      ingen begäran; där är Ändra vägen. Ägarens egna beställningar går inte genom spärren, och ett omförsök av dem
+--                      (356, 383) släpps fram. En kundrapporterad bugg (423) rättas som förut.
 --
 -- Två funktioner byts: zeus_nasta_plan_hinder och zeus_projekt_planhinder_308. Sju självtester låser den förstas summa i en kedja och
 -- följer med, som i 496 och 519. Självtesterna för 341 och 344 listar producenterna och får den femte. Fyra nya funktioner
@@ -82,19 +85,25 @@ declare
   v_kontext text;
 begin
   select * into k from zeus_byggplaner where project_id = p_projekt and status = 'klar' order by version desc limit 1;
-  if k.id is null or zeus_forslag_kvarkrav_524(p_projekt) is distinct from '[]'::jsonb
-     or exists (select 1 from zeus_byggplaner b where b.project_id = p_projekt and b.version > k.version
-                 and b.status in ('forslag', 'godkand', 'sparrad'))
-     or zeus_forslag_nytt_mal_505(p_projekt) then
+  if k.id is null or zeus_forslag_kvarkrav_524(p_projekt) is distinct from '[]'::jsonb or zeus_forslag_nytt_mal_505(p_projekt) then
     return null;
   end if;
-  -- Ett nej efteråt gäller tills ägaren ber om något nytt. En kommentar i själva nejet är en sådan begäran.
-  select * into n from zeus_byggplaner where project_id = p_projekt and status = 'avslagen' and version > k.version order by version desc limit 1;
-  v_sedan := greatest(coalesce(k.klar_at, k.created_at), n.beslutad_at);
+  -- Den senaste planen: en som väntar eller byggs, eller en som Zeus själv ersatte och ska skriva om (383), är inte färdig.
+  select * into n from zeus_byggplaner where project_id = p_projekt order by version desc limit 1;
+  if n.status not in ('klar', 'avslagen') then
+    return null;
+  end if;
+  -- Ett beställt planförslag vars format nekades prövas om av 356.
+  if coalesce((zeus_plan_omforsok_356(p_projekt) ->> 'nekad')::boolean, false) then
+    return null;
+  end if;
+  -- Allt ägaren har sagt sedan den senaste planen beställdes är obesvarat: planen kan inte ha tagit hänsyn till det.
+  v_sedan := coalesce((select t.created_at from agent_tasks t where t.id = n.foreslagen_av_task), n.created_at);
   if exists (select 1 from zeus_agarbeslut a join zeus_byggplaner b on b.id = a.byggplan_id
-              where b.project_id = p_projekt and nullif(btrim(a.kommentar), '') is not null and (b.id = n.id or a.besvarad_at > v_sedan))
+              where b.project_id = p_projekt and nullif(btrim(a.kommentar), '') is not null and a.besvarad_at > v_sedan)
      or exists (select 1 from zeus_overstyrningar o where o.project_id = p_projekt and o.kontroll = 'riktning' and o.skapad_at > v_sedan)
-     or exists (select 1 from zeus_projekt_tillagg t where t.project_id = p_projekt and t.created_at > v_sedan) then
+     or exists (select 1 from zeus_projekt_tillagg t where t.project_id = p_projekt and t.created_at > v_sedan)
+     or exists (select 1 from zeus_malprofil m where m.project_id = p_projekt and m.status = 'gallande' and m.skapad_at > v_sedan) then
     return null;
   end if;
   get diagnostics v_kontext = pg_context;

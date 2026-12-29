@@ -8,8 +8,8 @@
   "status": "pågår",
   "skrivomrade": "scripts/inget_fastnar.py, sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/src/js/60b-cockpit-atgarder.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/66a-idag-beslut.js, sites-admin/v3/src/css/13-toppmeny.css, sites-admin/v3/index.html, sites-admin/test-v3-cockpit-atgarder.cjs, sites-admin/test-v3-vantar.cjs, tests/test_forenklad_brygga.py, tests/test_inget_fastnar.py, tests/test_cockpit_live.py, docs/LESSONS-LOGG.md, sites-admin/test-v3-paritet-c.cjs",
   "klart": "Ändringen är publicerad, och en väntande inläggning syns som rad utan svarsknappar i produktion.",
-  "beroenden": "Zeus-private 50 (ägarprotokollet) mergas först. Turordningen till main på 1243.",
-  "kraver_tobias": "Nej, utöver Zeus-private 50.",
+  "beroenden": "Zeus-private 50 (ägarprotokollet) är mergad. Turordningen till main på 1243.",
+  "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-ly6cgj",
   "pr": 1884,
   "lage": "Byggd och provad lokalt. Del 2 är en egen migration, 532 (stänga granskningsfrågor när ändringen är inlagd, rätt kommentar till planeraren, läget färdig)."
