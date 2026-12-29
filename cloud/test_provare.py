@@ -120,6 +120,13 @@ class Steg(unittest.TestCase):
                   {**LANG, 'varde': 'ab', 'upprepa': pvm.MAX_VARDE}):
             self.assertIsNone(pvm.ett_steg(s)[0], s)
 
+    def test_platshallaren_med_versaler_byts_ocksa(self):
+        self.assertEqual(pvm.ett_steg({**FYLL, 'varde': 'Zeus prov {UNIK}'}), (FYLL, None))
+        self.assertEqual(pvm.ett_steg({**BOKA, 'mal': 'Ta bort {Unik}'})[0]['mal'], 'Ta bort {unik}')
+        fel = {**FEL, 'bevis': {**FEL['bevis'], 'text': 'Zeus prov {UNIK}'}}
+        _, tolkade, orsak = pvm.tolka_utlatande(dom([fel])[0]['input'], 'krav')
+        self.assertEqual((orsak, tolkade[0]['bevis']['text']), (None, 'Zeus prov {unik}'))
+
     def test_epost_bara_till_exempeldomanen(self):
         self.assertIsNone(pvm.ett_steg({**FYLL, 'varde': 'a@gmail.com'})[0])
         self.assertIsNone(pvm.ett_steg({**FYLL, 'varde': 'a@example.com.se'})[0])

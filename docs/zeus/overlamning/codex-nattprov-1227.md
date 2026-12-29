@@ -5,3 +5,7 @@
 - PG16 med X7:s migrationsordning, 406,75 kr syntetisk kostnad, återställning och ominstallation gav 59/59.
 - Nästa steg är oberoende granskning, CI och separat driftbeslut. Återställ 519 före 513.
 - Om kvarvarande utrymme verkligen tar slut ska provet fortsatt ge hinder.
+
+Synkad med 30ffccf inför #1829. G0 och X7 lägger 519 efter 524. Det tidigare
+PG16-resultatet gäller före synken. Kontrollera ordningen igen efter #1859
+och invänta koordinatorns klartecken före databaskedjan och klar-for-merge.

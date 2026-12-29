@@ -831,6 +831,12 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "515_omstart_efter_k1.sql" ]; then continue; fi  # X7
   # 517 (slutreleasen bär leveransen) kräver 466 och provas i X7 (tests/db/slutrelease_517.sql).
   if [ "$(basename "$f")" = "517_slutrelease.sql" ]; then continue; fi  # X7
+  # 521 (Zeus startar själv om en stoppad del) kräver 515 och provas i X7 (tests/db/sjalvstart_521.sql).
+  if [ "$(basename "$f")" = "521_sjalvstart.sql" ]; then continue; fi  # X7
+  # 523 (provarens stopp i 508, 513, 515 och 521) kräver 521 och provas efter den i X7 (tests/db/provarstopp_523.sql).
+  if [ "$(basename "$f")" = "523_provarstopp.sql" ]; then continue; fi  # X7
+  # 524 (planerarens krav) kräver 498 och 500 och provas i X7 (tests/db/planerarens_krav_524.sql).
+  if [ "$(basename "$f")" = "524_planerarens_krav.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
@@ -879,6 +885,14 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 451 (kostnad per godkänt resultat, H6): vyn räknar rätt på egna rader, i en transaktion som rullas tillbaka.
   if [ "$(basename "$f")" = "451_kostnad_per_godkand.sql" ]; then
     $Q -d "$DB" -c 'begin' -f "$DIR/kostnad_451.sql" -c 'rollback'
+  fi
+  # 525 (idékö 21): tre modellval som aldrig kan köras (claude-code, codex, jules) tas bort ur koda-stor. Provet rullas tillbaka.
+  if [ "$(basename "$f")" = "525_routning_utan_agentrader.sql" ]; then
+    $Q -d "$DB" -f "$DIR/routning_525.sql"
+  fi
+  # 526 (idékö 19): det dagliga utskicksuppdraget skapas bara när en kampanj väntar på arbete. Provet rullas tillbaka.
+  if [ "$(basename "$f")" = "526_utskick_bara_med_kampanj.sql" ]; then
+    $Q -d "$DB" -f "$DIR/utskick_bara_med_kampanj_526.sql"
   fi
   if [ "$(basename "$f")" = "274_riskbaserad_kvalitet.sql" ]; then
     $Q -d "$DB" -f "$DIR/kvitto_motsagt_274.sql"

@@ -1,0 +1,16 @@
+{
+  "id": "claude-lessons-delning-20261229",
+  "vad": "Dela docs/LESSONS.md i korta bindande regler och en logg med hela den gamla texten ordagrant. Steg 4 i förenklingen av Zeus instruktioner, Tobias 2026-12-29.",
+  "kedjesteg": "undantag (styrning: agenter ska inte läsa inaktuella regler)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/LESSONS.md, docs/LESSONS-LOGG.md, README.md (en rad), docs/zeus/KEDJELAGE.md (två rader om 524–526), tests/test_contracts.py (en rad) och egna uppdragsrader.",
+  "klart": "PR:en är mergad till main efter fristående GODKÄNN och grön CI. Alla bindande regler ur gamla LESSONS.md finns kvar.",
+  "lage": "PR öppen. Läggs in efter #1856 och #1861 enligt turordningen på #1243.",
+  "beroenden": [],
+  "kraver_tobias": "Nej (inga styrfiler, ingen migration).",
+  "gren": "claude/project-thread-8dto8h",
+  "pr": 1862
+}

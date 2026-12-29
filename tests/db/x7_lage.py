@@ -144,8 +144,14 @@ EFTER["517"] = "466"
 EFTER["520"] = "516"
 # 514 läggs efter 520: 515–517 och 520 är före den i driftordningen.
 EFTER["514"] = "520"
-# 519 prövas efter 514 och alla ändringar sedan 513.
-EFTER["519"] = "514"
+# 521 hänger på 513:s svep och läser 515:s stoppkoder. Den läggs sist, efter 514.
+EFTER["521"] = "514"
+# 523 byter källor från 508, 513, 515 och 521.
+EFTER["523"] = "521"
+# 524 byter funktioner från 425 och 433.
+EFTER["524"] = "523"
+# 519 prövas efter ändringarna sedan 513.
+EFTER["519"] = "524"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
