@@ -15,7 +15,7 @@
     "En ny rad skrivs som egen fil, inte i den här filens listor (Tobias 2026-11-29: \"ja, bygg delningen av RESERVATIONER.json\"): ett uppdrag som docs/zeus/reservationer/uppdrag/<id>.json och en migration som docs/zeus/reservationer/migrationer/<nummer>.json, med radobjektet som innehåll. Filnamnet är exakt radens id respektive nummer. Befintliga rader står kvar här och uppdateras här; samma id eller nummer i båda källorna är ett fel. scripts/reservationer.py slår ihop källorna, så alla regler ovan och nedan gäller helheten, och en borttagen radfil räknas som en borttagen rad. En ny rad i den här filen ger en varning i PR-provet, inte ett fel.",
     "Codex ansvarar för reservationsfilen. Claude och Codex reserverar sina nummer enligt samma ordning. Val och övertagande för aktiva uppdrag följer AGENTS.md och ROLLER.md. Varje byggare använder en fristående underagent från samma leverantör på exakt head. Gemini-granskningen är pausad.",
     "Ingen rad som finns på main får tas bort, oavsett ägare; ett nummer som inte ska användas står kvar med status struken. En PR får inte ändra agare eller gren på en rad som den andra parten äger; status, pr och syfte får ändras. En gren utan claude/, codex/, cursor/ eller kimi/ äger inga rader. Testet jämför filen i basen (HEAD^1) med PR:ens.",
-    "En krock fälls av testet när PR:en är uppdaterad mot main. Grenskyddet kräver inte längre att grenen är i fas (strict=false, avläst 2026-12-12; strikta kontroller avlästes 2026-11-17), så kör testet mot aktuell main före merge när en annan PR med reservationer har mergats under tiden. En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
+    "En krock fälls av testet när PR:en är uppdaterad mot main. Grenskyddet kräver att grenen är i fas med main (strict=true, avläst 2026-12-25), så ta in main och kör testet igen när en annan PR har mergats under tiden. En mergekonflikt i den här filen är ett extra skydd men inte garanterad.",
     "En PR som lägger till en migration måste ha en rad med just sin gren, och från claude/, codex/, cursor/ eller kimi/ en rad där agare är grenens part. Bara driftflödets grenar (zeus-drift-godkand/) prövas enbart mot att numret är reserverat. Samordnaren får reservera ett nummer åt den andra parten (rad utan fil).",
     "En befintlig migration från 332 får bara ändras eller tas bort från en gren vars part (claude/, codex/, cursor/ eller kimi/) är agare i basens rad, så att ägaren kan rätta från en uppföljningsgren. Andra grenar, driftflödets inräknade, ändrar eller tar inte bort befintliga migrationer. En migrationsfil tas bara bort om raden samtidigt står som struken; ett namnbyte räknas som borttagen plus tillagd.",
     "Vad testet inte prövar: migrationer under 332 (de skyddas av granskningen, C-listan och driftflödet), och att radens ägare byter namn på sin egen migration inom samma nummer. Ett sådant namnbyte blir grönt, eftersom det räknas som en ändring av numret, och kräver granskning på exakt slutversion som andra ändringar.",
@@ -428,7 +428,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Klar: mergad i #883 (4c84dbb7). Nattkörning av hela Kontrakt på main 02:41 UTC och paus i auto-mergen vid röd natt; ingen delning och ingen återanvändning (Tobias 2026-11-17, docs/zeus/AGARBESLUT.md)",
       "gren": "claude/db-jobb-delat",
-      "pr": 883
+      "pr": 883,
+      "status": "klart"
     },
     {
       "id": "mig-333",
@@ -438,7 +439,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Klar: mergad i #886 med DRIFT_JA (Tobias \"ja 333\", bundet till sha256 84d45727…, docs/zeus/AGARBESLUT.md) och i drift sedan 2026-11-18 (zeus-drift-godkand körning 69, efter 330; kvitto i #893). Uppföljning hos Claude: titeln på ägarfrågan om byggplan kortas till 180 tecken även utan varning (Qodo på #886); rättas i nästa migration som rör zeus_byggplan_ur_uppdrag",
       "gren": "claude/l-stadning-333",
-      "pr": 886
+      "pr": 886,
+      "status": "klart"
     },
     {
       "id": "kvitto-326-331",
@@ -448,7 +450,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Klar: mergad i #890. Botens kvitto-PR:er #868, #873, #874, #875 och #879 är stängda med hänvisning dit",
       "gren": "claude/kvitto-326-331",
-      "pr": 890
+      "pr": 890,
+      "status": "klart"
     },
     {
       "id": "kvitto-330-333",
@@ -468,7 +471,8 @@
       "granskare": "fristående granskare utan byggarens kontext (planen nämner Codex)",
       "lage": "Klar: mergad i #885",
       "gren": "claude/k1-reservationer",
-      "pr": 885
+      "pr": 885,
+      "status": "klart"
     },
     {
       "id": "k1b",
@@ -488,7 +492,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Klar: mergad i #892 (squash e78c5210). Tobias 2026-11-18 cirka 17:30: \"Cursor ja till 892 och 893\" (docs/zeus/AGARBESLUT.md). Ja:t gavs efter merge; fristående GODKÄNN och grön CI fanns på slutversionen. Skrivreservationen för .cursor/** i den här PR:en är avslutad med merge.",
       "gren": "cursor/891-isolerad-konfiguration",
-      "pr": 892
+      "pr": 892,
+      "status": "klart"
     },
     {
       "id": "projekt-isolering-20261118",
@@ -498,7 +503,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Klar: mergad i #895 (squash 7250fe97).",
       "gren": "cursor/projekt-isolering-1915",
-      "pr": 895
+      "pr": 895,
+      "status": "klart"
     },
     {
       "id": "mig-334",
@@ -538,7 +544,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Klar: mergad i #896 (squash 68c4899d). IDEKO 25 startad; P1 fortsätter på cursor/polymorphic-p1-schema-1915.",
       "gren": "cursor/polymorphic-masterfiler-1915",
-      "pr": 896
+      "pr": 896,
+      "status": "klart"
     },
     {
       "id": "mig-338",
@@ -558,7 +565,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Klar: mergad i #899 (squash 6a66a8f4). P1 Schema Registry på main.",
       "gren": "cursor/polymorphic-p1-schema-1915",
-      "pr": 899
+      "pr": 899,
+      "status": "klart"
     },
     {
       "id": "cockpit-atgarder-brus-20261119",
@@ -608,7 +616,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #921 (828179e5). Stående Polymorphic-merge gäller.",
       "gren": "cursor/polymorphic-merge-roll-092a",
-      "pr": 921
+      "pr": 921,
+      "status": "klart"
     },
     {
       "id": "polymorphic-demo-lab-20261120",
@@ -618,7 +627,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #917 (47f570fb). Demo Lab på main.",
       "gren": "cursor/polymorphic-demo-lab-092a",
-      "pr": 917
+      "pr": 917,
+      "status": "klart"
     },
     {
       "id": "polymorphic-g1-exit-20261120",
@@ -628,7 +638,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #926 (78485289). G1-exit + hosted/G2/G3-scaffold på main.",
       "gren": "cursor/polymorphic-g1-exit-092a",
-      "pr": 926
+      "pr": 926,
+      "status": "klart"
     },
     {
       "id": "polymorphic-g2-harden-20261120",
@@ -638,7 +649,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #930 (66a6afa4). G2-harden på main.",
       "gren": "cursor/polymorphic-g2-harden-092a",
-      "pr": 930
+      "pr": 930,
+      "status": "klart"
     },
     {
       "id": "polymorphic-g2-discovery-20261120",
@@ -648,7 +660,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #931 (7ac4a276). Discovery-fill + partner stage på main.",
       "gren": "cursor/polymorphic-g2-discovery-092a",
-      "pr": 931
+      "pr": 931,
+      "status": "klart"
     },
     {
       "id": "polymorphic-g2-ui-polish-20261120",
@@ -658,7 +671,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #932 (1dba2091). G2 UI polish på main.",
       "gren": "cursor/polymorphic-g2-ui-polish-092a",
-      "pr": 932
+      "pr": 932,
+      "status": "klart"
     },
     {
       "id": "mig-341",
@@ -688,7 +702,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #933 (ed5a11f9). CURSOR_MASTER_BUILD_GUIDE.md på main.",
       "gren": "cursor/polymorphic-master-guide-092a",
-      "pr": 933
+      "pr": 933,
+      "status": "klart"
     },
     {
       "id": "mig-342",
@@ -708,7 +723,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #936 (c281a03d). Guide-align + padel-E2E på main.",
       "gren": "cursor/polymorphic-guide-align-092a",
-      "pr": 936
+      "pr": 936,
+      "status": "klart"
     },
     {
       "id": "polymorphic-gatekeeper-20261120",
@@ -718,7 +734,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #941 (8f713a51). Active Gatekeeper på main.",
       "gren": "cursor/polymorphic-gatekeeper-092a",
-      "pr": 941
+      "pr": 941,
+      "status": "klart"
     },
     {
       "id": "polymorphic-gk-wire-20261120",
@@ -728,7 +745,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #944 (0b07b2e1). Gatekeeper-wire på main.",
       "gren": "cursor/polymorphic-gk-wire-092a",
-      "pr": 944
+      "pr": 944,
+      "status": "klart"
     },
     {
       "id": "polymorphic-gk-patch-20261120",
@@ -738,7 +756,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #945 (78e0a552). Gatekeeper on /api/patch/propose på main.",
       "gren": "cursor/polymorphic-gk-patch-092a",
-      "pr": 945
+      "pr": 945,
+      "status": "klart"
     },
     {
       "id": "polymorphic-delta-clarify-20261120",
@@ -748,7 +767,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #948 (efa58636). DeltaPatchBox CLARIFYING + approve på main.",
       "gren": "cursor/polymorphic-delta-clarify-092a",
-      "pr": 948
+      "pr": 948,
+      "status": "klart"
     },
     {
       "id": "polymorphic-byggko-sync-20261120",
@@ -758,7 +778,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #943 (9c221cdd).",
       "gren": "cursor/polymorphic-byggko-sync-e7ed",
-      "pr": 943
+      "pr": 943,
+      "status": "klart"
     },
     {
       "id": "polymorphic-surreal-adapter-20261120",
@@ -768,7 +789,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #949 (5a5e70ce).",
       "gren": "cursor/polymorphic-surreal-adapter-d2af",
-      "pr": 949
+      "pr": 949,
+      "status": "klart"
     },
     {
       "id": "polymorphic-guide-facades-20261120",
@@ -778,7 +800,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #951 (8bd33d42).",
       "gren": "cursor/polymorphic-guide-facades-092a",
-      "pr": 951
+      "pr": 951,
+      "status": "klart"
     },
     {
       "id": "polymorphic-lens-ws-20261120",
@@ -788,7 +811,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #946 (32ddaabd).",
       "gren": "cursor/polymorphic-lens-ws-75e1",
-      "pr": 946
+      "pr": 946,
+      "status": "klart"
     },
     {
       "id": "polymorphic-policy-wire-20261120",
@@ -798,7 +822,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #953 (8fb87dec).",
       "gren": "cursor/polymorphic-policy-wire-092a",
-      "pr": 953
+      "pr": 953,
+      "status": "klart"
     },
     {
       "id": "polymorphic-gk-llm-parity-20261120",
@@ -808,7 +833,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #952 (869d3604).",
       "gren": "cursor/polymorphic-gk-llm-parity-0e8d",
-      "pr": 952
+      "pr": 952,
+      "status": "klart"
     },
     {
       "id": "polymorphic-xray-telemetry-20261121",
@@ -818,7 +844,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #954 (90335cde).",
       "gren": "cursor/polymorphic-xray-telemetry-092a",
-      "pr": 954
+      "pr": 954,
+      "status": "klart"
     },
     {
       "id": "polymorphic-launcher-20261121",
@@ -828,7 +855,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #956 (a104ff3c).",
       "gren": "cursor/polymorphic-launcher-092a",
-      "pr": 956
+      "pr": 956,
+      "status": "klart"
     },
     {
       "id": "polymorphic-pulse-wire-20261121",
@@ -838,7 +866,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #955 (a5f3916c).",
       "gren": "cursor/polymorphic-pulse-wire-092a",
-      "pr": 955
+      "pr": 955,
+      "status": "klart"
     },
     {
       "id": "mig-336",
@@ -858,7 +887,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #959 (69997827).",
       "gren": "cursor/polymorphic-pulse-transition-092a",
-      "pr": 959
+      "pr": 959,
+      "status": "klart"
     },
     {
       "id": "mig-344",
@@ -878,7 +908,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #958 (a49582a0).",
       "gren": "cursor/polymorphic-xray-outbox-092a",
-      "pr": 958
+      "pr": 958,
+      "status": "klart"
     },
     {
       "id": "mig-347",
@@ -898,7 +929,8 @@
       "granskare": "Tobias (C-lista)",
       "lage": "Mergad #961 (a5aa56a1). C-lista Tobias Godkänn 961.",
       "gren": "cursor/polymorphic-pr-cap-lift-092a",
-      "pr": 961
+      "pr": 961,
+      "status": "klart"
     },
     {
       "id": "polymorphic-confirm-pulse-20261121",
@@ -908,7 +940,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #964 (2daf825e).",
       "gren": "cursor/polymorphic-confirm-pulse-092a",
-      "pr": 964
+      "pr": 964,
+      "status": "klart"
     },
     {
       "id": "polymorphic-client-facades-20261121",
@@ -918,7 +951,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #962 (da08c71a).",
       "gren": "cursor/polymorphic-client-facades-092a",
-      "pr": 962
+      "pr": 962,
+      "status": "klart"
     },
     {
       "id": "mig-348",
@@ -953,7 +987,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #971 (430415ef).",
       "gren": "cursor/polymorphic-demo-lab-harden-e4c9",
-      "pr": 971
+      "pr": 971,
+      "status": "klart"
     },
     {
       "id": "polymorphic-byggko-xray-done-20261121",
@@ -973,7 +1008,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #968 (4c16006a).",
       "gren": "cursor/polymorphic-vault-harden-bc8c",
-      "pr": 968
+      "pr": 968,
+      "status": "klart"
     },
     {
       "id": "driftrapport-per-pr-20261121",
@@ -993,7 +1029,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #977 (b078c6b2).",
       "gren": "cursor/polymorphic-e2e-launcher-092a",
-      "pr": 977
+      "pr": 977,
+      "status": "klart"
     },
     {
       "id": "polymorphic-guide-vite-20261121",
@@ -1003,7 +1040,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #972 (61c0d544).",
       "gren": "cursor/polymorphic-guide-vite-092a",
-      "pr": 972
+      "pr": 972,
+      "status": "klart"
     },
     {
       "id": "vaxel-familjer-per-klass-20261121",
@@ -1013,7 +1051,8 @@
       "granskare": "egen underagent (samma leverantör) + Gemini för C-listan (kanon 2026-11-21 19:30)",
       "lage": "Mergad #991. Uppföljning L1–L3 via #1008; koda-liten via #1014.",
       "gren": "cursor/vaxel-familjer-934a",
-      "pr": 991
+      "pr": 991,
+      "status": "klart"
     },
     {
       "id": "polymorphic-drift-guard-20261121",
@@ -1023,7 +1062,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #970 (675fbd64).",
       "gren": "cursor/polymorphic-drift-guard-427e",
-      "pr": 970
+      "pr": 970,
+      "status": "klart"
     },
     {
       "id": "polymorphic-guide-tsconfig-20261121",
@@ -1033,7 +1073,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #982 (488e59e2).",
       "gren": "cursor/polymorphic-guide-tsconfig-092a",
-      "pr": 982
+      "pr": 982,
+      "status": "klart"
     },
     {
       "id": "polymorphic-fabric-ssrf-20261121",
@@ -1043,7 +1084,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #984 (85d646ed).",
       "gren": "cursor/polymorphic-fabric-ssrf-e4c9",
-      "pr": 984
+      "pr": 984,
+      "status": "klart"
     },
     {
       "id": "polymorphic-byggko-ssrf-done-20261121",
@@ -1053,7 +1095,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #986 (16276799).",
       "gren": "cursor/polymorphic-byggko-ssrf-done-092a",
-      "pr": 986
+      "pr": 986,
+      "status": "klart"
     },
     {
       "id": "polymorphic-webhook-hmac-20261121",
@@ -1063,7 +1106,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #987 (a6cf7815).",
       "gren": "cursor/polymorphic-webhook-hmac-66c0",
-      "pr": 987
+      "pr": 987,
+      "status": "klart"
     },
     {
       "id": "arbetslage-per-handelse-20261121",
@@ -1083,7 +1127,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #993 (19ba8230).",
       "gren": "cursor/polymorphic-byggko-hmac-done-66c0",
-      "pr": 993
+      "pr": 993,
+      "status": "klart"
     },
     {
       "id": "polymorphic-fabric-dns-pin-20261121",
@@ -1093,7 +1138,8 @@
       "granskare": "fristående granskare utan byggarens kontext",
       "lage": "Mergad #989. Pausad vidare Polymorphic-följd (Tobias 2026-11-21). Cursor tar Zeus-uppdrag.",
       "gren": "cursor/polymorphic-fabric-dns-pin-092a",
-      "pr": 989
+      "pr": 989,
+      "status": "klart"
     },
     {
       "id": "kimi-part-20261121",
@@ -1113,7 +1159,8 @@
       "granskare": "fristående Cursor-underagent",
       "lage": "Mergad #1023 (a3f9b5b9). Tobias 2026-11-23: \"du kn merga 1023 och 1024\".",
       "gren": "cursor/zeus-styrning-projektvakt-934a",
-      "pr": 1023
+      "pr": 1023,
+      "status": "klart"
     },
     {
       "id": "moln-timeout-rokprov-20261121",
@@ -1133,7 +1180,8 @@
       "granskare": "fristående granskare från en annan leverantör (supabase/functions/ står på C-listan)",
       "lage": "Mergad #1000. L-rättningen fortsätter i vaxel-991-L-rattning-20261121 (#1008).",
       "gren": "cursor/vaxel-991-rattning-934a",
-      "pr": 1000
+      "pr": 1000,
+      "status": "klart"
     },
     {
       "id": "vaxel-991-L-rattning-20261121",
@@ -1143,7 +1191,8 @@
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
       "lage": "Mergad #1008 (96482db8). L1–L3 + flödesprov i kontrakt.yml på main.",
       "gren": "cursor/vaxel-991-l-rattning-934a",
-      "pr": 1008
+      "pr": 1008,
+      "status": "klart"
     },
     {
       "id": "vaxel-kontrollprov-koda-liten-20261121",
@@ -1153,7 +1202,8 @@
       "granskare": "fristående Cursor-underagent + Gemini för C-listan",
       "lage": "Mergad #1014 (ec51d537). koda-liten ≥2 valbara familjer på main.",
       "gren": "cursor/vaxel-koda-liten-a755",
-      "pr": 1014
+      "pr": 1014,
+      "status": "klart"
     },
     {
       "id": "codex-k2-kraver-20261121",
@@ -1261,7 +1311,8 @@
       "granskare": "egen underagent (samma leverantör)",
       "lage": "Klar: mergad #1011 (92353f67) + Hosting republish polymorphic-lab-922d.",
       "gren": "cursor/polymorphic-lab-sec-e4c9",
-      "pr": 1011
+      "pr": 1011,
+      "status": "klart"
     },
     {
       "id": "polymorphic-offers-auth-20261122",
@@ -1271,7 +1322,8 @@
       "granskare": "egen underagent (samma leverantör)",
       "lage": "Klar: mergad #1018 (5566da51) + Hosting republish polymorphic-lab-922d.",
       "gren": "cursor/polymorphic-offers-auth-e4c9",
-      "pr": 1018
+      "pr": 1018,
+      "status": "klart"
     },
     {
       "id": "polymorphic-lab-sec2-20261122",
@@ -1281,7 +1333,8 @@
       "granskare": "egen underagent (samma leverantör)",
       "lage": "Klar: mergad #1021 (71ab2272) + Hosting republish polymorphic-lab-922d.",
       "gren": "cursor/polymorphic-lab-sec2-e4c9",
-      "pr": 1021
+      "pr": 1021,
+      "status": "klart"
     },
     {
       "id": "polymorphic-byggko-close-20261123",
@@ -1291,7 +1344,8 @@
       "granskare": "egen underagent (samma leverantör)",
       "lage": "Mergad #1025 (8eb40273). Polymorphic-byggkö stängd; nästa är BK-B/C eller discovery.",
       "gren": "cursor/polymorphic-byggko-close-e4c9",
-      "pr": 1025
+      "pr": 1025,
+      "status": "klart"
     },
     {
       "id": "cursor-kvitto-1008-1014-ideko-996-20261123",
@@ -1301,7 +1355,8 @@
       "granskare": "fristående Cursor-underagent",
       "lage": "Mergad #1024 (cdf51f41). #1008/#1014 Mergad, #996 i IDEKO, #1023 bokförd Mergad.",
       "gren": "cursor/zeus-kvitto-1008-1014-ideko-996-092a",
-      "pr": 1024
+      "pr": 1024,
+      "status": "klart"
     },
     {
       "id": "kommandobryggan-ideer-tal-fel-20261123",
@@ -1312,7 +1367,8 @@
       "reserv": "claude",
       "lage": "Mergad #1038 (8e778632). Idéer tål trasig rad + sandlådefilter på main (C-lista sites-admin).",
       "gren": "cursor/ideer-tal-fel-26e9",
-      "pr": 1038
+      "pr": 1038,
+      "status": "klart"
     },
     {
       "id": "kommandobryggan-flikar-20261124",
@@ -1335,7 +1391,8 @@
       "reserv": "claude",
       "lage": "Mergad #1059 (c76b0c4f, tip 407374bc). Claude publicerar Växeln (Publicera växeln).",
       "gren": "cursor/vaxel-planlas-familj-e4c9",
-      "pr": 1059
+      "pr": 1059,
+      "status": "klart"
     },
     {
       "id": "vaxel-strukturerat-svar-20261124",
@@ -1360,7 +1417,8 @@
       "granskare": "fristående Cursor-underagent",
       "lage": "Mergad #1037 (a5201076). #1024 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1024-mergad-092a",
-      "pr": 1037
+      "pr": 1037,
+      "status": "klart"
     },
     {
       "id": "mingle-baslinje-354-20261124",
@@ -1381,7 +1439,8 @@
       "granskare": "fristående Cursor-underagent",
       "lage": "Mergad #1045 (e1b720bd). #1037/#1038 bokförda Mergad på main.",
       "gren": "cursor/zeus-kvitto-1037-1038-mergad-092a",
-      "pr": 1045
+      "pr": 1045,
+      "status": "klart"
     },
     {
       "id": "projektmall-besok-20261123",
@@ -1392,7 +1451,8 @@
       "reserv": "claude",
       "lage": "Mergad #1030 (2026-11-25). Besöksmätning på main.",
       "gren": "cursor/projektmall-besok-26e9",
-      "pr": 1030
+      "pr": 1030,
+      "status": "klart"
     },
     {
       "id": "vaxeln-eval-klassa-20261123",
@@ -1403,7 +1463,8 @@
       "reserv": "claude",
       "lage": "Mergad #1031 (2026-11-25). klassa-evals på main.",
       "gren": "cursor/vaxeln-eval-klassa-26e9",
-      "pr": 1031
+      "pr": 1031,
+      "status": "klart"
     },
     {
       "id": "kommandobryggan-ladda-upp-underlag-20261123",
@@ -1414,7 +1475,8 @@
       "reserv": "claude",
       "lage": "Mergad #1034 (2026-11-25). Ladda upp underlag på main.",
       "gren": "cursor/ladda-upp-underlag-26e9",
-      "pr": 1034
+      "pr": 1034,
+      "status": "klart"
     },
     {
       "id": "kommandobryggan-satt-malprofil-20261123",
@@ -1436,7 +1498,8 @@
       "granskare": "fristående Cursor-underagent",
       "lage": "Mergad #1060 (cf8b9fbe). #1045 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1045-mergad-092a",
-      "pr": 1060
+      "pr": 1060,
+      "status": "klart"
     },
     {
       "id": "codex-ko-prov-20261125",
@@ -1825,7 +1888,8 @@
       "granskare": "fristående Cursor-underagent",
       "lage": "Mergad #1061 (743fedb1). #1060 bokförd Mergad på main.",
       "gren": "cursor/zeus-kvitto-1060-mergad-092a",
-      "pr": 1061
+      "pr": 1061,
+      "status": "klart"
     },
     {
       "id": "kodhandelser-20261125",
@@ -1860,7 +1924,8 @@
       "granskare": "fristående Cursor-underagent",
       "lage": "Mergad #1067 (48a5a522). #1061/#1030/#1031/#1034/#1059/#1046 bokförda Mergad på main.",
       "gren": "cursor/zeus-kvitto-1061-mergad-092a",
-      "pr": 1067
+      "pr": 1067,
+      "status": "klart"
     },
     {
       "id": "kommandobryggan-audit-cache-20261125",

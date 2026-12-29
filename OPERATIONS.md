@@ -72,7 +72,7 @@ vara `admin` *före* första deploy, annars 404:ar bas-URL:en.
 
 ## Säkerhet i korthet
 
-- Service role-nyckeln finns bara i din PC:s `.env`. Aldrig i frontend, aldrig committad.
+- Service role-nyckeln finns bara i hemliga inställningar på servern (Supabase och GitHub Actions). Aldrig i frontend, aldrig committad, aldrig i en chatt. PC-workern som läste den ur `.env` togs bort 2026-10-29.
 - Publishable-nyckeln är säker i frontend; RLS gör att bara ditt konto kan läsa/skriva.
 - Ingen service_role i någon webbsida, varken Kommandobryggan eller Vercel-adminen.
 - Nödstoppet (`agent_workers.enabled`) kan slås av i Kommandobryggan eller med SQL;
