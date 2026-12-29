@@ -11,6 +11,6 @@
   "beroenden": "Zeus-private 50 (ägarprotokollet) mergas först. Turordningen till main på 1243.",
   "kraver_tobias": "Nej, utöver Zeus-private 50.",
   "gren": "claude/project-thread-ly6cgj",
-  "pr": null,
-  "lage": "Byggd och provad lokalt. Del 2 är en egen migration (stänga granskningsfrågor när ändringen är inlagd, rätt kommentar till planeraren, läget färdig)."
+  "pr": 1884,
+  "lage": "Byggd och provad lokalt. Del 2 är en egen migration, 532 (stänga granskningsfrågor när ändringen är inlagd, rätt kommentar till planeraren, läget färdig)."
 }

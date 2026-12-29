@@ -1766,6 +1766,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   Läs `status` också, eller vyn `zeus_beslutsko`, innan ägaren får en siffra.
 
 ## 2026-12-29: ta bort en fråga där den visas, om databasen använder raden (1720)
-- Frågan "Skyddad merge" gav ägaren Ja och Nej som inte gjorde något. Raden i `zeus_agarbeslut` läses ändå av mergevakten och
-  flera självtester. Sök efter alla läsare innan en frågetyp tas bort i databasen. Här räckte det att ändra sidan.
+- Frågan "Skyddad merge" gav ägaren Ja och Nej som inte lade in något. Raden i `zeus_agarbeslut` läses ändå av flera självtester,
+  och av mergevakten när ett ja gavs före mergen. Sök efter alla läsare innan en frågetyp tas bort i databasen. Här räckte det att ändra sidan.
 - Ett utlåtande kan stå på samma rad som "Granskningsrunda 3/3". Pröva läsningen mot verkliga kommentarer, inte bara mot mallen.

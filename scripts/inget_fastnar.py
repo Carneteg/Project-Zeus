@@ -9,7 +9,10 @@ REPO = "Carneteg/Project-Zeus"
 DB = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DRIFT = "supabase/migrations/DRIFT_JA.json"
 # "GODKÄNN EFTER RÄTTNING" är inget godkännande. Rubrikraden "Granskningsrunda 3/3, <vad>: GODKÄNN <sha>" är det (#1787, #1826).
-JA = re.compile(r"(?m)^(?:\*\*)?(?:Granskningsrunda \d+/3[^\n:]*:\s*(?:\*\*)?)?GODKÄNN\b(?! EFTER)")
+# En rubrikrad som nämner mer än ett utlåtande (en mall eller en jämförelse) är inget ja.
+JA = re.compile(r"(?m)^[#* ]*(?:Granskningsrunda \d+/3\b(?![^\n]*(?:UNDERKÄNN|GODKÄNN[^\n]*GODKÄNN))[^\n]*?[:·][* ]*)?"
+                r"GODKÄNN\b(?![* ]*EFTER)")
+NEJ = re.compile(r"UNDERKÄNN|GODKÄNN[* ]+EFTER")
 
 
 def request(url, token, body=None):
@@ -63,7 +66,7 @@ def granskning(n, sha):
         if row["author_association"] not in ("OWNER", "MEMBER", "COLLABORATOR"):
             continue
         body = (row["body"] or "").strip()
-        match = re.match(r"Granskningsrunda (\d+)/3\b", body)
+        match = re.match(r"[#* ]*Granskningsrunda (\d+)/3\b", body)
         if match:
             turns = max(turns, int(match[1]))
         if sha in body or row.get("commit_id") == sha:
@@ -71,12 +74,14 @@ def granskning(n, sha):
                 approved = False
             elif JA.search(body):
                 approved = True
+            elif NEJ.search(body):
+                approved = False
         # Vid tvekan inget ja: en ny runda, ett tillbakadraget ja eller en begäran om ägarens beslut nollställer.
         if row.get("state") in ("CHANGES_REQUESTED", "DISMISSED") or re.search(r"ÅTGÄRDA|(?i:beslut behövs)", body):
             senast = False
         elif JA.search(body):
             senast = True
-        elif match or re.search(r"UNDERKÄNN|GODKÄNN EFTER", body):
+        elif match or NEJ.search(body):
             senast = False
     return turns, approved, senast
 

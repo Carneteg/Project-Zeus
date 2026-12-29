@@ -94,6 +94,18 @@ class Vakt(unittest.TestCase):
                              ([rad("Granskningsrunda 3/3, fristående: GODKÄNN `" + gammal + "`")], False),
                              ([rad("Granskningsrunda 3/3, fristående: GODKÄNN EFTER RÄTTNING " + gammal)], True),
                              ([rad("Granskningsrunda 3/3, fristående: UNDERKÄNN, inte GODKÄNN " + gammal)], True),
+                             # Former ur verkliga kommentarer.
+                             ([rad("## Granskningsrunda 3/3: GODKÄNN\n\n" + gammal)], False),
+                             ([rad("Granskningsrunda 3/3 · GODKÄNN\n\n" + gammal)], False),
+                             ([rad("**Granskningsrunda 3/3:** GODKÄNN " + gammal)], False),
+                             ([rad("Granskningsrunda 3/3: **GODKÄNN** `" + gammal + "`")], False),
+                             ([rad("Granskningsrunda 3/3 · GODKÄNN EFTER RÄTTNING")], True),
+                             ([rad("Granskningsrunda 3/3: GODKÄNN  EFTER RÄTTNING")], True),
+                             ([rad("## Granskningsrunda 3/3: UNDERKÄNN")], True),
+                             ([rad("Granskningsrunda 3/3, mall: GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN")], True),
+                             ([rad("Granskningsrunda 3/3: UNDERKÄNN, krav för nästa runda: GODKÄNN")], True),
+                             # Ett senare nej på samma head tar tillbaka ett ja.
+                             ([rad("Granskningsrunda 2/3\n\nGODKÄNN " + SHA), rad("Granskningsrunda 3/3\n\nUNDERKÄNN " + SHA)], True),
                              ([ja, rad("@Carneteg Beslut behövs")], True),
                              ([rad("Granskningsrunda 3/3"), dict(tva, state="DISMISSED")], True),
                              ([tva, rad("Granskningsrunda 3/3\n\nGODKÄNN på " + gammal), rad("Till Codex: klart")], False),
