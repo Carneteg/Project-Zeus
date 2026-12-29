@@ -124,7 +124,7 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&(m.granskning==='klar'||m.granskning==='saknas')&&m.agare_kravs===true;
    if(!ready){grupp='vantar';blockerare='Nödvändiga kontroller är inte klara';ansvarig='Zeus';}
    else if(approved){knapp={text:'Öppna granskad PR · giltigt ja finns',url:m.lank};}
-   else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Läs underlag och ta beslut',url:'#idag'};}
+   else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Lägg in på GitHub',url:m.lank};nasta='Läs ändringen och lägg in den på GitHub. Inget svar behövs här.';}
    else{grupp='vantar';ansvarig='Zeus';saknas=true;blockerare='Saknat eller osynkat köärende';nasta='Zeus säkerställer ett svarbart kort eller verifierar tidigare godkännande. Inget antaget ja.';}
   }
   if(m?.beslut_id)brukade.add(m.beslut_id);

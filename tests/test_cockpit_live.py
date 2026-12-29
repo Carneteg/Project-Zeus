@@ -940,7 +940,8 @@ class CockpitLive(unittest.TestCase):
                     belopp_sek:null,skapad_at:new Date().toISOString(),svar:'zeus_agarbeslut_svara'});
                 }""")
                 refresh()
-                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), '#idag')
+                # Mergen gör ägaren på GitHub; frågan på Idag har inga svar (1720).
+                self.assertEqual(card.locator('a.bk-knapp').get_attribute('href'), 'https://github.com/Carneteg/Project-Zeus/pull/666')
                 p.evaluate("""() => {const D=window.__ckD,U=window.__ckU;
                   D.zeus_agarbeslut.find(q=>q.id===U(911)).status='ja';D.zeus_arende[0].underlag.giltigt_ja=true;
                   D.zeus_beslutsko=D.zeus_beslutsko.filter(q=>q.id!==U(911));}""")
