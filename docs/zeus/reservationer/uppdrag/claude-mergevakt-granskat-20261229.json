@@ -11,6 +11,6 @@
   "beroenden": "Turordningen till main på 1243. Databaskedjan körs när testkön är ledig.",
   "kraver_tobias": "Merge (grindfil) och drift enligt AGENTS.md.",
   "gren": "claude/mergevakt-granskat-1798572478",
-  "pr": null,
+  "pr": 1889,
   "lage": "Migration, återställning och prov är skrivna och gröna lokalt."
 }
