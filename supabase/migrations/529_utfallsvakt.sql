@@ -22,7 +22,10 @@ with lokal as (
     select a.id,a.status,a.i_felko,a.created_at from public.agent_tasks a
     where a.schedule_id=s.id and a.workspace_id=s.workspace_id and a.created_at<=p_nu
       and (a.created_at>=(s.dag+s.run_at) at time zone 'Europe/Stockholm'
-           or a.status in ('pending','claimed','running','waiting_approval'))
+           or a.status in ('pending','claimed','running','waiting_approval')
+           -- 526 stämplar även när ett tidigare uppdrag fortfarande pågår.
+           or (s.last_run_at between ((s.dag+s.run_at) at time zone 'Europe/Stockholm') and p_nu
+               and a.created_at<=s.last_run_at and a.completed_at>=s.last_run_at))
     order by a.created_at desc,a.id limit 1
   ) t on true
 )
