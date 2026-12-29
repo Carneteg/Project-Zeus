@@ -6,8 +6,7 @@
 - Nästa steg är oberoende granskning, CI och separat driftbeslut. Återställ 519 före 513.
 - Om kvarvarande utrymme verkligen tar slut ska provet fortsatt ge hinder.
 
-Lokalt synkad med 1026ed1 efter #1859 och #1875. G0, X7, incidentprovet
+Synkad med 0e44bef7 enligt #1243/8186071473. G0, X7, incidentprovet
 och driftordningen lägger 519 efter 527. PG16-resultatet ovan gäller före
-synken. Invänta koordinatorns besked på #1243 om slutlig main efter kvittot
-för 527. Kontrollera basen igen, få ett nytt GODKÄNN på exakt head som egen
-PR-kommentar och invänta klartecken före kedjan och klar-for-merge.
+synken. Ny granskning på exakt head och därefter klar-for-merge enligt
+koordinatorns klartecken för 519. Separat besked behövs för 518.
