@@ -146,8 +146,8 @@ function psNuHtml(d,lr){
  return h(t);
 }
 const godkant=d=>d.forslag.data.find(f=>f.status==='godkand')||null;
-// Nästa steg när ingen plan finns, med databasens regler (433 och 505). En plan som följer det godkända förslaget kan
-// Zeus godkänna själv, så texten lovar ingen fråga om planen. Är alla krav byggda och har ägaren satt ett nytt mål efter
+// Nästa steg när ingen plan finns, med databasens regler (433 och 505). Medan 527 är i drift godkänner
+// ägaren varje plan själv. Är alla krav byggda och har ägaren satt ett nytt mål efter
 // sitt senaste ja eller nej skriver Zeus ett nytt förslag först.
 function psUtanPlan(d,f,m){
  const g=godkant(d),nytt=[['Nytt produktförslag','Du får frågan om förslaget innan Zeus planerar bygget.']];
@@ -158,7 +158,7 @@ function psUtanPlan(d,f,m){
  const byggda=d.byggt.data.filter(o=>Date.parse(o.created_at)>=Date.parse(g.besvarad_at)).flatMap(o=>Array.isArray(o.klart_nar)?o.klart_nar:[]).map(x=>String(x).toLowerCase());
  const klart=krav.length>0&&krav.every(k=>k&&byggda.some(x=>x.includes(k)));
  if(klart&&m?.kalla==='agare'&&Date.parse(m.skapad_at)>svarad)return nytt;
- return [['Ny byggplan','Följer den förslaget du har godkänt bygger Zeus direkt. Annars får du frågan.']];
+ return [['Ny byggplan','Zeus skriver planen. Inget byggs förrän du har godkänt den.']];
 }
 // Det som kommer: den godkända planens delar som inte är byggda, annars förslaget och planen som ägaren får svara på,
 // därefter stegen i ägarens egen målbeskrivning som ingen färdig plan har byggt. Importens automatiska steg visas inte.
@@ -166,9 +166,9 @@ function psKommer(d){
  if(d.planer.fel||d.byggt.fel||d.forslag.fel||d.mal.fel)return null;
  const ut=[],f=d.forslag.data[0],m=d.mal.data[0],plan=d.planer.data.find(p=>p.status==='godkand'),vantar=d.planer.data.find(p=>p.status==='forslag');
  if(plan)for(const x of plan.delar){if(!d.byggt.data.some(o=>o.plan_id===plan.id&&o.del_nr===x.nr))ut.push([pjKort(x.titel)||'Byggdel utan namn','Ingår i den godkända planen.']);}
- else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan. Följer den förslaget bygger Zeus direkt, annars får du frågan.']);
+ else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan. Inget byggs förrän du har godkänt den.']);
  else if(vantar)ut.push(['Du svarar på byggplanen','Inget byggs förrän du har godkänt den.']);
- else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner förslaget. Följer planen det bygger Zeus direkt, annars får du frågan.']);
+ else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner förslaget och sedan planen. Inget byggs förrän du har godkänt båda.']);
  else ut.push(...psUtanPlan(d,f,m));
  // Efter ägarens nej, utan ett äldre godkänt förslag, planerar Zeus inget mer. Då lovas inga steg heller.
  if(f?.status==='avslagen'&&!plan&&!vantar&&!godkant(d))return ut;

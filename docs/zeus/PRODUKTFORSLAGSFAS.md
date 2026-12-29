@@ -35,3 +35,9 @@ Vem som godkänner en plan ändras inte. En plan som ersätter en godkänd plan 
 - Omplaneringsmålet efter ett stopp (367) saknade kraven i ägarens förslag. Nu får det de krav som återstår, efter de återstående delarna och före äldre stopprader, om de får plats.
 
 Prövat och bortvalt: att 433 själv godkänner en ersättningsplan som bär alla krav. Skyddet mot nya tjänster var en ordlista, och en ny betaltjänst som bara nämndes vid namn släpptes igenom (granskningsrunda 4 på #1851). 426 använder samma sorts ordlista.
+
+## 527: ägaren godkänner varje byggplan tills vidare (Tobias 2026-12-29)
+
+Reglerna i 408, 426 och 433 finns kvar men svarar inte i ägarens ställe medan 527 är i drift. Varje byggplan väntar på ägarens ja, också när förslaget är godkänt. Undantag: det schemalagda rökprovet kör sin egen testplan utan kort (ägarbeslut 2026-11-20). Ägarens ja och nej, baslinjens Proceed och redan godkända planer är som förut.
+
+Pausen hävs med återställningen av 527. Då ska också texterna i Kommandobryggan tillbaka (`63d-projekt.js`, `50c-ideer-skriv.js`, `67-produktforslag.js` och `67b-forslag-i-beslut.js`), liksom `docs/BESLUTSKO.md` och `tests/test_forenklad_brygga.py`. Kort som redan väntar ligger kvar hos ägaren.
