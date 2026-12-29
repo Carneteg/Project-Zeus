@@ -165,6 +165,8 @@ class IdeaScouting(unittest.TestCase):
         db = FakeDB()
         submit = worker.make_idea_ops(db, "t1")["idea_submit"]
         card = dict(titel="Prov", problem="Lång väntan", risker="Licens", anvandning="zeus_formaga")
+        daily = worker.make_idea_ops(db, "t2", github_required=True)["idea_submit"]
+        self.assertFalse(daily(dict(card, github=None))["success"])
         with mock.patch.object(worker, "_internal_findings", return_value={}):
             self.assertFalse(submit(card)["success"])
         key, = db.rows["zeus_sidoeffekter"]

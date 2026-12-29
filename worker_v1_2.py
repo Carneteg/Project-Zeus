@@ -772,13 +772,15 @@ def idea_verification_evidence(client, task_id):
     }
 
 
-def make_idea_ops(client, task_id):
+def make_idea_ops(client, task_id, *, github_required=False):
     """{"idea_submit": fn} for a scouting task. The card is checked again by
     zeus_ide_skapa; a refusal is an answer for the agent, not a crash."""
     business = idempotent(client, task_id, "idea_submit", _idea_submit_fn(client, task_id))
 
     def submit(args):
         if args.get("anvandning") == "zeus_formaga":
+            if github_required and not isinstance(args.get("github"), dict):
+                return {"success": False, "message": "GitHub-bevakning kräver repo, licens och trend."}
             return _internal_scout(client, task_id, args)
         return business(args)
 
@@ -4641,7 +4643,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                                if fordelning_underlag and not task.get("rad_id")
                                else make_fordelning_beslut_ops(client, beslut_underlag["bild_id"], beslut_underlag["forslag"]["id"], fordelning_kvitto)
                                if beslut_underlag and not task.get("rad_id")
-                               else make_idea_ops(client, task_id)
+                               else make_idea_ops(client, task_id, github_required="[GITHUB]" in routing_goal)
                                if IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
                                and not task.get("rad_id")
                                else make_utskick_ops(client, task_id)
