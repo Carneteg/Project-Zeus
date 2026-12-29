@@ -40,6 +40,7 @@ ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-
 JA_RAD = re.compile(r"[ #*_`]{0,8}(?:Granskningsrunda \d{1,2}(?:/\d{1,2})?(?: \([^()]{1,160}\))? ?[:.,·]? ?|Bekräftelse av skillnaden: |Fristående (?:delta|kod)?granskning(?:, runda \d{1,2})?[:.] ?)?"
                     r"[*_`]{0,3}GODKÄNN[*_`.]{0,4}(?: (?:på|för))?(?: exakt)?(?: head)?:? ?[*_`]{0,3}(?:([0-9a-f]{40})(?![0-9a-f])|$)")
 HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
+KORT_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
 NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]{1,5}efter rättning|gäller inte|under förutsättning|förutsatt att|återkalla|dra[rs]? tillbaka"
                  r"|\bnack\b|\båtgärda\b)|\bÄNDRA\b|^[ #*_`]{0,8}Ändra\b", re.M)
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
@@ -810,20 +811,24 @@ def _utlatande(k, head):
 def fristaende(kommentarer, head, merged_at):
     """Det senaste fristående GODKÄNN för exakt den mergade headen, eller None när det inte är styrkt.
 
-    Kommentaren ska ha en betrodd författare och vara skriven och senast ändrad före mergen. Ett nej upphäver ett ja
-    som skrevs tidigare eller samtidigt, oavsett vilken version nejet nämner och även när det kom efter mergen."""
-    ja, nej = [], []
+    Kommentaren ska ha en betrodd författare och vara skriven och senast ändrad före mergen. Jaet måste vara det sista
+    betrodda ordet före mergen: varje senare kommentar som inte själv är ett ja upphäver det, hur den än är skriven.
+    Ett nej upphäver också efter mergen, och ett nej som nämner headen står kvar även om någon annan sedan säger ja."""
+    ja, upphaver = [], []
     for k in kommentarer:
-        if isinstance(k, dict) and (k.get("author_association") or "").upper() in BETRODDA:
-            dom = _utlatande(k, head)
-            if dom == "nej":
-                nej.append(max(_tid(k), k.get("updated_at") or ""))
-            elif dom == "ja" and _fore(k, merged_at):
-                ja.append(k)
+        if not isinstance(k, dict) or (k.get("author_association") or "").upper() not in BETRODDA:
+            continue
+        dom, senast = _utlatande(k, head), max(_tid(k), k.get("updated_at") or "")
+        if dom == "ja" and _fore(k, merged_at):
+            ja.append(k)
+        elif dom == "nej" and any(head.startswith(x) for x in KORT_SHA.findall(k.get("body") or "")):
+            return None
+        elif dom == "nej" or not senast or not merged_at or _tid(k) < merged_at:
+            upphaver.append(senast)
     if not ja:
         return None
     senaste = max(ja, key=_tid)
-    if any(not tid or tid >= _tid(senaste) for tid in nej):
+    if any(not tid or tid >= _tid(senaste) for tid in upphaver):
         return None
     return {"utfall": "godkand", "head_sha": head, "url": senaste.get("html_url"), "skriven_at": _tid(senaste)}
 

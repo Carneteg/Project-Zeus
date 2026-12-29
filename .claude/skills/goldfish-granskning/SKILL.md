@@ -76,7 +76,8 @@ lokalt prov, gör det.
 ## 5. Utlåtandet
 
 Versionsbundet som förut (`GODKÄNN <sha>` eller `GODKÄNN EFTER RÄTTNING`). Mergevakten läser ett ja bara när raden börjar
-med `GODKÄNN <hela sha:n>`, ordet "fristående" finns i kommentaren och inget nej från en tidigare runda upprepas där. Lägg till:
+med `GODKÄNN <hela sha:n>`, ordet "fristående" finns i kommentaren och inget nej från en tidigare runda upprepas där.
+Utlåtandet ska vara den sista kommentaren före mergen. Lägg till:
 
 1. Återgivningen (steg 2).
 2. Fynden med allvar (`stopp`, `viktig`, `rad`), citerad rad och utfallet från steg 4.

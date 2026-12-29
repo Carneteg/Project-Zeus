@@ -664,8 +664,16 @@ class BkA(unittest.TestCase):
         # En äldre kommentar som senare ändras till ett nej räknas från ändringen.
         self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid="2026-11-06T13:00:00Z", updated_at="2026-11-06T14:30:00Z")))
         self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid=None)))
-        # Ett äldre nej hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
-        self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + HEAD, tid="2026-11-06T13:00:00Z"), ja))
+        # Varje senare betrodd kommentar före mergen upphäver jaet, även utan ett känt nej (#1586, #1731). En utomståendes gör det inte.
+        for text in ("Koden är ren, men jag mergar den inte nu.", "Utlåtande: inte klar för merge. Ett blockerande fynd.", "Klart.", ""):
+            with self.subTest(text=text):
+                self.assertIsNone(self.granskning(ja, self.kommentar(text, tid="2026-11-06T14:30:00Z")))
+        self.assertIsNotNone(self.granskning(ja, self.kommentar("Förhandsvisning klar", tid="2026-11-06T14:30:00Z", assoc="NONE")))
+        self.assertIsNotNone(self.granskning(ja, self.kommentar("Mergad.", tid="2026-11-06T15:30:00Z")))
+        # Ett nej på samma version står kvar även när någon annan sedan säger ja.
+        self.assertIsNone(self.granskning(self.kommentar("UNDERKÄNN " + HEAD[:8], tid="2026-11-06T13:00:00Z"), ja))
+        # Ett äldre nej på en annan version hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
+        self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + "d" * 40, tid="2026-11-06T13:00:00Z"), ja))
         self.assertIsNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
 
     def test_lang_kommentar_lases_snabbt(self):
