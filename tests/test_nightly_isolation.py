@@ -5,6 +5,7 @@ missing runtime, failed SQL, a surviving mutant or missing evidence fails CI.
 No host database connection, production credentials, ports or new schedule.
 """
 import json
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +14,19 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / 'docs/reviews/nightly-isolation-2026-11-15'
+
+
+class DriftEvidence(unittest.TestCase):
+    def test_only_exact_catalogue_rejection_is_evidence(self):
+        reject = runpy.run_path(str(ROOT / 'tests/db/nightly_isolation_probe.py'))['rejected_pass']
+        uid = '2ae99ecd-676d-42b8-ba52-69731fff537d'
+        message = f'ERROR: nightly_not_passed: pass {uid}, status catalog_changed, completed 1/10'
+        result = subprocess.CompletedProcess
+        self.assertEqual(str(reject('ACL', result([], 1, stderr=message))), uid)
+        for code, error in [(0, message), (1, 'statement timeout'), (1, 'nightly_already_running'),
+                            (1, message.replace('catalog_changed', 'failed'))]:
+            with self.subTest(error=error), self.assertRaises(AssertionError):
+                reject('ACL', result([], code, stderr=error))
 
 
 class NightlyIsolation(unittest.TestCase):
