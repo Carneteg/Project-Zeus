@@ -4,5 +4,5 @@
   "gren": "codex/qa-1229",
   "syfte": "Återställ saknad QA-rad från verifierad merge",
   "status": "reserverad",
-  "pr": null
+  "pr": 1868
 }
