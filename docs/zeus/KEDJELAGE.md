@@ -20,7 +20,7 @@ Källa: SELECT mot drift (`zeus_projekt_status`, `zeus_byggplaner`, `zeus_byggor
 
 Steg 6–8 (besök, erbjudande, betalning och support) läses direkt i databasen enligt källorna nedan. Siffrorna skrivs inte här, eftersom repot är publikt.
 
-**Migrationer:** 482, 486, 504, 516, 523, 524 och 525 ligger på main men står inte i `i_drift` i STATUS.json. De kräver drift-ja innan de installeras.
+**Migrationer:** 482, 486, 504, 516, 523, 524, 525 och 526 ligger på main men står inte i `i_drift` i STATUS.json. De kräver drift-ja innan de installeras.
 
 ## Nästa steg och vem som äger det
 
