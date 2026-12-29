@@ -9,7 +9,7 @@
 --                      om en ny genom en kommentar till en plan, en ny riktning, ett tillägg, ett nytt mål eller ett nytt förslag.
 --                      Det gäller också det ägaren sa medan den senaste planen skrevs eller byggdes. Ett nej på ett nytt förslag är
 --                      ingen begäran; där är Ändra vägen. Ägarens egna beställningar går inte genom spärren, och ett omförsök av dem
---                      (356, 383) släpps fram. En kundrapporterad bugg (423) rättas som förut.
+--                      (356, 383, 400) släpps fram. En kundrapporterad bugg (423) rättas som förut.
 --
 -- Två funktioner byts: zeus_nasta_plan_hinder och zeus_projekt_planhinder_308. Sju självtester låser den förstas summa i en kedja och
 -- följer med, som i 496 och 519. Självtesterna för 341 och 344 listar producenterna och får den femte. Fyra nya funktioner
@@ -91,6 +91,10 @@ begin
   -- Den senaste planen: en som väntar eller byggs, eller en som Zeus själv ersatte och ska skriva om (383), är inte färdig.
   select * into n from zeus_byggplaner where project_id = p_projekt order by version desc limit 1;
   if n.status not in ('klar', 'avslagen') then
+    return null;
+  end if;
+  -- Ägaren sa ja till planen men nej till en högre budget (400): Zeus har lovat en plan inom budgeten.
+  if n.status = 'avslagen' and exists (select 1 from zeus_agarbeslut a where a.byggplan_id = n.id and a.svar = 'ja') then
     return null;
   end if;
   -- Ett beställt planförslag vars format nekades prövas om av 356.

@@ -168,6 +168,25 @@ select pg_temp.kolla('ett nekat planformat prövas om', pg_temp.med($$with t as 
     select id, (select id from zeus_workspaces where slug = 'zeus'), 'skriva', 'klar', 'prov', 'prov', 0 from t$$,
   $$select coalesce(zeus_projekt_fardigt_532((select pid from p532)), 'inte färdig') || (zeus_plan_omforsok_356((select pid from p532)) ->> 'nekad')$$), 'inte färdigtrue');
 select pg_temp.kolla('en plan som Zeus ersatte skrivs om', pg_temp.med(pg_temp.plan(2, 'ersatt', null, 48), q), 'planerar') from sag532;
+-- Ägarens ja till plan 2 och nej till en högre budget, genom 400:s trigger.
+create function pg_temp.budgetnej() returns text language plpgsql as $f$
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'email',
+    (select substring(prosrc from '= ''([^'']+)''') from pg_proc where oid = 'public.is_admin()'::regprocedure))::text, true);
+  update zeus_agarbeslut set status = 'nej', besvarad_at = now() where bunt = 'budget400' and project_id = (select pid from p532);
+  perform set_config('request.jwt.claims', '', true);
+  if (select status from zeus_byggplaner where version = 2 and project_id = (select pid from p532)) is distinct from 'avslagen' then
+    return '400 avslog inte planen';
+  end if;
+  return coalesce(zeus_nasta_plan_hinder((select pid from p532)), 'planerar');
+end $f$;
+select pg_temp.kolla('ett ja till planen och nej till en högre budget ger en ny plan', pg_temp.med(pg_temp.plan(2, 'forslag', null, 48)
+  || $$update zeus_agarbeslut set svar = 'ja', status = 'ja', resultat = '400: väntar på budgeten. Prov 532.'
+      where byggplan_id = (select id from zeus_byggplaner where version = 2 and project_id = (select pid from p532));
+    insert into zeus_agarbeslut (typ, rubrik, forklaring, vid_ja, vid_nej, project_id, status, fragat_av, bunt, detaljer)
+      select 'ovrigt', 'Byggbudgeten räcker inte', 'Prov 532: en budgetfråga.', 'Ja.', 'Nej.', pid, 'vantar', 'zeus', 'budget400',
+             jsonb_build_object('plan_id', (select id from zeus_byggplaner where version = 2 and project_id = pid), 'brist_sek', 10)::text from p532$$,
+  'select pg_temp.budgetnej()'), 'planerar');
 select pg_temp.kolla('ett nej på ett nytt förslag är ingen begäran', pg_temp.med($$insert into zeus_produktforslag (project_id, version, vad, for_vem, funktioner, ingar_inte, krav, ytor, team, kostnad_sek, status, agarens_svar, besvarad_at)
   select project_id, 2, vad, for_vem, funktioner, ingar_inte, krav, ytor, team, kostnad_sek, 'avslagen', 'nej', now() from zeus_produktforslag where project_id = (select pid from p532)$$, q), fardig) from sag532;
 select pg_temp.kolla('ett nytt mål är en begäran', pg_temp.med($$update zeus_malprofil set kalla = 'agare', skapad_at = now() where project_id = (select pid from p532)$$, q), 'planerar') from sag532;

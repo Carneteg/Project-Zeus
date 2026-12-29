@@ -1770,4 +1770,5 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   självtester, inte bara efter funktionens md5, innan en rad läggs till.
 - Ett räknande uttryck i samma sats som funktionen som skriver ser inte det nya. Kör funktionen först och räkna i nästa sats.
 - Ett läge som stoppar planeringen måste räkna ägarens ord från när den senaste planen beställdes, inte från när den blev klar.
-  Annars tappas det ägaren skriver medan planen byggs. Pröva varje väg en begäran kan komma in, även omförsök (356, 383).
+  Annars tappas det ägaren skriver medan planen byggs. Pröva varje väg en begäran kan komma in, även omförsök (356, 383)
+  och ett nej till budgeten efter ett ja till planen (400).
