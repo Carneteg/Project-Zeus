@@ -1772,3 +1772,5 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Ett läge som stoppar planeringen måste räkna ägarens ord från när den senaste planen beställdes, inte från när den blev klar.
   Annars tappas det ägaren skriver medan planen byggs. Pröva varje väg en begäran kan komma in, även omförsök (356, 383)
   och ett nej till budgeten efter ett ja till planen (400).
+- En migration som kräver andra nya migrationer ska också hoppas över i `legacy_pass_probe.py`, annars faller
+  `test_nightly_isolation` i CI. Sök efter förra migrationens nummer i hela repot, även i `docs/reviews/`.
