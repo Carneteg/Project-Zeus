@@ -23,7 +23,7 @@ insert into agent_schedules(name,goal,run_at,run_dow,workspace_id,enabled,budget
  select name,goal||' extra',run_at,run_dow,workspace_id,true,true from mall522 where name like 'GitHub%';
 create temp view nya522 as select t.* from agent_tasks t join agent_schedules s on s.id=t.schedule_id where s.enabled;
 do $$
-declare kvitto bigint;
+declare kvitto bigint; kopia uuid;
 begin
  if (select array_agg(zeus_budgetniva_522(x,100) order by x) from unnest(array[74,75,89,90,99,100]) x)
    <>array[0,75,75,90,90,100] then raise exception 'Fel varningsnivå'; end if;
@@ -35,6 +35,13 @@ begin
  then raise exception 'Fel arbetsyta'; end if;
  update agent_schedules set workspace_id=(select id from zeus_workspaces where slug='zeus')
  where enabled and name like 'Idé%';
+ insert into agent_schedules(name,goal,run_at,run_dow,workspace_id,enabled,budget_gated)
+ select *,true,true from mall522 where name='GitHub-bevakning (daglig)' returning id into strict kopia;
+ if exists(select from agent_schedules a where enabled and name like 'GitHub%' and zeus_global_bevakning_522(a))
+ then raise exception 'Dubblett fick global grind'; end if;
+ if not exists(select from agent_schedules a where enabled and name like 'Idé%' and zeus_global_bevakning_522(a))
+ then raise exception 'Dubblett spärrade oberoende bevakning'; end if;
+ update agent_schedules set enabled=false where id=kopia;
  if has_function_privilege('service_role','public.zeus_budgetvakt_522(integer,integer,uuid[])','execute')
  then raise exception 'API kan skriva larm'; end if;
  if zeus_utskick_har_arbete_526() then raise exception 'Oväntad kampanj'; end if;

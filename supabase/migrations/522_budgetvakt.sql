@@ -1,7 +1,10 @@
 -- 522. Ändrat mål, tid, arbetsyta eller förmåga faller tillbaka på BoardOS.
 create function public.zeus_global_bevakning_522(s public.agent_schedules)
 returns boolean language sql stable set search_path = pg_catalog, public, pg_temp as $$
- select coalesce(s.budget_gated and s.run_dom is null and s.requires_capability is null
+ select coalesce(s.enabled and s.budget_gated
+   and not exists (select from public.agent_schedules x
+     where x.enabled and x.id<>s.id and x.workspace_id=s.workspace_id
+       and x.name=s.name and x.goal=s.goal) and s.run_dom is null and s.requires_capability is null
    and s.rad_skills is null and exists (
      select from public.zeus_workspaces w where w.id=s.workspace_id and w.slug='zeus'
        and w.status='aktiv' and not w.is_test)
