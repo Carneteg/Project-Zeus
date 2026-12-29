@@ -10,7 +10,7 @@
   "klart": "532 i drift: en fråga om en inlagd ändring ligger inte kvar över en timme, och en färdig produkt har läget klar utan nytt planeringsuppdrag.",
   "beroenden": "Del 1 mergas först. Databaskedjan körs när testkön är ledig enligt turordningen på 1243.",
   "kraver_tobias": "Drift enligt AGENTS.md.",
-  "gren": "claude/project-thread-ly6cgj",
+  "gren": "claude/farre-fragor-532",
   "pr": null,
   "lage": "Migration, återställning och prov är skrivna och gröna lokalt."
 }
