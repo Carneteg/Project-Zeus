@@ -1,0 +1,16 @@
+{
+  "pr": 1848,
+  "id": "codex-drift-1229",
+  "vad": "Bevaka verkligt utfall för schema, råd, byggorder och QA",
+  "kedjesteg": "undantag (pengar, rött i drift)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head. Separat beslut om merge.",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/529_utfallsvakt.sql, supabase/rollback/529_utfallsvakt.sql, supabase/migrations/vantar/529.json, docs/zeus/reservationer/migrationer/529.json, tests/db/utfallsvakt_529.sql, tests/db/selftest.sh, docs/zeus/reservationer/uppdrag/codex-drift-1229.json, docs/zeus/overlamning/codex-drift-1229.md",
+  "klart": "Avgränsade regressioner gröna och oberoende granskning.",
+  "beroenden": [],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Förslag. Ingen drift.",
+  "gren": "codex/drift-1229"
+}
