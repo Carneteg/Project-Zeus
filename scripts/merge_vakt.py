@@ -34,6 +34,10 @@ GRON = {"success", "neutral", "skipped"}
 BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
 ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
+# Utlåtandet från den fristående granskaren (Tobias 2026-12-29: "Nej, granskat räcker"). Det första i kommentaren gäller.
+UTLATANDE = re.compile(r"\b(?:(EJ|INTE|INGET|Inget|inget|inte|ej)[ *`]+)?(UNDERKÄNN|ÄNDRA|ÅTGÄRDA|GODKÄNN)\b([*` ]*(?:EFTER|saknas|krävs))?")
+HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
+NAMND_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
@@ -170,7 +174,8 @@ EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
                   "supabase/migrations/246_mergevakt_bk_a.sql", "scripts/kvalitet.py",
                   "scripts/cockpit_atgarder.py", "supabase/migrations/274_riskbaserad_kvalitet.sql",
-                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py", "scripts/ci_databas_behovs.py")
+                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py", "scripts/ci_databas_behovs.py",
+                  "supabase/migrations/533_granskat_racker.sql")
 KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
 # HTML-kommentarer syns inte i den renderade kommentaren; en ACK-rad där räknas inte (en oavslutad till slutet).
 HTML_KOMMENTAR = re.compile(r"<!--.*?(-->|\Z)", re.S)
@@ -780,6 +785,43 @@ def ack(kommentarer, head, merged_at=None):
     return acks[-1], None
 
 
+def fristaende(kommentarer, head, merged_at):
+    """Det senaste fristående utlåtandet för exakt den mergade headen, eller None när ett GODKÄNN inte är styrkt.
+
+    Ett ja kräver en betrodd författare, ordet fristående, GODKÄNN som kommentarens första utlåtande och hela headens
+    sha som den första sha:n från utlåtandet och framåt (annars den första i kommentaren), och att kommentaren är
+    skriven och senast ändrad före mergen. Ett senare nej upphäver det. Ett nej räknas brett: också med kort sha,
+    utan sha, eller skrivet efter mergen. "GODKÄNN EFTER RÄTTNING" är ett nej."""
+    senaste, nej = None, None
+    for k in sorted((k for k in kommentarer if isinstance(k, dict)), key=_tid):
+        if (k.get("author_association") or "").upper() not in BETRODDA:
+            continue
+        text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
+        text = "\n".join(r for r in text.split("\n") if not r.lstrip().startswith(">"))
+        m = UTLATANDE.search(text)
+        lage = (k.get("state") or "").upper()
+        if not m and lage != "CHANGES_REQUESTED":
+            continue
+        if lage == "CHANGES_REQUESTED" or m.group(1) or m.group(3) or m.group(2) != "GODKÄNN":
+            namnda = NAMND_SHA.findall(text)
+            if k.get("commit_id") == head or not namnda or any(head.startswith(s) for s in namnda):
+                nej = k
+            continue
+        gallande = HEL_SHA.search(text, m.start()) or HEL_SHA.search(text)
+        if gallande and gallande.group(0) == head and lage != "DISMISSED" \
+                and re.search("fristående", text, re.I) and _fore(k, merged_at):
+            senaste = k
+    if senaste is None or (nej is not None and _tid(nej) >= _tid(senaste)):
+        return None
+    return {"utfall": "godkand", "head_sha": head, "url": senaste.get("html_url"), "skriven_at": _tid(senaste)}
+
+
+def obligatoriska_grona(runs):
+    """De fyra obligatoriska proven har kört klart och gått igenom på headen, efter att undantagna körningar tagits bort."""
+    return all(any(r.get("name") == namn and r.get("status") == "completed" and r.get("conclusion") == "success"
+                   for r in runs) for namn in kvalitet.REQUIRED)
+
+
 def merge_identity(pr, nr, sha):
     """Exact GitHub merge evidence, independent of optional auto qualification.
 
@@ -860,7 +902,9 @@ def bedom(gh, sha, nr, pr):
         skal.append(str(e))
     try:
         filer = gh.alla("/pulls/%d/files" % nr)
+        alla_filer = True
         if pr.get("changed_files") is not None and len(filer) != int(pr["changed_files"]):
+            alla_filer = False
             skal.append("alla ändrade filer kunde inte läsas (%d av %s)" % (len(filer), pr["changed_files"]))
         # Också filerna i själva merge-commiten (det som kom in på main), om de skiljer sig från PR:ens.
         if isinstance(commit, dict):
@@ -915,6 +959,10 @@ def bedom(gh, sha, nr, pr):
             skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
         if k is not None:
             ut['ack_sha'], ut['ack_av'], ut['ack_url'] = head, (k.get('user') or {}).get('login'), k.get('html_url')
+        # Tobias 2026-12-29: granskat och gröna prov räcker, även för filer i C-listan. Databasen (533) avgör; auto rörs inte.
+        granskad = fristaende(kommentarer, head, pr["merged_at"])
+        ut['granskning'] = dict(granskad, obligatoriska=obligatoriska_grona(runs)) \
+            if granskad and alla_filer else None
         ut['kvalitet'] = kvalitet.fran_ci(filer, runs, head, protected=ut['c_lista'],
                                          ci_gron=ut['ci'] == 'gron', blockerande_fynd=blockerare)
         if not kvalitet.giltig(ut['kvalitet'], head):

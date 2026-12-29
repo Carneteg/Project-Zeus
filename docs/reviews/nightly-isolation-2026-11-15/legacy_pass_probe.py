@@ -415,6 +415,8 @@ def main():
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
+            if number == 533:  # Locks the merge watch source from 395 onwards, tested in X7.
+                continue
             if number == 518:  # Requires 510 and 516, tested in X7.
                 continue
             if number == 519:  # Requires 513, tested in X7.
