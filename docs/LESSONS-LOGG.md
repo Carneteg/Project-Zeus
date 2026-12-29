@@ -1764,3 +1764,8 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 ## 2026-12-29: ett tomt svar betyder inte att kortet väntar (527)
 - `zeus_agarbeslut` med `svar is null` gav åtta plankort som väntande till ägaren. Alla åtta var verkställda eller inaktuella.
   Läs `status` också, eller vyn `zeus_beslutsko`, innan ägaren får en siffra.
+
+## 2026-12-29: en ny producent i zeus_fraga_giltighet ändrar två självtester (532)
+- Självtesterna för 341 och 344 listar producenterna i registret, och 343 låser 341:s summa. Sök efter registrets namn i alla
+  självtester, inte bara efter funktionens md5, innan en rad läggs till.
+- Ett räknande uttryck i samma sats som funktionen som skriver ser inte det nya. Kör funktionen först och räkna i nästa sats.

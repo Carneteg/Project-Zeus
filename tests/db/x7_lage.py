@@ -154,6 +154,8 @@ EFTER["524"] = "523"
 EFTER["527"] = "524"
 # 519 prövas efter 527 enligt driftordningen.
 EFTER["519"] = "527"
+# 532 byter summor i 519:s kedja och läggs efter den.
+EFTER["532"] = "519"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

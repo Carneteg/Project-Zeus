@@ -85,7 +85,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/514_*|*/515_*|*/517_*|*/520_*|*/521_*|*/523_*|*/524_*|*/527_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
+  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/514_*|*/515_*|*/517_*|*/520_*|*/521_*|*/523_*|*/524_*|*/527_*|*/532_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -154,6 +154,9 @@ mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2;
 $Q -d "$DB" -f "$DIR/planja_bara_agaren_527.sql" || fel "Plan-ja bara av ägaren 527"
 mig "$DB" "$REPO"/supabase/migrations/527_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '527 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/nattprov_519.sql" || fel "Nattprov 519"
+mig "$DB" "$REPO"/supabase/migrations/519_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '519 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/farre_onodiga_fragor_532.sql" || fel "Färre onödiga frågor 532"
+mig "$DB" "$REPO"/supabase/migrations/532_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '532 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 
