@@ -64,7 +64,7 @@ En spärr i taget, och leveransen mäts efter varje.
 - **Molnet (`cloud/flodesprov.py`):** efter 400:s innehållsprov, bara när databasen gav flöden. Chrome via Playwright i en egen process med tom miljö och en hård tidsgräns runt processgruppen (60 s per flöde). Ett steg har 10 s. Ett flöde som lämnar projektets värd underkänns.
 - **Före `flodesprov.aktiv` = true (rättat, 489):** planeraren fick ingen instruktion om FLÖDE-rader, så inga flöden skrevs. Planeringsmallen `zeus_byggplan_planeringsmal` är låst med md5 i `zeus_byggplan_kalla_327`, i självtesten för 327, 330, 410 och 425 och i den väntande 456, så 489 sätter i stället in instruktionen i planeringsmålet där uppdraget skapas (`zeus_nasta_plan_lagg`, före lärdomarna och 363:s sista regelrad före svarsformatet, och inte i ett mål som 363 kapat, där 367:s omplanering godtar text) och flyttar kontrollsummorna i 409:s och 439:s självtester, som låser den funktionen. Bara när `flodesprov.aktiv` är på. Instruktionens exempel prövas mot 437:s regel i självtestet. Den gäller planer som görs efter påslaget; befintliga planer och ordrar får inga FLÖDE-rader.
 
-## 514: provarloopen (byggd 2026-12-26, av tills Tobias slår på den)
+## 514: provarloopen (byggd 2026-12-26, på sedan 2026-12-29 efter Tobias ja)
 
 - **Varför:** kravprovet (435) läser filer och flödesprovet (437) gör bara de steg planeraren skrev. Ingen använde den färdiga produkten, så en del kunde godkännas utan att någon hade provkört den.
 - **När:** efter granskningen, mergen och Vercels produktionsdeploy, men före `zeus_byggorder_granskad`. Nästa del startar inte och planen blir inte klar förrän provet går igenom. 437 och leveranskvittot körs efteråt, som förut.

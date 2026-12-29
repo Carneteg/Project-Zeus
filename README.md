@@ -84,8 +84,8 @@ Provkörning av en byggplan (från 2026-12-22, bara för hand): `scripts/provkor
 spärrarna innan något byggs och ger en samlad lista. Den rapporterar bara och är ingen spärr:
 [`docs/zeus/PROVKORNING.md`](docs/zeus/PROVKORNING.md).
 
-**Provarloopen (514)** är installerad och avstängd. `zeus-provarloop-prov.yml` startas för hand från main och provar den på rökprovets
-sandlåda utan att slå på den, se [KRAVPROV.md](docs/zeus/KRAVPROV.md).
+**Provarloopen (514)** är på sedan 2026-12-29 (`provarloop.aktiv`, Tobias ja) och provar varje publicerad del innan den godkänns. `zeus-provarloop-prov.yml` startas för hand från main och provar den på rökprovets
+sandlåda utan att ändra inställningen, se [KRAVPROV.md](docs/zeus/KRAVPROV.md).
 
 ## Doktrin och dokument
 
@@ -93,6 +93,7 @@ sandlåda utan att slå på den, se [KRAVPROV.md](docs/zeus/KRAVPROV.md).
 - `docs/BESLUTSKO.md` — beslutskön; från migration 253 får den bara affärsbeslut och ägaråtgärder, och tekniska händelser blir ärenden (`zeus_arende`) med rutinmandatet (`zeus_mandat`) och leveranskvittot (`zeus_leveranskvitto`)
 - [`docs/BOARD_OS.md`](https://github.com/Carneteg/Zeus-private/blob/main/docs/BOARD_OS.md) (i Carneteg/Zeus-private) — styrelsens stadga: mandat, grindar, tak, trappa, Stripe
 - `docs/LESSONS.md` — bindande arbets- och säkerhetsregler, läses före varje uppdrag
+- `docs/LESSONS-LOGG.md` — daterade lärdomar, söks vid behov
 - `docs/ROADMAP.md` — vision och säkerhetscharter
 - `docs/TODO.md` — vad som faktiskt väntar, på ägaren och på bygget
 
