@@ -53,7 +53,7 @@ function fibKropp(r){
   +(krav.length?'<div><b>Klart när:</b><ul class="pfo-krav">'+krav.map(k=>'<li>'+esc(pfoText(k))+'</li>').join('')+'</ul></div>':'')
   +(f.tid_dagar!==null&&f.tid_dagar!==undefined?'<p class="dampad">Beräknad tid: '+esc(String(f.tid_dagar))+(Number(f.tid_dagar)===1?' dag':' dagar')+'</p>':'')
   +'<p><a href="'+esc(lank)+'">Läs hela förslaget →</a></p>'
-  +'<p class="vid-ja"><b>Godkänn betyder:</b> förslaget låses och Zeus gör en byggplan. Planen kommer hit för ditt svar när den kräver det.</p>'
+  +'<p class="vid-ja"><b>Godkänn betyder:</b> förslaget låses och Zeus gör en byggplan. Planen kommer hit för ditt svar.</p>'
   +'<p class="vid-nej"><b>Nej betyder:</b> Zeus lägger inget nytt förslag för projektet.</p>'
   +(hinder?'<p role="status">'+esc(hinder+(obesvarade>0?' Väljer du Ändra:'+pfoAndraVantar(obesvarade):''))+'</p>':'')
   +'<form class="pfo-form" data-fib-form data-fib-forslag="'+esc(f.id)+'"><label class="dampad" for="'+esc(rid)+'">Kommentar (krävs för Ändra)</label>'
