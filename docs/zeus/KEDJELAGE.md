@@ -45,5 +45,8 @@ Bara SELECT, mot drift, en gång i veckan inför veckorapporten, där tabellen s
 | 3 Startunderlag | `zeus_projektanalys`: sparade rader per projekt; antal försök och nekade omgångar |
 | 4 Plan och bygge | `zeus_byggorder`: antal ordrar per projekt och senaste datum |
 | 5 Publicerad | `zeus_projektbyggen.url`: satt eller inte |
+| 6 Besök | `zeus_projekt_besok`, som `zeus_besok_registrera` skriver, per projekt |
+| 7 Erbjudande och betalning | `zeus_projekt_erbjudanden` per projekt, och betalningar i `board_revenue` |
+| 8 Support | finns ingen tabell ännu (K7) |
 
 Kolumnnamnen kontrolleras mot schemat innan frågorna sparas i veckorapporten; sidan anger källorna, inte färdig SQL.
