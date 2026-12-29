@@ -726,6 +726,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343 (nattligt rökprov) ersätter 339:s zeus_stoppvakt och tre av 341:s funktioner, som bara finns i kastbara kopior;
   # den prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger driftens migrationer
   # (tests/db/rokprov_343.sh).
+  if [ "$(basename "$f")" = "530_qa.sql" ]; then continue; fi  # Kräver rökprovet i X7
   if [ "$(basename "$f")" = "343_rokprov_natt.sql" ]; then m343="$f"; continue; fi
   # 344 (registrets kolumner som text) kräver 341 och prövas med den i en kastbar kopia (tests/db/giltighet_344.sh).
   if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi

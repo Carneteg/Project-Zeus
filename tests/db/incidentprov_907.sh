@@ -146,6 +146,7 @@ $Q -d "$DB" -f "$DIR/sjalvstart_521.sql" || fel "Zeus startar om en stoppad del 
 kopia "$DB" "${DB}_521"
 sh "$DIR/sjalvstart_samtidigt_521.sh" "${DB}_521" || fel "Samtidigt svar från ägaren 521"
 mig "$DB" "$REPO"/supabase/migrations/521_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '521 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/qa_530.sql" || fel "QA efter merge 530"
 $Q -d "$DB" -f "$DIR/provarstopp_523.sql" || fel "Provarens stopp 523"
 mig "$DB" "$REPO"/supabase/migrations/523_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '523 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/planerarens_krav_524.sql" || fel "Planerarens krav 524"

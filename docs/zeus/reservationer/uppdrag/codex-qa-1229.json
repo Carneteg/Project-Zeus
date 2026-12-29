@@ -1,0 +1,16 @@
+{
+  "pr": 1848,
+  "id": "codex-qa-1229",
+  "vad": "Återställ saknad QA-rad från verifierad merge",
+  "kedjesteg": "undantag (pengar, rött i drift)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head. Separat beslut om merge.",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/530_qa.sql, supabase/rollback/530_qa.sql, supabase/migrations/vantar/530.json, docs/zeus/reservationer/migrationer/530.json, tests/db/qa_530.sql, tests/db/selftest.sh, tests/db/incidentprov_907.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/zeus/reservationer/uppdrag/codex-qa-1229.json, docs/zeus/overlamning/codex-qa-1229.md",
+  "klart": "Avgränsade regressioner gröna och oberoende granskning.",
+  "beroenden": [],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Förslag. Ingen drift.",
+  "gren": "codex/qa-1229"
+}
