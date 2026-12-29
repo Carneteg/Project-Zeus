@@ -14,6 +14,7 @@ Nya lärdomar skrivs sist i loggen, daterade. En regel läggs här bara när den
 
 ## Säkerhet och integritet
 
+- Repot är publikt. Skriv aldrig nya affärsuppgifter, kunddata eller nycklar här; affärsdokument ligger i Carneteg/Zeus-private. Zeus-arbete stannar i de två repona och Zeus Supabase-projekt.
 - Nycklar finns bara som hemligheter i körmiljön (GitHub Actions, Supabase, Vercel). Aldrig i kod, commit, webbsida, chatt eller prompt. Har en nyckel hamnat i git: byt den direkt, att ta bort filen räcker inte.
 - Actions-loggen är publik. Skriv ut utfall och felkod, aldrig måltext, planer, modellsvar eller undantagets meddelande. Använd `safety_v2.fel_for_stdout`.
 - `screenshots/`, `logs/` och `browser-profile/` committas eller laddas aldrig upp.
