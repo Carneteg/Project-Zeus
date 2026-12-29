@@ -537,6 +537,10 @@ def main():
                 # 524 (the planner is told which requirements remain) requires 498 and 500, which are absent here. It
                 # is tested on an X7 production-shaped base (tests/db/planerarens_krav_524.sql).
                 continue
+            if number == 531:
+                # 531 (private support trial for a paused project) requires 415 and 417. It is tested on an X7
+                # production-shaped base (tests/db/support_privat_prov_531.sql).
+                continue
             if number == 527:
                 # 527 (only the owner approves plans) needs 408, 426 and 433 together. It is tested on an X7
                 # production-shaped base (tests/db/planja_bara_agaren_527.sql).

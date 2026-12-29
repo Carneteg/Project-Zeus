@@ -1,0 +1,16 @@
+{
+  "id": "claude-support-privat-prov-20261229",
+  "vad": "531 och edge-funktionen support-prov: ett privat, tidsbegränsat supportprov för ett pausat projekt.",
+  "kedjesteg": "8 Support",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/531_support_privat_prov.sql, supabase/rollback/531_support_privat_prov.sql, supabase/migrations/vantar/531.json, supabase/functions/support-prov/*, supabase/config.toml, tests/db/support_privat_prov_531.sql, tests/test_migration_531.py, tests/support-prov-edge.test.mjs, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja, och provet genomfört från missad hämtning till kvitterad hämtning.",
+  "beroenden": "415 och 417 i drift. Produktens del byggs av Dot på projektets egen provgren.",
+  "kraver_tobias": "Drift-ja bundet till sha256.",
+  "gren": "claude/project-thread-kuy9b9",
+  "lage": "Byggd och testad lokalt 2026-12-29. Väntar på sin tur i testkön.",
+  "pr": null
+}

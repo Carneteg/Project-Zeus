@@ -154,6 +154,8 @@ EFTER["524"] = "523"
 EFTER["527"] = "524"
 # 519 prövas efter 527 enligt driftordningen.
 EFTER["519"] = "527"
+# 531 byter 415:s väckning och provas sist.
+EFTER["531"] = "519"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
