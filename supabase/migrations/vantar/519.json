@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 460, 496 och 513. Kör efter 527. Ändrar sju självtester, inga driftgränser. Kör i transaktion. Läsprov zeus_selftest_nattprov_519() 7/7. Prova tests/db/nattprov_519.sql på kastbar X7-bas. Återställ före 513. SHA256 migration bebffebdf8759deaac4d296e6d09fd4e08fe18c231f1d416125b06fd89a66735, återställning 1f130e5f6e608e843d9332adbf473f5e449b5f77f127d09f5a494c38fe055b2a."
+}

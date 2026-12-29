@@ -415,6 +415,8 @@ def main():
                 # The planning chain (425-427 and 440) is absent here. 456 does not touch the legacy readers.
                 # Exercise project isolation on the complete planning base in tests/db/rolltexter_452.sh.
                 continue
+            if number == 519:  # Requires 513, tested in X7.
+                continue
             if number == 520:
                 # The daily budget pots from 363 and 428 are absent here. Covered by X7 (tests/db/planering_fable_520.sql).
                 continue
@@ -534,6 +536,10 @@ def main():
             if number == 524:
                 # 524 (the planner is told which requirements remain) requires 498 and 500, which are absent here. It
                 # is tested on an X7 production-shaped base (tests/db/planerarens_krav_524.sql).
+                continue
+            if number == 527:
+                # 527 (only the owner approves plans) needs 408, 426 and 433 together. It is tested on an X7
+                # production-shaped base (tests/db/planja_bara_agaren_527.sql).
                 continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and

@@ -142,14 +142,18 @@ EFTER["516"] = "510"
 EFTER["517"] = "466"
 # 520 byter källor från 273, 363 och 428 och läggs sist.
 EFTER["520"] = "516"
-# 514 läggs sist: 515–517 och 520 är före den i driftordningen.
+# 514 läggs efter 520: 515–517 och 520 är före den i driftordningen.
 EFTER["514"] = "520"
 # 521 hänger på 513:s svep och läser 515:s stoppkoder. Den läggs sist, efter 514.
 EFTER["521"] = "514"
 # 523 byter källor från 508, 513, 515 och 521.
 EFTER["523"] = "521"
-# 524 byter funktioner från 425 och 433 och provas sist.
+# 524 byter funktioner från 425 och 433.
 EFTER["524"] = "523"
+# 527 pausar plan-ja i 408, 426 och 433. Den läggs efter 524, så att äldre prov ser vägarna som förut.
+EFTER["527"] = "524"
+# 519 prövas efter 527 enligt driftordningen.
+EFTER["519"] = "527"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
