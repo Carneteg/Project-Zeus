@@ -41,7 +41,7 @@ Nya lärdomar skrivs sist i loggen, daterade. En regel läggs här bara när den
 
 - Leverera hela filer och hela lösningar. Ingenting som Tobias måste klippa ihop själv.
 - Låsta filer ändras inte. Gör en ny version, verifiera och lås den. Äldre versioner raderas aldrig utan flyttas till `archive/`.
-- Säg vilket av målen en ny funktion tjänar: skapa affären, följa budgeten eller öka vinsten. Undantag: säkerhet, pengar, dataförlust och rött i drift (AGENTS.md, R1).
+- Säg vilket av målen en ny funktion tjänar: skapa affären, följa budgeten eller öka vinsten. Undantag: säkerhet, pengar, dataförlust och rött i drift (AGENTS.md, "Arbetsgång" punkt 3).
 - En borttagen funktion kan fortfarande startas av ett schemalagt jobb i databasen. Stäng av jobbet också, och kontrollera att inget längre hänvisar till det borttagna. Efter en större borttagning ska sidorna provas i webbläsare. Radering av data följer AUTONOMI.md.
 - Ett tyst fel kostar en felsökningsrunda. Skilj "hittades inte" från "hittades men är ofullständigt" i felmeddelandet, och skriv aldrig ut värden.
 - Prov får inte kunna misstas för verkliga körningar, och en säkerhetskontroll får inte själv bryta en regel.

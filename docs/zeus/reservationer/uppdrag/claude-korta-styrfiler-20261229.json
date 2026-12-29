@@ -1,0 +1,16 @@
+{
+  "id": "claude-korta-styrfiler-20261229",
+  "vad": "Korta styrfilerna till fem texter som läses före varje uppdrag. Dot blir ensam samordnare och ChatGPT:s roll stryks. Claude mergar även Codex och Dots tekniska ändringar. Steg 3 i förenklingen av Zeus instruktioner, Tobias 2026-12-29 (Zeus-private #46).",
+  "kedjesteg": "undantag (styrning: agenter ska inte läsa inaktuella regler)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "AGENTS.md, CLAUDE.md, README.md, docs/ROADMAP.md, docs/LESSONS.md, docs/zeus/overlamning/README.md, två regeltexter i RESERVATIONER.json, docs/SAMARBETE.md, docs/VAKT.md, docs/OVERLAMNING.md, docs/TODO.md, docs/zeus/AUTONOMI.md, docs/zeus/ROLLER.md, docs/zeus/UPPDRAG.md, docs/zeus/MALBILD.md, docs/zeus/OPERATIVT-MANDAT.md och docs/zeus/arkiv/styrtext-2026-12/.",
+  "klart": "PR:en är mergad av Tobias efter fristående GODKÄNN på exakt head och grön CI. Regellistan i arkivet visar vart varje gammal regel tog vägen.",
+  "lage": "PR #1875 öppen som utkast. Mergas av Tobias efter #1859. Innehåller även ändringen från #1856. Hänvisningarna i .claude/, .cursor/ och .github/pull_request_template.md rättas i en egen PR efteråt, eftersom de filerna startar databaskedjan.",
+  "beroenden": [],
+  "kraver_tobias": "Ja, styrfiler. Tobias mergar.",
+  "gren": "claude/project-thread-8dto8h",
+  "pr": 1875
+}

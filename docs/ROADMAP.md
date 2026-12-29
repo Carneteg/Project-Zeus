@@ -105,7 +105,7 @@ Capability grows; the gates grow with it.
 8. **Respect platform rules & law.** No ToS-violating automation (e.g. bulk
    social-media actions that risk account bans). Prefer official APIs.
 9. **Every lesson is written down.** Failures found by running the system go
-   into `docs/LESSONS.md` so the next block starts safer.
+   into `docs/LESSONS-LOGG.md` so the next block starts safer.
 
 ## Build order (one block at a time)
 
