@@ -4403,6 +4403,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         if (rad_utfall.get("ideanalys") and task.get("rad_roll") in ("expert", "domare", "board")
                 and task.get("budget_sek") is not None):
             extra["compact_role_output"] = True
+            if task.get("rad_roll") == "board" and task.get("rad_skill") == "the-board":
+                extra["idea_board_output"] = True
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)
