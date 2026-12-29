@@ -1741,3 +1741,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   funktioner i G0 (`pg_proc.prosrc`) när en ny läggs till, och pröva ordningen mellan stoppen, inte bara varje stopp för sig (523).
 - Handvalda fall missade att ett rättat, nyare fel dolde ett äldre orättat. Kör alla ordningar av tre stopp mot två fasta regler i
   stället: det är billigt i databasen (1 728 ordningar på sex sekunder) och hittar det direkt.
+
+## 2026-12-28: en ordlista kan inte lova att något nytt alltid fångas (524)
+- Innan en spärr lättas: kör den färdiga regeln mot de verkliga fallen, inte en skiss. När bara den första spärren togs bort släpptes
+  inget fall igenom, för nästa spärr tog över. Den färdiga regeln hade sparat 1 av 24 kort.
+- Pröva löftet med formuleringar som byggaren inte har sett. Tre granskningar lade till ord; den fjärde provade 242 nya fraser och
+  200 släpptes, även en ny betaltjänst vid namn. Bygg ett sådant prov före den första granskningen.
+- Liten vinst och en risk som ägaren uttryckligen har undantagit: lämna tillbaka valet till ägaren i stället för att laga listan.
