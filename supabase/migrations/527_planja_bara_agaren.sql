@@ -2,7 +2,8 @@
 --
 -- Zeus kan svara ja på ett plankort på tre vägar (408, 426 och 433). Ägaren har valt att pausa dem. En vakt på
 -- zeus_agarbeslut nekar ett ja på ett plankort som inte kommer från ägarens inloggning. De tre vägarna fångar redan felet,
--- rullar tillbaka sitt svar och låter kortet vänta på ägaren, så inget mer behöver ändras. Vakten gäller också en ny väg.
+-- rullar tillbaka sitt svar och låter kortet vänta på ägaren, så inget mer behöver ändras. En ny väg nekas
+-- också, så länge den som de tre tömmer inloggningen före svaret.
 -- Orört: ägarens ja och nej, baslinjens Proceed, redan godkända planer, omprövningen efter 370 och 400, alla befintliga
 -- funktioner och inställningar. Andra självtester än 527:s släpps förbi, som i 426 och 433.
 -- Pausen hävs med återställningen: supabase/rollback/527_planja_bara_agaren.sql.
