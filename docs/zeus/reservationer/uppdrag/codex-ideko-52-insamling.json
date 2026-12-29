@@ -1,5 +1,5 @@
 {
-  "pr": null,
+  "pr": 1883,
   "id": "codex-ideko-52-insamling",
   "vad": "Idékö 52 (#1540), samla tekniska felbelägg automatiskt efter M3.",
   "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
@@ -14,6 +14,6 @@
     "516"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "Synkad mot 78336d1c efter #1829. Delade provfiler integrerade efter 519. Invänta slutlig synk och klartecken på #1243 före CI-kedjan.",
+  "lage": "Synkad mot 78336d1c efter #1829. Lokala PG16-prov gröna. Slutlig synk mot c851ab84. PR #1883, CI efter fristående GODKÄNN.",
   "gren": "codex/ideko-52-insamling-518"
 }

@@ -3,8 +3,7 @@
 Gren `codex/ideko-52-insamling-518` från 8703b85, synkad mot 78336d1c efter
 #1829. Aktuell version fås med `git rev-parse HEAD`. [Samordning i #1243](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8189302324).
 518 ligger efter 519 i G0, X7 och incidentprovet. Selftest och legacy hoppar
-över 518 i den tidiga installationen. CI-etiketten väntar på sista synk och
-separat klartecken efter 519:s driftkvitto.
+över 518 i den tidiga installationen. Slutlig synk mot c851ab84 enligt [klartecknet](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8190508275).
 
 518 reagerar på nya försök i samma transaktion som loggningen. 510
 kontrollerar källan och skriver. Ingen historisk import. 518 utökar 510
@@ -29,16 +28,12 @@ tabellen tas bort. Om även spärren misslyckas gäller bara 510:s
 läskontroll så länge källan avviker. Transaktionsavbrott och externa avbrott gäller
 fortfarande hela försöket.
 
-## Kvar efter avstämning
+## PR #1883 den 29 december
 
-1. Kontrollera aktuell main igen före full CI. Kör 510- och 516-proven
-   före 518 eftersom de själva registrerar belägg.
-2. Installera 518 i transaktion, kör tests/db/insamling_518.sql, återställ
-   518, prova 516 igen och ominstallera 518. Återställ i omvänd ordning.
-   Kontrollera att 510:s rader bevaras. Kör ordinarie kedja och granskning
-   på exakt slutversion. Det syntetiska provet ersätter inte autonomt A/B.
-3. Claude tar ett gemensamt isolerat grenprov och drift efter merge och
-   Tobias nya ja för exakta filer. Ingen driftbeställning här.
+PG16.16 på f3cfd64 gav grön grund och bas, 81 slutprov samt tre samtidighetsprov.
+X7 3/3 med 516 och 518, omklassning, planeringsmål, rollback och ominstallation.
+Efter synk återstår granskning och ordinarie CI på exakt head. Claude hanterar
+merge. Separat beslut krävs för drift. Det syntetiska provet ersätter inte autonomt A/B.
 
 ## Lokalt gemensamt prov 27 december
 
