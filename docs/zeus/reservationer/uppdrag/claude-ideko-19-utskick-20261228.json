@@ -1,0 +1,16 @@
+{
+  "id": "claude-ideko-19-utskick-20261228",
+  "vad": "526 (idékö 19): Det dagliga utskicksuppdraget skapas bara när en kampanj väntar på arbete.",
+  "kedjesteg": "K0, städning (idékö 19)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/526_utskick_bara_med_kampanj.sql, supabase/rollback/526_utskick_bara_med_kampanj.sql, supabase/migrations/vantar/526.json, tests/db/utskick_bara_med_kampanj_526.sql, tests/db/selftest.sh, tests/test_migration_526.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja.",
+  "beroenden": "Kräver 033, 077 och 079 (i drift).",
+  "kraver_tobias": "Merge-ja och drift-ja bundet till sha256.",
+  "gren": "claude/ideko-19",
+  "pr": 1854,
+  "lage": "Byggd och testad lokalt 2026-12-28."
+}
