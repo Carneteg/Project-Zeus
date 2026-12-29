@@ -62,7 +62,7 @@ for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
   grep -q "^supabase/migrations/$m.sql\$" "$TMP/ordning" || fel "basen saknar $m"
 done
 while read -r f; do
-  case "$f" in */519_nattprov.sql) continue ;; esac
+  case "$f" in */518_insamling.sql|*/519_nattprov.sql) continue ;; esac
   # 474 ligger redan i basen. Behåll ordinarie kedja med 456 och pröva
   # också 464 utan 456 både före och efter 472–473 i en kastbar kopia.
   case "$f" in
@@ -154,6 +154,13 @@ mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2;
 $Q -d "$DB" -f "$DIR/planja_bara_agaren_527.sql" || fel "Plan-ja bara av ägaren 527"
 mig "$DB" "$REPO"/supabase/migrations/527_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '527 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/nattprov_519.sql" || fel "Nattprov 519"
+m518="$REPO/supabase/migrations/518_insamling.sql"
+a518="$REPO/supabase/rollback/518_insamling.sql"
+$Q -1 -d "$DB" -f "$m518" || fel "Installation 518"
+$Q -d "$DB" -f "$DIR/insamling_518.sql" || fel "Insamling 518 och planeringsmål 516"
+$Q -1 -d "$DB" -f "$a518" || fel "Återställning 518"
+$Q -d "$DB" -f "$DIR/planeringsrad_516.sql" || fel "Planeringsråd efter återställning av 518"
+$Q -1 -d "$DB" -f "$m518" || fel "Ominstallation 518"
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

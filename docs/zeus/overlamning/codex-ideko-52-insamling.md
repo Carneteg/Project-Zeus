@@ -1,7 +1,10 @@
 # Idékö 52 efter M3 • #1540 • 518
 
-Egen gren från 8703b85. Pant går först. Se avstämningen i [#1540](https://github.com/Carneteg/Project-Zeus/issues/1540#issuecomment-8115203816).
-Vänta med delade filer och databaskedja tills turen är bekräftad.
+Gren `codex/ideko-52-insamling-518` från 8703b85, synkad mot 78336d1c efter
+#1829. Aktuell version fås med `git rev-parse HEAD`. [Samordning i #1243](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8189302324).
+518 ligger efter 519 i G0, X7 och incidentprovet. Selftest och legacy hoppar
+över 518 i den tidiga installationen. CI-etiketten väntar på sista synk och
+separat klartecken efter 519:s driftkvitto.
 
 518 reagerar på nya försök i samma transaktion som loggningen. 510
 kontrollerar källan och skriver. Ingen historisk import. 518 utökar 510
@@ -28,10 +31,8 @@ fortfarande hela försöket.
 
 ## Kvar efter avstämning
 
-1. Synka aktuell main och jämför med 514 och 517. Lägg 518 efter 516 i
-   G0, X7 och avslutande incidentprov. Undanta den från tidigare pass i
-   selftest och legacy. Kör befintliga 510- och 516-prov före installation
-   av 518 eftersom de själva registrerar belägg.
+1. Kontrollera aktuell main igen före full CI. Kör 510- och 516-proven
+   före 518 eftersom de själva registrerar belägg.
 2. Installera 518 i transaktion, kör tests/db/insamling_518.sql, återställ
    518, prova 516 igen och ominstallera 518. Återställ i omvänd ordning.
    Kontrollera att 510:s rader bevaras. Kör ordinarie kedja och granskning

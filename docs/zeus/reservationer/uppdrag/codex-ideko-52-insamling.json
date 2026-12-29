@@ -14,6 +14,6 @@
     "516"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "Egna filer först. Pant har företräde. Delade filer och kedja efter avstämning.",
+  "lage": "Synkad mot 78336d1c efter #1829. Delade provfiler integrerade efter 519. Invänta slutlig synk och klartecken på #1243 före CI-kedjan.",
   "gren": "codex/ideko-52-insamling-518"
 }
