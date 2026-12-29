@@ -2084,7 +2084,8 @@ class Instruktionsfilerna(unittest.TestCase):
     """Filerna som molnexekveraren läser (granskningen B3, 2026-10-12): korta
     nog och bara om Zeus (isoleringen i spec 3)."""
 
-    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/LESSONS-LOGG.md",
+             "docs/ROADMAP.md", "docs/TODO.md")
     # docs/BOARD_OS.md ligger sedan 2026-12-10 i Carneteg/Zeus-private (Tobias beslut) och prövas inte här.
 
     def test_samarbete_is_well_below_the_cloud_limit(self):

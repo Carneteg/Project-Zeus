@@ -1,6 +1,6 @@
 # Logg över lärdomar
 
-Daterade lärdomar från arbetet med Zeus, ordagrant flyttade från `LESSONS.md` 2026-12-29. Loggen är erfarenhet, inte regler. De bindande reglerna står i [LESSONS.md](LESSONS.md). Avsnitt nedan som är märkta "binding" är sammanfattade där, och vid skillnad gäller den korta filen. Undantag: avsnittet "Elprisjämförelse" gäller fortfarande för just det projektet. Sök här på filnamn, migrationsnummer eller verktyg. Skriv nya lärdomar sist, med datum. Radera aldrig, märk som ersatt i stället.
+Daterade lärdomar från arbetet med Zeus, ordagrant flyttade från `LESSONS.md` 2026-12-29. Loggen är erfarenhet, inte regler. De bindande reglerna står i [LESSONS.md](LESSONS.md). Avsnitt nedan som är märkta "binding" är sammanfattade där, och vid skillnad gäller den korta filen. Undantag: avsnittet "Elprisjämförelse" gäller fortfarande för just det projektet. Ägarbeslut som återges i loggen gäller tills de ersätts. Saknas en regel märkt "binding" i den korta filen gäller den fortfarande; rapportera luckan. Sök här på filnamn, migrationsnummer eller verktyg. Skriv nya lärdomar sist, med datum. Radera aldrig, märk som ersatt i stället.
 
 ---
 

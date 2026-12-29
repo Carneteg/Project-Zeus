@@ -6,11 +6,11 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "docs/LESSONS.md, docs/LESSONS-LOGG.md, README.md (en rad) och egna uppdragsrader.",
+  "skrivomrade": "docs/LESSONS.md, docs/LESSONS-LOGG.md, README.md (en rad), tests/test_contracts.py (en rad) och egna uppdragsrader.",
   "klart": "PR:en är mergad till main efter fristående GODKÄNN och grön CI. Alla bindande regler ur gamla LESSONS.md finns kvar.",
-  "lage": "Utkast. Läggs in efter #1858 och #1856 enligt turordningen på #1243.",
+  "lage": "Utkast. Läggs in efter #1858, kvittona för 524–526 och #1856, enligt turordningen på #1243.",
   "beroenden": [],
   "kraver_tobias": "Nej (inga styrfiler, ingen migration).",
   "gren": "claude/project-thread-8dto8h",
-  "pr": null
+  "pr": 1862
 }
