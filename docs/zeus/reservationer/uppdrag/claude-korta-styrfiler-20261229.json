@@ -6,7 +6,7 @@
   "granskare": "fristående Claude-underagent på exakt head",
   "reserv": "codex",
   "status": "pågår",
-  "skrivomrade": "AGENTS.md, CLAUDE.md, README.md, docs/ROADMAP.md, docs/LESSONS.md, docs/zeus/overlamning/README.md, två regeltexter i RESERVATIONER.json, .claude/, .cursor/rules/, .github/pull_request_template.md, docs/SAMARBETE.md, docs/VAKT.md, docs/OVERLAMNING.md, docs/TODO.md, docs/zeus/AUTONOMI.md, ROLLER.md, UPPDRAG.md, MALBILD.md, OPERATIVT-MANDAT.md och docs/zeus/arkiv/styrtext-2026-12/.",
+  "skrivomrade": "AGENTS.md, CLAUDE.md, README.md, docs/ROADMAP.md, docs/LESSONS.md, docs/zeus/overlamning/README.md, två regeltexter i RESERVATIONER.json, .claude/, .cursor/rules/, .github/pull_request_template.md, docs/SAMARBETE.md, docs/VAKT.md, docs/OVERLAMNING.md, docs/TODO.md, docs/zeus/AUTONOMI.md, docs/zeus/ROLLER.md, docs/zeus/UPPDRAG.md, docs/zeus/MALBILD.md, docs/zeus/OPERATIVT-MANDAT.md och docs/zeus/arkiv/styrtext-2026-12/.",
   "klart": "PR:en är mergad av Tobias efter fristående GODKÄNN på exakt head och grön CI. Regellistan i arkivet visar vart varje gammal regel tog vägen.",
   "lage": "PR #1875 öppen som utkast. Mergas av Tobias efter #1859. Innehåller även ändringen från #1856.",
   "beroenden": [],

@@ -44,7 +44,7 @@ Hela listan och undantagen står i AUTONOMI.md. Vid tvekan gäller den strängar
 
 **Tekniska hinder lämnas aldrig till Tobias.** Det som kräver honom samlas i beslutskön till ett ja-pass i veckan. Affärsfrågor lämnas beslutsfärdiga: 2–4 alternativ, konsekvens och rekommendation. I blandade fall går bara affärsfrågan till honom. Samma fråga ställs inte igen efter ett ja.
 
-**Ett ja läses snävt.** Ja till bygge är inte ja till drift, och ett drift-ja gäller bara den fil vars sha256 det är bundet till. Ett ja som bara finns i chatten och som en PR stöder sig på förs först in ordagrant i AGARBESLUT.md, i en egen PR i Zeus-private som Tobias mergar. PR:en här länkar dit med nummer och merge-commit. Granskaren läser raden på just den merge-commiten, ställer den mot Tobias ordagranna svar och mot PR:en, och anger commiten utan att citera. Går det inte, eller är PR:en där inte mergad, blir det UNDERKÄNN.
+**Ett ja läses snävt.** Ja till bygge är inte ja till drift, och ett drift-ja gäller bara den fil vars sha256 det är bundet till. Ett ja som bara finns i chatten och som en PR stöder sig på förs först in ordagrant i `docs/zeus/AGARBESLUT.md`, i en egen PR i Zeus-private som Tobias mergar. PR:en här länkar dit med nummer och merge-commit. Granskaren läser raden på just den merge-commiten, ställer den mot Tobias ordagranna svar och mot PR:en, och anger commiten utan att citera. Går det inte, eller är PR:en där inte mergad, blir det UNDERKÄNN.
 
 **Undantag från C-listan** gäller bara om det står i SAMARBETE.md eller AUTONOMI.md, eller i AGARBESLUT.md för en namngiven PR som granskats på det sättet. AGARBESLUT.md är ett protokoll och ger ingen befogenhet i sig.
 
