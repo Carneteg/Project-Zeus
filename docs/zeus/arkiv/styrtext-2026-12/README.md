@@ -1,6 +1,6 @@
 # Arkiv: styrtexterna före 29 december 2026
 
-De här kopiorna är ordagranna och gäller inte. Tobias beslutade 2026-12-29 att korta instruktionerna ([Zeus-private #46](https://github.com/Carneteg/Zeus-private/pull/46)). Tabellerna visar vart varje regel tog vägen.
+De här kopiorna är ordagranna och gäller inte. ROLLER är kopierad från #1856, som stängdes utan merge och hade ett nytt avsnitt om Dot. Tobias beslutade 2026-12-29 att korta instruktionerna ([Zeus-private #46](https://github.com/Carneteg/Zeus-private/pull/46)). Tabellerna visar vart varje regel tog vägen.
 
 **Behållen** betyder samma innebörd med kortare text. **Flyttad** betyder att regeln står i en annan fil. **Struken** betyder att den var ersatt av ett senare beslut eller saknade föremål. **Ändrad** betyder nytt innehåll genom beslutet 2026-12-29.
 
@@ -30,7 +30,7 @@ De här kopiorna är ordagranna och gäller inte. Tobias beslutade 2026-12-29 at
 | R2 framsteg i kedjan, R6 ja-pass en gång i veckan | R2 står i planen. R6 behållen | AGENTS, "Alltid Tobias" |
 | Zeus egen verkställare `auto_merge.py` | Behållen | ROLLER |
 | Arbetsgång 1–5 | Behållen | AGENTS, "Arbetsgång" |
-| Arbetsgång 6: undantag på C-listan | Behållen med båda villkoren | AGENTS, "Undantag från C-listan" |
+| Arbetsgång 6: undantag på C-listan | Ändrad: AUTONOMI.md är tillagd som källa, eftersom undantagen står där. Båda villkoren är kvar | AGENTS, "Undantag från C-listan" |
 | Arbetsgång 7: ja från chatten förs in i AGARBESLUT först | Behållen | AGENTS, "Alltid Tobias" |
 | Kräver alltid Tobias | Behållen | AGENTS och AUTONOMI, BK-B och BK-C |
 | Väntan, inget PR-tak | Behållen | AGENTS, "Arbetsgång"; ROLLER, "Öppna PR:er" |
@@ -48,7 +48,7 @@ De här kopiorna är ordagranna och gäller inte. Tobias beslutade 2026-12-29 at
 | Gammal regel | Utfall | Ny plats |
 |---|---|---|
 | Dot samordnar (2026-12-27) | Ändrad: ensam samordnare | ROLLER, "Vem gör vad" |
-| Dot startar utan klartecken och lägger rad (2026-12-29) | Behållen | ROLLER, "Dot startar beställda uppgifter" |
+| Dot startar utan klartecken och lägger rad (2026-12-29) | Ny, från #1856 | ROLLER, "Dot startar beställda uppgifter" |
 | Idékön till Codex och Dot (2026-12-12) | Behållen i kort form. De första raderna (46, 47) och listan över Claudes dåvarande uppdrag är struken | ROLLER, "Idékön" |
 | Dot bygger på `codex/`-gren med Codex regler | Behållen | ROLLER |
 | Rollkarta, projekt-vd | Behållen | ROLLKARTA.md |
@@ -58,7 +58,7 @@ De här kopiorna är ordagranna och gäller inte. Tobias beslutade 2026-12-29 at
 | Lågrisk avgörs utan ägarens ja, stående kostnadsja 50 kr | Behållen | ROLLER, "Stående ja från Tobias" |
 | Ett uppdrag, en ägare | Behållen | ROLLER, "Reserv och överlämning" |
 | Öppna PR:er: inget tak, 2 dygn, parkering i idékön | Behållen | ROLLER |
-| Zeus fördelar och följer upp dygnet runt | Behållen | ROLLER, tabellen; UPPDRAG |
+| Zeus fördelar och följer upp dygnet runt, en stoppad del stoppar aldrig ett projekt tyst | Behållen | ROLLER, "Vem gör vad"; UPPDRAG |
 | Definition av klart 1–5, kontrollera i början | Behållen | ROLLER |
 
 ## AUTONOMI.md
@@ -101,7 +101,7 @@ De här kopiorna är ordagranna och gäller inte. Tobias beslutade 2026-12-29 at
 | Qodo är borttaget (2026-11-25) | Struken som upplysning. Qodo har ingen roll i ROLLER | – |
 | Drift av migrationer, markören | Behållen | Samma rubrik |
 | Workflows och undantagna grindar (2026-11-16) | Behållen, med förtydligandet att Claude bygger och granskar och Tobias mergar | "Workflows och grindar" |
-| Regler 1–7 | Behållen. Regel 2 (passlogg) och 3 (PC-workern) uppdaterade | "Regler" |
+| Regler 1–7 | Behållen. Regel 2 (passlogg), 3 (PC-workern) och 4 (var service_role finns) uppdaterade | "Regler" |
 | Rollavsnitt från 2026-10-11 till 2026-11-17, uppgiftsundantag 212, research, spec v4 | Struken, historik | – |
 | Passloggen | Arkiverad, avslutad sedan november | – |
 

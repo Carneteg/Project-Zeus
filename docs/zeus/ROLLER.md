@@ -17,6 +17,8 @@ Rollerna ändras bara av Tobias. Besluten står ordagrant i [ägarprotokollet](h
 
 Den som saknar roll bygger, granskar eller mergar inget. En roll som saknar bemanning utförs inte. Roller inne i Zeus och eskaleringen står i [ROLLKARTA.md](ROLLKARTA.md). Tekniska hinder i Zeus-projekt stannar hos Zeus och projekt-vd.
 
+En stoppad del får aldrig stoppa ett projekt tyst. Zeus provar en annan modellfamilj, delar upp delen eller ställer en fråga med alternativ i beslutskön, och oberoende delar fortsätter. Ett projekt som står still utan pågående arbete och utan väntande fråga är ett fel som Zeus ska upptäcka och rätta. Claude följer upp det tills databasen gör det själv.
+
 Direkt produktarbete av Claude eller Codex kräver en uppdragsrad inom projektets mandat och redovisas skilt från det Zeus har byggt själv. Zeus egen verkställare (`scripts/auto_merge.py`) mergar bara det Zeus själv har byggt, inom mandatet från Tobias och med granskare från en annan leverantör.
 
 **Fördelning:** 60 % affärsprojekt, 40 % Zeus. Kritisk säkerhet och drift går först. En avvikelse anges med orsak, ansvarig och återgångstid.

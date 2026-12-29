@@ -50,7 +50,7 @@ Hela listan och undantagen står i AUTONOMI.md. Vid tvekan gäller den strängar
 
 ## Andras arbete
 
-Ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren utan Tobias ordagranna ja för just den PR:en. Grenprefixet och uppdragsraden avgör vems den är, inte GitHub-kontot. Åtgärder på fler än en PR åt gången kräver alltid Tobias ja. Undantag: själva mergen enligt ovan och reservens övertagande i ROLLER.md.
+Ingen part stänger, öppnar igen eller pushar till en annan parts PR eller gren utan Tobias ordagranna ja för just den PR:en. Grenprefixet och uppdragsraden avgör vems den är, inte GitHub-kontot. Åtgärder på fler än en PR åt gången kräver alltid Tobias ja. Vill du att något görs med en annans PR: kommentera på PR:en. Undantag: själva mergen enligt ovan och reservens övertagande i ROLLER.md.
 
 ## Samarbete
 

@@ -10,7 +10,7 @@
 | **BK-B** Första gången | Tobias, första gången per projekt och kategori |
 | **BK-C** Alltid människa | Tobias, varje gång |
 
-Vid tvekan gäller den strängare klassen. Klasserna är inte autonominivåerna A–C i UPPDRAG.md eller riskklasserna i KVALITET.md.
+Vid tvekan gäller den strängare klassen. Det som rör andra människor, pengar som lämnar Tobias konto eller rättigheter är aldrig BK-A, med undantag för första publiceringen enligt ändringen 2026-11-25. Klasserna är inte autonominivåerna A–C i UPPDRAG.md eller riskklasserna i KVALITET.md.
 
 ### BK-A: Själv
 
@@ -90,7 +90,7 @@ Zeus, och den som driftsätter åt Zeus, får utan nytt ja bara:
 4. radera data på villkoren under "Radering";
 5. göra ändringar i Zeus själv som går att ångra: driftsätta egna migrationer på villkoren i punkt 3, och publicera Växeln när föregående version finns kvar att återställa till.
 
-**Går alltid före punkterna:** BK-B 2–8, BK-C, C-listan och "Alltid Tobias" i AGENTS.md. Personuppgifter, betalning och utskick i en första publicering kräver alltså fortfarande Tobias.
+**Går alltid före punkterna:** BK-B 2–8, C-listan och övriga BK-C med undantagen där, samt pengar utöver budgeten, konton, nycklar och hemligheter, avtal och juridik, portföljens riktning, radering av personuppgifter och ändringar av mandatet, budgettaken, nödstoppet, loopskyddet eller taktlarmet. Personuppgifter, betalning och utskick i en första publicering kräver alltså fortfarande Tobias.
 
 **Villkor varje gång:** fristående GODKÄNN och grön obligatorisk CI på samma version (ett repo utan CI uppfyller inte villkoret), loggning som gör att beslutet kan ångras, och kostnad inom projektets budget och Zeus tak. Annars gäller den äldre klassen.
 

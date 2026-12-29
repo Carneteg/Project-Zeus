@@ -1,4 +1,4 @@
-> **Arkiv, gäller inte.** Ordagrann kopia av `docs/zeus/ROLLER.md` före förkortningen 2026-12-29. Bara relativa länkar är omskrivna. Gällande regler: [AGENTS.md](../../../../AGENTS.md).
+> **Arkiv, gäller inte.** Kopia av `docs/zeus/ROLLER.md` från #1856 (`bdf86c7f`), som stängdes utan merge. Avsnittet "Dot startar beställda uppgifter utan Claudes klartecken" och hänvisningen till det i idéköavsnittet fanns inte på main. Resten är ordagrant det som gällde före förkortningen 2026-12-29. Bara relativa länkar är omskrivna. Gällande regler: [AGENTS.md](../../../../AGENTS.md).
 
 # Roller och definition av klart
 

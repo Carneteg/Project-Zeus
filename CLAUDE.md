@@ -7,7 +7,7 @@ Läs [AGENTS.md](AGENTS.md) först. Den gäller även Claude och går före den 
 - Kör skillen `improvement-loop` före varje uppgift och följ en passande skill i `.claude/skills/`.
 - Har uppgiften flera agenter, modeller eller en separat granskning: kör skillen `agent-samordning` och följ `SAMORDNING-1`–`SAMORDNING-8` och `MODELLRUTT-1`–`MODELLRUTT-7` i `docs/SAMARBETE.md`. En modell är aktiv först efter verifierad kvittens och faktiskt resultat.
 - Behövs data eller en extern tjänst som Zeus inte har: kör skillen `api-katalog` (behov, högst tre kandidater, officiella källor och kostnadstak, litet prov, egen PR).
-- Vid en beställd läsgranskning skrivs utlåtande och lärdomar i PR-kommentaren. Ändra inga filer.
+- Vid en beställd läsgranskning skrivs utlåtande och lärdomar i PR-kommentaren. Ändra inga filer. Codex för in lärdomarna i `docs/LESSONS-LOGG.md` vid nästa skrivande pass.
 - Kontrollera `zeus_driftstatus()` före "klart": körande commit och migrationer. En leverans som den körande versionen inte kan utföra är inte klar.
 - Ett nytt beroende i molnkörningen läggs i `requirements-cloud.txt` med version och hash.
 
