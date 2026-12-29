@@ -40,4 +40,4 @@ Prövat och bortvalt: att 433 själv godkänner en ersättningsplan som bär all
 
 Reglerna i 408, 426 och 433 finns kvar men svarar inte i ägarens ställe medan 527 är i drift. Varje byggplan väntar på ägarens ja, också när förslaget är godkänt. Ägarens ja och nej, baslinjens Proceed och redan godkända planer är som förut.
 
-Pausen hävs med återställningen av 527. Då ska också texterna på projektsidan (`63d-projekt.js`) tillbaka. Kort som redan väntar ligger kvar hos ägaren.
+Pausen hävs med återställningen av 527. Då ska också texterna i Kommandobryggan tillbaka (`63d-projekt.js`, `50c-ideer-skriv.js` och `67b-forslag-i-beslut.js`). Kort som redan väntar ligger kvar hos ägaren.

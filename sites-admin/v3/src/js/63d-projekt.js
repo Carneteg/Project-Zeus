@@ -146,8 +146,8 @@ function psNuHtml(d,lr){
  return h(t);
 }
 const godkant=d=>d.forslag.data.find(f=>f.status==='godkand')||null;
-// Nästa steg när ingen plan finns, med databasens regler (433 och 505). En plan som följer det godkända förslaget kan
-// Zeus godkänna själv, så texten lovar ingen fråga om planen. Är alla krav byggda och har ägaren satt ett nytt mål efter
+// Nästa steg när ingen plan finns, med databasens regler (433 och 505). Medan 527 är i drift godkänner
+// ägaren varje plan själv. Är alla krav byggda och har ägaren satt ett nytt mål efter
 // sitt senaste ja eller nej skriver Zeus ett nytt förslag först.
 function psUtanPlan(d,f,m){
  const g=godkant(d),nytt=[['Nytt produktförslag','Du får frågan om förslaget innan Zeus planerar bygget.']];
