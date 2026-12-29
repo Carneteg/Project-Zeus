@@ -11,5 +11,6 @@
   "beroenden": "408, 426 och 433 i drift.",
   "kraver_tobias": "Drift-ja bundet till sha256. Tobias sa ja till pausen 2026-12-29.",
   "gren": "claude/ideko-19",
-  "lage": "Byggd och testad lokalt 2026-12-29."
+  "lage": "Byggd och testad lokalt 2026-12-29.",
+  "pr": null
 }

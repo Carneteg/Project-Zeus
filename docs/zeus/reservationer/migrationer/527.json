@@ -3,5 +3,6 @@
   "agare": "claude",
   "gren": "claude/ideko-19",
   "syfte": "Ägaren svarar själv på varje byggplan tills vidare (ägarbeslut 2026-12-29)",
-  "status": "reserverad"
+  "status": "reserverad",
+  "pr": null
 }
