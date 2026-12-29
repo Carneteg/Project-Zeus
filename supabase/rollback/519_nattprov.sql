@@ -100,3 +100,5 @@ begin
     raise exception '519: fel slutkälla för %', f;
   end if;
 end $natt519$;
+
+drop function public.zeus_selftest_nattprov_519();

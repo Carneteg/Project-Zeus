@@ -100,3 +100,22 @@ begin
     raise exception '519: fel slutkälla för %', f;
   end if;
 end $natt519$;
+
+-- Läsande driftprov. De sju beteendeproven körs separat i X7.
+create function public.zeus_selftest_nattprov_519()
+returns table (test text, ok boolean, detalj text)
+language sql stable security invoker set search_path = pg_catalog, public
+as $prov519$
+  select namn, md5(pg_get_functiondef(to_regprocedure('public.' || namn || '()')))
+               is not distinct from summa, 'Funktionskälla efter 519'::text
+  from (values
+    ('zeus_selftest_moln_kokopplad', 'd43de3733182dd9a046df5443ac0df3c'),
+    ('zeus_selftest_moln_bygge', '8dd2bf7b54ccafc83b6aed1b2bd52fcd'),
+    ('zeus_selftest_granskare_valfri_276', '6558c10c3d86b22d62b7b5ea2367379c'),
+    ('zeus_selftest_natt_moln_460', '9980e240f6e763b65636706da74314c8'),
+    ('zeus_selftest_tekniskt_stopp_424', '6df74c06ac35e8d4f80397caed164bf7'),
+    ('zeus_selftest_omplanering_baslinje_427', 'e5bebf3162151402c3b1f90e27ede108'),
+    ('zeus_selftest_lage_fraga_496', 'd2fd5c1f8ee1eb2b730cd46864b20cc6')
+  ) as kallor(namn, summa);
+$prov519$;
+revoke all on function public.zeus_selftest_nattprov_519() from public, anon, authenticated, service_role;

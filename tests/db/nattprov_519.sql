@@ -22,7 +22,7 @@ begin
   for r in select * from (values
     ('moln_kokopplad',13), ('moln_bygge',10), ('granskare_valfri_276',12),
     ('natt_moln_460',4), ('tekniskt_stopp_424',6), ('omplanering_baslinje_427',6),
-    ('lage_fraga_496',8)
+    ('lage_fraga_496',8), ('nattprov_519',7)
   ) t(namn,antal) loop
     execute format('select count(*), string_agg(test || coalesce(detalj, ''''), '' / '') filter (where ok is not true)
                     from public.%I()', 'zeus_selftest_'||r.namn) into n,fel;

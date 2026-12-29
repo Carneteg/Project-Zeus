@@ -10,3 +10,7 @@ Synkad med 0e44bef7 enligt #1243/8186071473. G0, X7, incidentprovet
 och driftordningen lägger 519 efter 527. PG16-resultatet ovan gäller före
 synken. Ny granskning på exakt head och därefter klar-for-merge enligt
 koordinatorns klartecken för 519. Separat besked behövs för 518.
+
+Efter granskning 8186173197 finns ett registrerat läsprov av de sju
+slutkällorna. X7 kräver även dessa sju rader efter ominstallationen.
+Driftverktyget hittar zeus_selftest_nattprov_519 utan extra driftpaket.
