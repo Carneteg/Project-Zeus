@@ -264,6 +264,13 @@ const { api } = ctx;
     const r = e.hanteras.find((x) => x.id === id);
     assert(r && r.klass === 'hanteras' && r.orsak.includes(ord), id + ' hanteras: ' + (r && r.orsak));
   }
+  // Tobias 2026-12-29 (ärende 1720): en skyddad merge har länk till GitHub men varken Ja eller Nej. Andra frågor är som förut.
+  for (const [id, nr] of [[M1, 1100], [M2, 1101]]) {
+    const r = e.hanteras.find((x) => x.id === 'ko-' + id);
+    assert.equal(r.merge, true); assert.equal(r.ja + r.nej, '');
+    assert.deepEqual(Array.from(r.lankar, (l) => l.url), ['https://github.com/Carneteg/Project-Zeus/pull/' + nr]);
+  }
+  assert.equal(e.beslut.find((r) => r.id === 'ko-' + E1).merge, false);
   assert(e.beslut.find((r) => r.id === 'ko-' + E1).orsak.includes('Ägarfråga'), 'aterupptagning är ägarens fråga');
   assert(e.beslut.find((r) => r.id === 'lage-' + POLY + '-nasta').orsak.includes('Spärr'), 'spärren kan bara ägaren häva');
   assert.equal(e.antal, 3); assert.equal(e.komplett, true, e.fel.join('; '));

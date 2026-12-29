@@ -104,7 +104,19 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
 }
 // Frågor i kön som källan inte räknar som ägarens beslut (skyddade merger, tekniska frågor) eller inte har hunnit räkna.
 // De går att besvara på Idag under besluten, med samma kort och spärrar: de som Zeus sköter hopfällda, de oräknade öppet.
-const idagOvriga=b=>(b?.hanteras||[]).filter(r=>/^ko-/.test(r.id)),idagOraknade=b=>(b?.beslut||[]).filter(r=>r.osaker&&/^ko-/.test(r.id));
+const idagOvriga=b=>(b?.hanteras||[]).filter(r=>/^ko-/.test(r.id)&&!r.merge),idagOraknade=b=>(b?.beslut||[]).filter(r=>r.osaker&&/^ko-/.test(r.id)&&!r.merge);
+// Ändringar som bara Tobias får lägga in: en rad per ändring med länk till GitHub, utan svarsknappar och utan att räknas
+// (Tobias 2026-12-29, ärende 1720). Raden står öppet, så att en väntande inläggning inte missas.
+const idagInlagg=b=>[...(b?.beslut||[]),...(b?.hanteras||[])].filter(r=>r.merge);
+function idagInlaggHtml(b){
+ const rader=idagInlagg(b);if(!rader.length)return '';
+ return '<section class="idag-inlagg" id="idagInlagg" aria-labelledby="idagInlaggRubrik"><h2 id="idagInlaggRubrik">Väntar på att du lägger in på GitHub</h2>'
+  +'<p class="idag-not">'+esc(VANTAR_MERGE_GOR)+' Raden försvinner när Zeus har läst att ändringen är inlagd eller stängd, oftast inom en timme.</p><ul>'
+  +rader.map(r=>{
+   const id=/^ko-(.+)$/.exec(r.id)?.[1],a=beslutVid.get(id)?.rad,k=beslutKlartext({kalla:'agarbeslut',rubrik:r.rubrik,beskrivning:r.beskrivning},a),lank=r.lankar.find(l=>/^https:/.test(l.url)),nr=vantarMergePr(a);
+   return '<li><span>'+esc((k.titel||k.rubrik)+(nr?' (nr '+nr+')':''))+(k.vantarKvalitet?'<small>Zeus har inget fullständigt provbevis för den. Läs granskningen innan du lägger in den.</small>':'')+'</span>'
+    +(lank?'<a class="idag-lank" href="'+esc(lank.url)+'" target="_blank" rel="noopener noreferrer">'+esc(lank.text)+'</a>':'<span>Länken saknas. Fråga Claude.</span>')+'</li>';}).join('')+'</ul></section>';
+}
 const idagRad=id=>[...(idagData?.b?.beslut||[]),...idagOvriga(idagData?.b)].find(x=>x.id===id);
 // Ifyllda formulär per kort och version, så att de finns kvar efter Inte nu och Ångra. De kastas när frågan har lämnat kön
 // (vyIdag), och en ny version av beställningen börjar alltid tom.

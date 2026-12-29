@@ -103,6 +103,10 @@ async function vantarLasTabell(namn,fraga,giltig){
   return {data};
  }catch{return {fel:namn+' kunde inte läsas'};}
 }
+// Tobias 2026-12-29 (ärende 1720): en skyddad merge är en rad med länk till GitHub, utan Ja och Nej. Ett svar gjorde
+// ingenting: bara mergen räknas, och den gör han själv på GitHub. Frågan i databasen är kvar, eftersom mergevakten läser den.
+const vantarArMerge=a=>typeof a?.bunt==='string'&&a.bunt.startsWith('cockpit272:');
+const VANTAR_MERGE_GOR='Läs ändringen och lägg in den på GitHub. Vill du inte ha den stänger du den där. Inget svar behövs här.';
 // Läser alla källor parallellt. Varje källa är {data} eller {fel}; en källa som fallerar stoppar inte de andra.
 // Ägarfrågorna läses som alla väntande frågor, så att de inte behöver vänta på kön.
 async function vantarLas(){
@@ -134,6 +138,10 @@ function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
 }
 // Var frågan besvaras i dag (samma platser som Beslutskön länkar till).
 function vantarKoAtgard(r,a){
+ if(r.kalla==='agarbeslut'&&vantarArMerge(a)){
+  const pr=vantarMergePr(a);
+  return {text:VANTAR_MERGE_GOR,lankar:pr?[{text:'Öppna på GitHub',url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[]};
+ }
  if(r.kalla==='agarbeslut'){
   const pr=Number.isInteger(a?.pr_nummer)&&a.pr_nummer>0?a.pr_nummer:null;
   return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.fragat_av==='driftfraga'?' Säger du ja installerar Claude exakt den här versionen, men inte direkt.':a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
@@ -186,7 +194,7 @@ function vantarBild(k,nu=Date.now(),kalla){
    const atgard=vantarKoAtgard(r,a);
    rader.push({...kl,id:'ko-'+r.id,kalla:KALLA[r.kalla]||r.kalla,niva:r.niva,projekt:r.projekt?String(r.projekt).split(':')[0]:null,
     rubrik:r.rubrik,beskrivning:text(r.beskrivning),prioritet:r.prioritet,tid:r.skapad_at,forfaller:r.forfaller_at,belopp:r.belopp_sek,
-    gor:atgard.text,ja:text(a?.vid_ja),nej:text(vidNejText(a?.vid_nej)),lankar:atgard.lankar});
+    gor:atgard.text,ja:vantarArMerge(a)?'':text(a?.vid_ja),nej:vantarArMerge(a)?'':text(vidNejText(a?.vid_nej)),lankar:atgard.lankar,merge:vantarArMerge(a)});
   }
   for(const a of agar.values())if(typeof a.bunt==='string')koBunt.add(a.bunt);
   satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Idag visar hela frågan.',

@@ -8,7 +8,8 @@ import urllib.request
 REPO = "Carneteg/Project-Zeus"
 DB = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DRIFT = "supabase/migrations/DRIFT_JA.json"
-JA = re.compile(r"(?m)^(?:\*\*)?GODKÄNN\b(?! EFTER)")  # "GODKÄNN EFTER RÄTTNING" är inget godkännande
+# "GODKÄNN EFTER RÄTTNING" är inget godkännande. Rubrikraden "Granskningsrunda 3/3, <vad>: GODKÄNN <sha>" är det (#1787, #1826).
+JA = re.compile(r"(?m)^(?:\*\*)?(?:Granskningsrunda \d+/3[^\n:]*:\s*(?:\*\*)?)?GODKÄNN\b(?! EFTER)")
 
 
 def request(url, token, body=None):

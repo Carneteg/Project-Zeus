@@ -1,0 +1,16 @@
+{
+  "id": "claude-onodiga-fragor-20261229",
+  "vad": "Ärende 1720, del 1: en ändring som bara Tobias får lägga in visas på Idag som en rad med länk till GitHub, utan Ja och Nej. Beslutet står i ägarprotokollet (Zeus-private 50). Ett GODKÄNN på rubrikraden i en granskningsrunda läses som godkännande, så att ingen fråga om tre rundor ställs i onödan.",
+  "kedjesteg": "undantag: ägarens beställning, bara gränssnitt och läsning av GitHub",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "scripts/inget_fastnar.py, sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/js/59c-paritet-c.js, sites-admin/v3/src/js/60b-cockpit-atgarder.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/js/66a-idag-beslut.js, sites-admin/v3/src/css/13-toppmeny.css, sites-admin/v3/index.html, sites-admin/test-v3-cockpit-atgarder.cjs, sites-admin/test-v3-vantar.cjs, tests/test_forenklad_brygga.py, tests/test_inget_fastnar.py",
+  "klart": "Ändringen är publicerad, och en väntande inläggning syns som rad utan svarsknappar i produktion.",
+  "beroenden": "Zeus-private 50 (ägarprotokollet) mergas först. Turordningen till main på 1243.",
+  "kraver_tobias": "Nej, utöver Zeus-private 50.",
+  "gren": "claude/project-thread-ly6cgj",
+  "pr": null,
+  "lage": "Byggd och provad lokalt. Del 2 är en egen migration (stänga granskningsfrågor när ändringen är inlagd, rätt kommentar till planeraren, läget färdig)."
+}

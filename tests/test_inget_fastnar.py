@@ -90,6 +90,10 @@ class Vakt(unittest.TestCase):
                              ([tva, rad("Granskningsrunda 3/3\n\n@Carneteg Beslut behövs")], True),
                              ([tva, rad("Granskningsrunda 3/3\n\nTvå blockerande fynd (P1)")], True),
                              ([tva, rad("Granskningsrunda 3/3\n\nGODKÄNN EFTER RÄTTNING på " + gammal)], True),
+                             # Utlåtandet på rubrikraden, som i #1787 och #1826.
+                             ([rad("Granskningsrunda 3/3, fristående: GODKÄNN `" + gammal + "`")], False),
+                             ([rad("Granskningsrunda 3/3, fristående: GODKÄNN EFTER RÄTTNING " + gammal)], True),
+                             ([rad("Granskningsrunda 3/3, fristående: UNDERKÄNN, inte GODKÄNN " + gammal)], True),
                              ([ja, rad("@Carneteg Beslut behövs")], True),
                              ([rad("Granskningsrunda 3/3"), dict(tva, state="DISMISSED")], True),
                              ([tva, rad("Granskningsrunda 3/3\n\nGODKÄNN på " + gammal), rad("Till Codex: klart")], False),

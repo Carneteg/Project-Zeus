@@ -1764,3 +1764,8 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 ## 2026-12-29: ett tomt svar betyder inte att kortet väntar (527)
 - `zeus_agarbeslut` med `svar is null` gav åtta plankort som väntande till ägaren. Alla åtta var verkställda eller inaktuella.
   Läs `status` också, eller vyn `zeus_beslutsko`, innan ägaren får en siffra.
+
+## 2026-12-29: ta bort en fråga där den visas, om databasen använder raden (1720)
+- Frågan "Skyddad merge" gav ägaren Ja och Nej som inte gjorde något. Raden i `zeus_agarbeslut` läses ändå av mergevakten och
+  flera självtester. Sök efter alla läsare innan en frågetyp tas bort i databasen. Här räckte det att ändra sidan.
+- Ett utlåtande kan stå på samma rad som "Granskningsrunda 3/3". Pröva läsningen mot verkliga kommentarer, inte bara mot mallen.
