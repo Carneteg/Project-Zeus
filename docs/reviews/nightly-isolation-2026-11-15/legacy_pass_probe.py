@@ -537,13 +537,23 @@ def main():
                 # 523 (stops found by the product tester) replaces functions from 508, 513, 515 and 521, which are absent
                 # here. It is tested on an X7 production-shaped base (tests/db/provarstopp_523.sql).
                 continue
+            if number == 530:
+                continue  # X7 requires 343 and 375
             if number == 524:
                 # 524 (the planner is told which requirements remain) requires 498 and 500, which are absent here. It
                 # is tested on an X7 production-shaped base (tests/db/planerarens_krav_524.sql).
                 continue
+            if number == 531:
+                # 531 (private support trial for a paused project) requires 415 and 417. It is tested on an X7
+                # production-shaped base (tests/db/support_privat_prov_531.sql).
+                continue
             if number == 527:
                 # 527 (only the owner approves plans) needs 408, 426 and 433 together. It is tested on an X7
                 # production-shaped base (tests/db/planja_bara_agaren_527.sql).
+                continue
+            if number == 532:
+                # 532 (fewer unnecessary owner questions) requires 497, 505, 519 and 524, which are absent here. It is
+                # tested on an X7 production-shaped base (tests/db/farre_onodiga_fragor_532.sql).
                 continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and

@@ -1,0 +1,16 @@
+{
+  "id": "claude-ideko57-aterlasning-20261228",
+  "vad": "Idékö 57: workern läser själv tillbaka rådets rapport efter skrivningen, så att verifieraren inte underkänner för att modellen inte gjorde det.",
+  "kedjesteg": "undantag (rött i drift)",
+  "byggare": "claude",
+  "granskare": "fristående underagent",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "worker_v1_2.py (make_rad_tool_policy, prepare_rad_task), desktop_agent_v1_2.py (verify_completion och dess anrop), cloud/board_memo.py, tests/test_rapport_aterlasning.py, tests/test_ideer.py, tests/test_board_memo.py, tests/test_panel_worker.py, docs/LESSONS-LOGG.md, egen reservation och överlämning",
+  "klart": "GODKÄNN på exakt head, gröna obligatoriska prov, merge, och nästa riktiga idéprövning där inget utlåtande underkänns för att filen inte lästes tillbaka.",
+  "beroenden": "#1889 är inne. #1830 (samma fil) synkas efter.",
+  "kraver_tobias": "Merge-ja: worker_v1_2.py och desktop_agent_v1_2.py står på C-listan",
+  "lage": "Granskad med GODKÄNN och grön databaskedja på fd1013ea 2026-12-30; synkad mot main fc139b3a (#1889) och prövas om. Tobias merge-ja 2026-12-30 07:26 svensk tid (kort). Tobias ja till att börja 2026-12-28 16:40 svensk tid (#1243, kommentar 8155522859).",
+  "gren": "claude/project-thread-2m8csd",
+  "pr": 1850
+}

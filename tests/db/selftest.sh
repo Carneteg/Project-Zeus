@@ -729,6 +729,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 343 (nattligt rökprov) ersätter 339:s zeus_stoppvakt och tre av 341:s funktioner, som bara finns i kastbara kopior;
   # den prövas sist, i en kastbar kopia av den färdiga kedjan där provet först lägger driftens migrationer
   # (tests/db/rokprov_343.sh).
+  if [ "$(basename "$f")" = "530_qa.sql" ]; then continue; fi  # Kräver rökprovet i X7
   if [ "$(basename "$f")" = "343_rokprov_natt.sql" ]; then m343="$f"; continue; fi
   # 344 (registrets kolumner som text) kräver 341 och prövas med den i en kastbar kopia (tests/db/giltighet_344.sh).
   if [ "$(basename "$f")" = "344_giltighet_text.sql" ]; then m344="$f"; continue; fi
@@ -841,6 +842,10 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "524_planerarens_krav.sql" ]; then continue; fi  # X7
   # 527 (plan-ja bara av ägaren) provas mot de tre vägarna i X7 (tests/db/planja_bara_agaren_527.sql).
   if [ "$(basename "$f")" = "527_planja_bara_agaren.sql" ]; then continue; fi  # X7
+  # 531 (privat supportprov) byter 415:s väckning och provas i X7 (tests/db/support_privat_prov_531.sql).
+  if [ "$(basename "$f")" = "531_support_privat_prov.sql" ]; then continue; fi  # X7
+  # 532 (färre onödiga frågor) kräver 519 och 524 och provas i X7 (tests/db/farre_onodiga_fragor_532.sql).
+  if [ "$(basename "$f")" = "532_farre_onodiga_fragor.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).

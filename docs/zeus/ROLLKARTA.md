@@ -57,6 +57,29 @@ Chefsrollerna aktiveras i ett projekt först när funktionen har verklig aktivit
 
 Regelstyrda kontroller går före chefens granskning: prisband, dagstak, BK-B, BK-C och blocklistor. Chefen granskar bara det som kräver omdöme.
 
+## Överlämningar
+
+Ägarbeslut 2026-12-30, se [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Gäller alla roller i kartan när arbete går från en roll till en annan. Regeln är text, inte en spärr i databasen. Den ändrar inte vem som ger uppdrag, vem som beslutar eller någon grind.
+
+1. **Lämna komplett.** Fem uppgifter följer alltid med: vad som ska göras, för vem, hur man ser att det är klart, var underlaget finns och vad som är okänt. Kravtexten kortas aldrig.
+2. **Ta emot eller skicka tillbaka.** Mottagaren kontrollerar först om uppgiften går att utföra. Annars går den tillbaka med exakt vad som saknas, innan arbetet kostar pengar.
+3. **Svara den som lämnade.** Inom ett dygn svarar mottagaren att uppgiften är mottagen eller skickas tillbaka. Resultatet lämnas när det finns: klart, nej med skäl eller behöver mer. Uteblir det första svaret är det ett fel: efter ett dygn ser projekt-vd till att frågan får svar, efter två dygn Zeus. Ingen av dem tar över granskarens, chefens eller Tobias beslut.
+
+En uppgift har alltid en enda ägare. Den som lämnar äger den tills mottagaren har tagit emot. Tiden räknas inte när projektet är pausat eller väntar på Tobias, och ett uteblivet svar från Tobias är aldrig ett ja. En kund väntar aldrig på en intern komplettering: är underlaget ofullständigt svarar rollen kunden inom sitt mandat och begär resten samtidigt.
+
+| Från | Till | Mottagaren skickar tillbaka om | Svar till den som lämnade |
+| --- | --- | --- | --- |
+| Tobias, via Zeus och projekt-vd | PM | Målgrupp eller mål saknas | Ett förslag med högst fem mätbara krav |
+| PM | EM | Ett krav inte går att mäta eller kräver ett beslut som inte är fattat | En plan där varje krav hör till en del |
+| EM | Utvecklaragent | Filer, uppgifter eller åtkomst saknas, eller kraven motsäger varandra | Färdig del, eller exakt vad som fattas |
+| Utvecklaragent | Kodgranskare och QA | Testresultat saknas för något krav | Godkänt, eller ett fel som går att återskapa |
+| Projekt-vd | Marknadsförare | Produkten inte är publicerad och provad | Vilket budskap som gav besök |
+| Marknadsförare | Säljare | Besöket inte går att koppla till ett inlägg | Vad som gav köp och vilka invändningar som kom |
+| Säljare | Supportagent | Köpet inte är betalt eller kunden saknar tillgång | Om kunden är kvar efter 30 dagar |
+| Supportagent och säljare | PM | Det inte framgår vad kunden försökte göra | Bygg, senare eller nej, med skäl |
+
+Fel som en kund rapporterar går till projekt-vd enligt tabellen under Eskalering. Till PM går önskemål och mönster, utan personuppgifter. Projekt-vd beställer det som ska byggas. Säger regelverken för marknad, sälj och kundkedjan i det privata repot något strängare gäller de.
+
 ## AI-tillgång per roll
 
 Ingen roll har en egen modell eller en egen nyckel. En roll ber Växeln om en klass ur `zeus_klasser`, och Växeln väljer den billigaste modellen som har klarat klassens prov och loggar föreslagen, vald och faktiskt körd modell. Klasslistan per roll ska vara en spärr i databasen, inte en instruktion i en prompt. Ett modellsvar är alltid ett förslag. Kod prövar mandat, budget, BK-B och BK-C innan något händer.
