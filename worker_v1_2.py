@@ -4428,9 +4428,15 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
 
     if (IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
             and not task.get("rad_id")):
-        extra["verification_evidence"] = (
-            lambda: idea_verification_evidence(client, task_id)
-        )
+        github_scan = None
+
+        def scout_evidence():
+            evidence = idea_verification_evidence(client, task_id)
+            if github_scan is not None:
+                evidence["github_search"] = github_scan
+            return evidence
+
+        extra["verification_evidence"] = scout_evidence
 
     extra["max_verify_attempts"] = 1  # 472: bara planering (382) och produktförslaget (433) får rätta efter verifieringen.
     forslag = vaxel is not None and not task.get("rad_id") and bool(FORSLAG_HUVUD.match(goal or ""))
@@ -4589,6 +4595,14 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 log_db_event(client, "task_resumed_from_step", {"steg": "agent", "commit": cp["sha"]},
                              task_id=task_id, worker_id=worker_id)
                 print(f"  Återupptas från ett verifierat steg: agentens arbete ({cp['sha'][:12]}).")
+        # Håll sökresultat utanför ursprungsmål och återupptagningsnyckel.
+        if (not resumed and avstamd is None and not lev and task.get("schedule_id")
+                and not task.get("rad_id") and not task.get("projekt_id")
+                and task.get("source") == "agent:idébevakning"
+                and routing_goal.startswith("[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] ")):
+            from cloud.github_bevakning import malblock, sokunderlag
+            github_scan = sokunderlag()
+            run_goal += malblock(github_scan)
         try:
             with (lev.inside() if lev else contextlib.nullcontext()):
                 outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {
