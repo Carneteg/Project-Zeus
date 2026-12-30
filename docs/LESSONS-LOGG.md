@@ -1748,16 +1748,77 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Handvalda fall missade att ett rättat, nyare fel dolde ett äldre orättat. Kör alla ordningar av tre stopp mot två fasta regler i
   stället: det är billigt i databasen (1 728 ordningar på sex sekunder) och hittar det direkt.
 
-## 2026-12-28: en ordlista kan inte lova att något nytt alltid fångas (524)
+## 2026-12-28: pröva en lättad regel mot verkliga fall före första granskningen (524)
 - Innan en spärr lättas: kör den färdiga regeln mot de verkliga fallen, inte en skiss. När bara den första spärren togs bort släpptes
   inget fall igenom, för nästa spärr tog över. Den färdiga regeln hade sparat 1 av 24 kort.
-- Pröva löftet med formuleringar som byggaren inte har sett. Tre granskningar lade till ord; den fjärde provade 242 nya fraser och
-  200 släpptes, även en ny betaltjänst vid namn. Bygg ett sådant prov före den första granskningen.
-- Liten vinst och en risk som ägaren uttryckligen har undantagit: lämna tillbaka valet till ägaren i stället för att laga listan.
+- Pröva löftet med fall som byggaren inte har sett, och bygg det provet före den första granskningen.
+- Liten vinst och en risk som ägaren uttryckligen har undantagit: lämna tillbaka valet till ägaren i stället för att laga regeln.
 
 ## 2026-12-29: en borttagen routningsrad kan göra ett annat provs mutation osynlig (525 och 287)
 - 525 var grön i sitt eget prov, men databaskedjans grund föll i `tests/db/startvag_287.sql`, mutation E4. Självtestet för 287 var
   grönt. Mutationen syntes bara när väg 1 fanns i två byggklasser, och ordningen i `koda-stor` avgjorde vilken väg som blev etta.
 - Ett mutationsprov ska själv ställa fram det läge som mutationen behöver, och visa att självtestet är grönt i det läget före mutationen.
-- Ändras rader i `zeus_routing`: kör `SELFTEST_DEL=grund` lokalt på ett tomt kluster före etiketten. 276–302 körs sist, efter
-  nummerordningen, så provet för den egna migrationen hittar inte felet.
+- Ändras rader i `zeus_routing`: kör `SELFTEST_DEL=grund` lokalt på ett tomt kluster före etiketten. 276, 279–281, 285, 287,
+  294, 295, 297, 299 och 302 körs sist, efter nummerordningen, så provet för den egna migrationen hittar inte felet.
+
+## 2026-12-29: ett tomt svar betyder inte att kortet väntar (527)
+- `zeus_agarbeslut` med `svar is null` gav åtta plankort som väntande till ägaren. Alla åtta var verkställda eller inaktuella.
+  Läs `status` också, eller vyn `zeus_beslutsko`, innan ägaren får en siffra.
+
+## 2026-12-29: ta bort en fråga där den visas, om databasen använder raden (1720)
+- Frågan "Skyddad merge" gav ägaren Ja och Nej som inte lade in något. Raden i `zeus_agarbeslut` läses ändå av flera självtester,
+  och av mergevakten när ett ja gavs före mergen. Sök efter alla läsare innan en frågetyp tas bort i databasen. Här räckte det att ändra sidan.
+- Ett utlåtande kan stå på samma rad som "Granskningsrunda 3/3". Pröva läsningen mot verkliga kommentarer, inte bara mot mallen.
+
+## 2026-12-29: mergevakten kan inte se vem som mergade (533)
+- Tobias och Claude delar GitHub-konto. Ett undantag för "Tobias merge" går därför inte att bygga. Pröva beviset i stället:
+  fristående GODKÄNN på exakt mergad version före mergen, och gröna obligatoriska prov.
+- Läs ett ja smalt och ett nej brett. Ett ja kräver en bestämd rad med hela sha:n. Fri text som nämner GODKÄNN är inget ja,
+  och varje senare kommentar från någon betrodd upphäver jaet. Tre granskningsrundor föll på försök att känna igen alla nej
+  i fri text. En fjärde föll på förbehåll i samma kommentar som jaet
+  ("men merga inte än"). Låt granskaren skriva `Förbehåll: inga` och kräv raden. Den och en regel om ordningen behöver ingen ordlista. Pröva mot riktig historik (185 PR:er) före första granskningen.
+- Ändras `zeus_merge_vakt` måste självtesterna 316, 320 och 395 följa med, eftersom de låser källans md5 i kedja.
+
+## 2026-12-29: driftlik provkopia för 516 och 518
+- Kopian stannade vid 169, eftersom dess egna cron-jobb hann skapa ett uppdrag. Stäng av cron först och kör sedan resten från repot.
+- pg_net skickar först efter commit. Kör `select net.wake()` i ett eget anrop om hämtningarna blir liggande.
+- Kontrollera hämtade filer mot git-blob-sha. Hela basen till och med 519 gick på några minuter.
+
+## 2026-12-28: kräv inte av modellen det som koden kan göra själv (idékö 57)
+- Sex av sex expert- och domaruppdrag 21–22 december underkändes för att filen inte lästes tillbaka efter skrivningen. Regeln fanns
+  bara i verifierarens instruktion, uppdraget sade inget om den, och rådet har ett enda verifieringsförsök. Panelens roller saknar
+  dessutom läsverktyget. Ett beviskrav som koden kan uppfylla ska koden uppfylla (`board_memo.ReportReceipt`).
+- Ett läskvitto gäller bara den senaste skrivningen. Glöm det gamla innan en ny skrivning prövas, och läs filen på nytt före domen.
+
+## 2026-12-30: ett prov får inte bero på klockan
+- Prov 440 satte en uppföljning två timmar fram och jämförde den med 03:46 samma dag. Mellan 00:00 och 01:46 blev provet utan 440
+  grönt, och databaskedjan föll. Lägg uppföljningen ett dygn bort, eller ställ klockan i provet.
+- Ett klockfel går att visa på minuter: en egen kastbar Postgres 16 startad med `faketime` på felets klockslag, en kopia av provets
+  driftlika bas, och provet före och efter rättningen.
+
+## 2026-12-30: mergevakten läste en ersatt G0-körning som röd (idékö 56)
+- G0-provet avbryter sin egen äldre körning, precis som Kontrakt. Varje workflow med `cancel-in-progress` behöver samma
+  bevis: orsaken i annotationen och en nyare helt grön svit på samma head. Det gav falsklarm på #1746, #1790, #1834, #1849 och #1850.
+- Försök inte tolka fri text för att bli av med ett falsklarm. Två regler (lägesrapporten "ej mergad" och ett besvarat
+  robotfynd, båda från #1891) föll i två granskningsrundor, eftersom verkliga nej också försvann. Skriv lägesrapporter på #1243
+  och aldrig på en PR som väntar på merge. Ett robotfynd märkt high larmar även när det är fel.
+- Säg inte "inget larm" direkt efter en merge. Databasen prövar vid nästa svep, upp till en kvart senare.
+
+## 2026-12-30: ersatt körning kräver rätt PR och rätt tidsordning (rättar #1894)
+- Codex hittade två fall som #1894 godkände fel: en grön körning för en annan PR på samma head, och en grön körning som var
+  klar innan den avbrutna startade. Högre id är ingen tidsordning, och en check run säger inte vilken PR den hör till.
+- Första rättningen föll i sin tur på samma sak: PR:er byter head, `/commits/{sha}/pulls` visar inte stängda PR:er från andra
+  grenar (#1736/#1738), och `pull_requests` på en check run visar öppna PR:er nu, inte den körningen gällde (#1790).
+  Svitens `head_branch` och tiden då en annan PR på grenen var öppen är det som går att lita på.
+- Ett slumpprov mot ett eget facit hittar bara fel i sådant som facit känner till. Granska därför också vilka antaganden
+  regeln och facit delar: identitet, tidsordning och källa.
+
+## 2026-12-29: en ny producent i zeus_fraga_giltighet ändrar två självtester (532)
+- Självtesterna för 341 och 344 listar producenterna i registret, och 343 låser 341:s summa. Sök efter registrets namn i alla
+  självtester, inte bara efter funktionens md5, innan en rad läggs till.
+- Ett räknande uttryck i samma sats som funktionen som skriver ser inte det nya. Kör funktionen först och räkna i nästa sats.
+- Ett läge som stoppar planeringen måste räkna ägarens ord från när den senaste planen beställdes, inte från när den blev klar.
+  Annars tappas det ägaren skriver medan planen byggs. Pröva varje väg en begäran kan komma in, även omförsök (356, 383)
+  och ett nej till budgeten efter ett ja till planen (400).
+- En migration som kräver andra nya migrationer ska också hoppas över i `legacy_pass_probe.py`, annars faller
+  `test_nightly_isolation` i CI. Sök efter förra migrationens nummer i hela repot, även i `docs/reviews/`.

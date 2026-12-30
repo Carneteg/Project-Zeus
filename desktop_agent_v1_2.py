@@ -1992,8 +1992,19 @@ def _project_decision_format_error(summary):
     return None
 
 
+# A council run has one verification attempt and may lack read_file. The worker therefore reads the report itself.
+_READBACK_INSTRUCTION = (
+    " REPORT READ-BACK: {key} in the external evidence is the worker's own reading of the named file from disk, "
+    "made after the agent's last write and just before this verification. It matched the complete content of that "
+    "write. This is the required later verification evidence that the file exists and holds that content. Do not "
+    "require the agent to read the file back. The read-back does not show what the text says and is no evidence of "
+    "quality: check every requirement on the report's content against the recorded write, and check the summary."
+)
+
+
 def verify_completion(goal, summary, history, task_state, external_evidence=None, *,
-                      council_signal_report=None, board_memo_evidence=None, project_manager_task=None):
+                      council_signal_report=None, board_memo_evidence=None, report_readback=None,
+                      project_manager_task=None):
     proposal_instructions = ""
     if project_manager_task is not None:
         error = _project_decision_format_error(summary)
@@ -2021,6 +2032,13 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
         # This records prefix counts and examples from the final memo. Structure, label meaning
         # and the distinct finish summary still go through the ordinary verifier.
         external_evidence = dict(external_evidence or {}, board_memo_line_labels=memo)
+        proposal_instructions += _READBACK_INSTRUCTION.format(key="board_memo_line_labels")
+    if report_readback is not None:
+        receipt = report_readback()
+        if receipt.get("error"):
+            return {"verified": False, "feedback": "FAILED: " + receipt["error"]}
+        external_evidence = dict(external_evidence or {}, report_readback=receipt)
+        proposal_instructions += _READBACK_INSTRUCTION.format(key="report_readback")
     recent_history = json.dumps(
         _verification_history(history, council_signal_report),
         ensure_ascii=False,
@@ -2342,6 +2360,7 @@ def _run_agent(
     compact_role_output=False,
     council_signal_report=None,
     board_memo_evidence=None,
+    report_readback=None,
     project_manager_task=None,
 ):
     """Run one task.
@@ -2388,6 +2407,9 @@ def _run_agent(
     board_memo_evidence:
         Optional readback of an idea Board report written by this run. The semantic verifier
         decides whether an unprefixed line is structural or makes an unlabelled claim.
+    report_readback:
+        Optional readback of the report another council role must deliver in this run. A missing,
+        empty or changed file fails verification before the model is called.
     project_manager_task:
         Trusted identifiers for a project manager task bound by its database wake event.
         The independent verifier reviews its finish_task proposal before the database acts.
@@ -2753,6 +2775,7 @@ def _run_agent(
                                     refresh_external_evidence, emit, planering=plan_regelkontroll is not None,
                                     **({"council_signal_report": council_signal_report} if council_signal_report else {}),
                                     **({"board_memo_evidence": board_memo_evidence} if board_memo_evidence else {}),
+                                    **({"report_readback": report_readback} if report_readback else {}),
                                     **({"project_manager_task": project_manager_task} if project_manager_task else {}),
                                 ))
             except Exception as exc:

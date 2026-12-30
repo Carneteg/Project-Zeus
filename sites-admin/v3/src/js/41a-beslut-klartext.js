@@ -132,7 +132,7 @@ function ktTyp(r,a){
  if((m=/^Skyddad merge: #(\d+)\s+(.*)$/s.exec(rub))){
   const titel=ktPrTitel(m[2]),risk=(/riskklass\s+(\w+)/i.exec(fk)||[])[1]||'',regler=/^Zeus regler|^Tillstånd/.test(titel);
   const vantarKvalitet=/väntar på giltigt kvalitetsbevis/i.test(vj);
-  return {typ:'skyddad',rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
+  return {typ:'skyddad',titel,vantarKvalitet,rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
    varfor:regler?'Ändringen rör Zeus regler, och sådana får bara ändras med ditt ja.':risk==='kritisk'?'Ändringen räknas som hög risk, så den får bara gå in med ditt ja.':'Den här ändringen får bara gå in med ditt ja.',
    // Databasens rekommendation är neutral (läs och avgör själv), så klartexten är det också.
    rek:vantarKvalitet?'Läs vad ändringen gör och svara. Lägg inte in den förrän Kommandobryggan visar att den är provad.':'Läs vad ändringen gör och svara Ja om du godkänner den.',

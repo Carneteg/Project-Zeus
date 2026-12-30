@@ -2749,11 +2749,13 @@ def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
             "projekt_annons": idempotent(client, task_id, "projekt_annons", projekt_annons)}
 
 
-def make_rad_tool_policy(root, mapp, *, memo=None):
+def make_rad_tool_policy(root, mapp, *, report=None):
     """Text only, and writes only into the council's folder. The write is
     done here (Markdown, size-capped), so the owner is not asked to approve
     each file; everything else that is allowed goes through the normal
-    safety gate."""
+    safety gate. report (board_memo.ReportReceipt) records the writes of the
+    report the task must deliver, so that the verifier can be given a
+    read-back of the file."""
     root = Path(root).resolve()
     folder = (root / mapp).resolve()
 
@@ -2781,20 +2783,28 @@ def make_rad_tool_policy(root, mapp, *, memo=None):
                     or any(m in low for m in RAD_READ_BLOCKLIST)):
                 return deny("Rådet läser bara under docs/, products/ och contracts/.")
             return None
-        if memo is not None and rel == memo.path:
-            memo.digest = None  # A failed rewrite cannot reuse the previous submission.
+        is_report = report is not None and rel == report.path
+        if is_report:
+            report.forget()
         content = args.get("content")
         if p.parent != folder or p.suffix != ".md":
             return deny(f"Rådet skriver bara .md-filer direkt i {mapp}/.")
         if not isinstance(content, str) or len(content) > RAD_WRITE_MAX_CHARS:
-            return deny("Texten saknas eller är för lång.")
+            return deny("Texten saknas eller är för lång."
+                        + (f" Skriv om {rel} före finish_task: den tidigare versionen räknas inte." if is_report else ""))
         folder.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
         receipt = {"success": True, "path": rel, "bytes": len(content.encode("utf-8")),
                    "message": f"Wrote {len(content)} characters to {rel}"}
-        if memo is not None and rel == memo.path:
-            memo.written(rel, content)
-            proof = memo.evidence(excerpts=False)
+        if is_report:
+            report.written(rel, content)
+        if is_report and not isinstance(report, board_memo.BoardMemoReceipt):
+            proof = report.evidence()
+            receipt["report_readback"] = proof
+            if proof.get("error"):
+                receipt["message"] += f". {proof['error']}"
+        elif is_report:
+            proof = report.evidence(excerpts=False)
             receipt["board_memo_line_labels"] = proof
             if proof.get("error"):
                 receipt["message"] += f". {proof['error']}"
@@ -2898,12 +2908,20 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
             utfall["panel"] = True
     if not panel and agent_options is not None and rad.get("ide_id") and skill["roll"] == "expert":
         agent_options["council_signal_report"] = f"{rad['mapp']}/{skill['id']}.md"
-    memo = None
-    if panel_fil and agent_options is not None and board_memo.applies(rad, skill):
-        memo = board_memo.BoardMemoReceipt(root, f"{rad['mapp']}/the-board.md")
-        agent_options["board_memo_evidence"] = memo.evidence
+    report = None
+    if agent_options is not None and panel_fil and not agent_options.get("panel_expert"):
+        # The same file names as LEVERANS in build_rad_goal. The council has one verification attempt, so the
+        # worker reads the report back itself instead of requiring the model to do it. A panel expert writes no file.
+        path = f"{rad['mapp']}/" + {"expert": f"{skill['id']}.md", "domare": "utlatande.md",
+                                     "board": "the-board.md"}[skill["roll"]]
+        if board_memo.applies(rad, skill):
+            report = board_memo.BoardMemoReceipt(root, path)
+            agent_options["board_memo_evidence"] = report.evidence
+        else:
+            report = board_memo.ReportReceipt(root, path)
+            agent_options["report_readback"] = report.evidence
     return (build_rad_goal(rad, skill, experts, names, lage, domare, panel_fil=panel_fil),
-            make_rad_tool_policy(root, rad["mapp"], memo=memo))
+            make_rad_tool_policy(root, rad["mapp"], report=report))
 
 
 # Växeln (B3, ZEUS-UPPDRAG B6): the agent's model calls go through the
@@ -4410,9 +4428,15 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
 
     if (IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
             and not task.get("rad_id")):
-        extra["verification_evidence"] = (
-            lambda: idea_verification_evidence(client, task_id)
-        )
+        github_scan = None
+
+        def scout_evidence():
+            evidence = idea_verification_evidence(client, task_id)
+            if github_scan is not None:
+                evidence["github_search"] = github_scan
+            return evidence
+
+        extra["verification_evidence"] = scout_evidence
 
     extra["max_verify_attempts"] = 1  # 472: bara planering (382) och produktförslaget (433) får rätta efter verifieringen.
     forslag = vaxel is not None and not task.get("rad_id") and bool(FORSLAG_HUVUD.match(goal or ""))
@@ -4571,6 +4595,14 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 log_db_event(client, "task_resumed_from_step", {"steg": "agent", "commit": cp["sha"]},
                              task_id=task_id, worker_id=worker_id)
                 print(f"  Återupptas från ett verifierat steg: agentens arbete ({cp['sha'][:12]}).")
+        # Håll sökresultat utanför ursprungsmål och återupptagningsnyckel.
+        if (not resumed and avstamd is None and not lev and task.get("schedule_id")
+                and not task.get("rad_id") and not task.get("projekt_id")
+                and task.get("source") == "agent:idébevakning"
+                and routing_goal.startswith("[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] ")):
+            from cloud.github_bevakning import malblock, sokunderlag
+            github_scan = sokunderlag()
+            run_goal += malblock(github_scan)
         try:
             with (lev.inside() if lev else contextlib.nullcontext()):
                 outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {

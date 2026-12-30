@@ -1,0 +1,19 @@
+{
+  "pr": 1883,
+  "id": "codex-ideko-52-insamling",
+  "vad": "Idékö 52 (#1540), samla tekniska felbelägg automatiskt efter M3.",
+  "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head; granskaren mergar enligt kanon",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/518_insamling.sql, supabase/rollback/518_insamling.sql, supabase/migrations/vantar/518.json, tests/db/insamling_518.sql, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/test_migration_518.py, docs/zeus/reservationer/migrationer/518.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-insamling.json, docs/zeus/overlamning/codex-ideko-52-insamling.md",
+  "klart": "Två projekt, ordinarie loggning till råd via 516, felisolering, rollback och granskning.",
+  "beroenden": [
+    "510",
+    "516"
+  ],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Synkad mot 78336d1c efter #1829. Lokala PG16-prov gröna. Slutlig synk mot c851ab84. PR #1883, CI efter fristående GODKÄNN.",
+  "gren": "codex/ideko-52-insamling-518"
+}

@@ -219,6 +219,12 @@ const etappA = () => {
   assert.equal(s.ctx.notisKo(ko(['a', 'b'])), 0, 'samma kö ger ingen notis');
   assert.equal(s.ctx.notisKo(ko(['a', 'b', 'c'])), 1, 'ett nytt beslut ger en notis');
   assert.deepEqual(JSON.parse(JSON.stringify(s.notiser)), [['Nytt beslut i Kommandobryggan', { body: 'Beslut <c>', tag: 'zeus-beslut' }]]);
+  // En ändring att lägga in på GitHub räknas inte som ett beslut (1720).
+  const merge = { id: 'm', rubrik: 'Skyddad merge: #7 Prov' };
+  s.ctx.notisKo([...ko(['a', 'b', 'c', 'e']), merge]);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.notiser[1])), ['Nytt beslut i Kommandobryggan', { body: 'Beslut <e>', tag: 'zeus-beslut' }]);
+  s.ctx.notisKo([{ ...merge, id: 'm2' }]);
+  assert.equal(s.notiser[2][0], 'Ändring att lägga in på GitHub');
   assert.equal(await s.ctx.notisSatt(false), true);
   assert.equal(s.ctx.notisKo(ko(['a', 'b', 'c', 'd'])), 0, 'avstängt ger ingen notis');
   s = setup(etappA(), { notis: 'denied' });
