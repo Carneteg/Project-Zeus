@@ -6,10 +6,26 @@ declare
   referens text;
 begin
   if not pg_try_advisory_xact_lock(530,1) then return false; end if;
-  select n.natt,n.order_id,n.project_id into r
+  select n.natt,n.order_id,n.project_id,b.id as slutorder,b.pr_nummer,b.kedja into r
     from public.zeus_rokprov n
     join public.board_projects p on p.id=n.project_id
-    join public.zeus_byggorder b on b.id=n.order_id and b.plan_id=n.plan_id and b.project_id=p.id
+    -- Rökprovet behåller första ordern. Följ bara en obruten kedja för samma del.
+    cross join lateral (
+      with recursive led as (
+        select a.id,a.del_nr,a.forsok,a.status,a.pr_nummer,a.head_sha,array[a.id] as kedja
+          from public.zeus_byggorder a
+         where a.id=n.order_id and a.plan_id=n.plan_id and a.project_id=n.project_id
+        union all
+        select x.id,x.del_nr,x.forsok,x.status,x.pr_nummer,x.head_sha,l.kedja||x.id
+          from led l join public.zeus_byggorder x on x.foregaende=l.id
+         where l.status='underkand' and x.plan_id=n.plan_id and x.project_id=n.project_id
+           and x.del_nr=l.del_nr and x.forsok=l.forsok+1
+           and not exists(select from public.zeus_byggorder y where y.foregaende=l.id and y.id<>x.id)
+      )
+      select * from led l where not exists(
+        select from public.zeus_byggorder y where y.foregaende=l.id
+          or (y.plan_id=n.plan_id and y.del_nr=l.del_nr and y.forsok>l.forsok))
+    ) b
     join public.zeus_projekt_leveranskvitton k on k.order_id=b.id and k.project_id=p.id
    where n.project_id=public.zeus_rokprov_projekt() and p.slug='rokprov-sandlada'
      and p.status='aktiv' and not public.zeus_projekt_pausar(p.id)
@@ -21,9 +37,13 @@ begin
    for update of n;
   if not found then return false; end if;
   referens := 'rökprov '||r.natt||', byggorder '||r.order_id;
+  if r.slutorder<>r.order_id then
+    referens := referens||', godkänt omförsök '||r.slutorder;
+  end if;
+  referens := referens||', PR '||r.pr_nummer;
   if exists(select from public.zeus_rollhandelse where projekt_id=r.project_id
        and roll='qa' and kalla='rokprov' and status in ('klar','hinder')
-       and belagg like '%'||r.order_id::text||'%') then return false; end if;
+       and exists(select from unnest(r.kedja) as led(id) where belagg like '%'||led.id::text||'%')) then return false; end if;
   perform public.zeus_rollhandelse_lagg(r.project_id,'qa',
     'Efterkontroll av rökprovet. Byggordern nådde merge.',
     'Godkänd order och kvitto har samma projekt, PR och granskade version.',
