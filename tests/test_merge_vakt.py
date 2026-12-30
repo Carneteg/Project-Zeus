@@ -207,7 +207,7 @@ def bk_a_svar(andra=None):
     svar = {
         ("GET", GH + "/commits/" + SHA + "/pulls"): (200, [pr(575)]),
         ("GET", GH + "/pulls/575"): (200, {"number": 575, "merged_by": {"login": "Carneteg"}, "merge_commit_sha": SHA,
-                                          "head": {"sha": HEAD}, "commits": 3, "changed_files": 2,
+                                          "head": {"sha": HEAD, "ref": "claude/x"}, "commits": 3, "changed_files": 2,
                                           "merged_at": "2026-11-06T15:00:00Z"}),
         ("GET", GH + "/commits/" + SHA): (200, {"sha": SHA, "parents": [{"sha": FORALDER}],
                                                "commit": {"message": "Cockpit: ny ruta (#575)\n\n* steg 1\n* steg 2"},
@@ -221,6 +221,9 @@ def bk_a_svar(andra=None):
             {"name": name, "id": i+1, "head_sha": HEAD, "app": {"id": 15368},
              "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
             for i, name in enumerate((*v.kvalitet.REQUIRED, v.kvalitet.ANALYS))]}),
+        ("GET", GH + "/commits/" + HEAD + "/pulls?per_page=100&page=1"): (200, [{"number": 575, "head": {"sha": HEAD}}]),
+        ("GET", GH + "/pulls?state=all&head=Carneteg%3Aclaude%2Fx&per_page=100&page=1"): (200, [
+            {"number": 575, "head": {"sha": HEAD}}, {"number": 400, "head": {"sha": "c" * 40}}]),
         ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
             {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
         ("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [
@@ -389,7 +392,7 @@ class BkA(unittest.TestCase):
     EXIT = {"annotation_level": "failure", "message": "Process completed with exit code 1."}
 
     @classmethod
-    def lage(cls, runs, annot=None):
+    def lage(cls, runs, annot=None, andra=None):
         """annot: {jobbnamn: annotationer} för den äldre sviten; annars GitHubs vanliga svar per utfall."""
         svar = {}
         for r in runs:
@@ -402,7 +405,7 @@ class BkA(unittest.TestCase):
                   "status": "completed", "conclusion": "success", "started_at": "2026-11-06T13:00:00Z"}
         svar[("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1")] = (
             200, {"check_runs": [analys, *runs]})
-        _, http, _ = kor(bk_a_svar(svar))
+        _, http, _ = kor(bk_a_svar({**svar, **(andra or {})}))
         return auto_av(http)
 
     KONTRAKT, KLIENT, VAXEL, DATABAS = v.kvalitet.REQUIRED
@@ -504,7 +507,9 @@ class BkA(unittest.TestCase):
     @classmethod
     def g0(cls, sid, start, utfall="success", **andra):
         gemensamt = {"head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": sid}, "status": "completed",
-                     "started_at": "2026-11-06T14:00:00Z", "completed_at": "2026-11-06T14:00:00Z"}
+                     "started_at": "2026-11-06T14:00:00Z", "completed_at": "2026-11-06T14:01:00Z"}
+        if utfall == "cancelled":  # ersättaren startar först när det avbrutna jobbet är slut
+            gemensamt.update(started_at="2026-11-06T13:58:00Z", completed_at="2026-11-06T13:59:00Z")
         return [{**gemensamt, "id": start, "name": cls.G0, "conclusion": utfall, **andra},
                 {**gemensamt, "id": start + 1, "name": "Vattensidans avläsning", "conclusion": "skipped"}]
 
@@ -526,12 +531,53 @@ class BkA(unittest.TestCase):
                              ("senare överhoppad", self.g0(21, 400, "skipped")),
                              ("senare avbruten", self.g0(21, 400, "cancelled")),
                              ("klar efter mergen", self.g0(21, 400, completed_at="2026-11-06T15:00:01Z")),
+                             ("klar samma sekund som mergen", self.g0(21, 400, completed_at="2026-11-06T15:00:00Z")),
+                             ("klar före den avbrutna startade, högre id", self.g0(
+                                 21, 400, started_at="2026-11-06T13:50:00Z", completed_at="2026-11-06T13:53:00Z")),
+                             ("startade innan den avbrutna var slut", self.g0(21, 400, started_at="2026-11-06T13:58:30Z")),
+                             ("saknar starttid", self.g0(21, 400, started_at=None)),
                              ("annan head", self.g0(21, 400, head_sha="c" * 40)),
                              ("den gröna är äldre", self.g0(19, 250))):
             with self.subTest(namn):
                 self.assertEqual(self.lage(bas + avbruten + senare, annot)["ci"], "rod")
+        with self.subTest("den avbrutna saknar sluttid"):
+            self.assertEqual(self.lage(bas + self.g0(20, 300, "cancelled", completed_at=None) + self.g0(21, 400), annot)["ci"], "rod")
+        with self.subTest("den avbrutna startade efter mergen"):
+            sen = self.g0(20, 300, "cancelled", started_at="2026-11-06T15:30:00Z", completed_at="2026-11-06T15:31:00Z")
+            self.assertEqual(self.lage(bas + sen + self.g0(21, 400), annot)["ci"], "rod")
         with self.subTest("ett verkligt fel döljs inte"):
             self.assertEqual(self.lage(bas + self.g0(20, 300, "failure") + self.g0(21, 400), annot)["ci"], "rod")
+
+    def test_annan_pr_med_samma_head_ger_inget_undantag(self):
+        # Codex 30/12: en grön körning för #576 får inte ersätta den avbrutna för #575 på samma head.
+        per_commit = ("GET", GH + "/commits/" + HEAD + "/pulls?per_page=100&page=1")
+        per_gren = ("GET", GH + "/pulls?state=all&head=Carneteg%3Aclaude%2Fx&per_page=100&page=1")
+        egen, annan = ({"number": n, "head": {"sha": HEAD}} for n in (575, 576))
+        g0 = self.svit(11, 200) + self.g0(20, 300, "cancelled") + self.g0(21, 400)
+        kontrakt = self.svit(10, 100, self.VANTADE) + self.svit(11, 200)
+        for sort, runs, annot in (("G0", g0, {self.G0: [self.G0_ERSATT]}), ("Kontrakt", kontrakt, None)):
+            self.assertEqual(self.lage(runs, annot)["ci"], "gron")
+            with self.subTest(sort=sort, fall="via pull_requests"):
+                nya = [{**r, "pull_requests": [{"number": 576}]} if r["id"] in (200, 400) else r for r in runs]
+                self.assertEqual(self.lage(nya, annot)["ci"], "rod")
+                nya = [{**r, "pull_requests": [{"number": 575}]} for r in runs]
+                self.assertEqual(self.lage(nya, annot)["ci"], "gron")
+            for namn, andra in (("via commiten", {per_commit: (200, [egen, annan])}),
+                                ("via grenen", {per_gren: (200, [egen, annan])}),
+                                ("egen saknas", {per_commit: (200, []), per_gren: (200, [])}),
+                                ("oläsbart", {per_commit: (403, {})})):
+                with self.subTest(sort=sort, fall=namn):
+                    a = self.lage(runs, annot, andra)
+                    self.assertEqual(a["ci"], "rod")
+                    self.assertNotIn("ci_undantag", a)
+
+    def test_ersatta_jobbet_finns_i_ett_enda_workflow(self):
+        # Jobbet känns igen på namnet. Ett namnbyte, eller samma namn i ett annat workflow, ska märkas här.
+        texter = {f.name: f.read_text(encoding="utf-8") for f in (REPO / ".github" / "workflows").glob("*.y*ml")}
+        for namn, grupp in v.ERSATTS_AV_SIG_SJALVA.items():
+            filer = [f for f, t in texter.items() if "name: " + namn in t]
+            self.assertEqual(len(filer), 1, (namn, filer))
+            self.assertIn("group: " + grupp.replace("%d", "${{ github.event.pull_request.number }}"), texter[filer[0]])
 
     def test_lagesrapport_som_mergen_startade_ar_inte_vantande_ci(self):
         efter = {"name": "vakt", "id": 300, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 12},
