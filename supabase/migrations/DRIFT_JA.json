@@ -1553,6 +1553,27 @@
       "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 519 och bindningen till filen ger Tobias genom att själv merga den här posten. 519 rättar sju självtester så att de följer det befintliga månadstaket och källorna efter 513, och lägger till ett läsprov. Inga budgetgränser, beslut, scheman eller rader ändras. PR #1829, head 717e232a12aa477e93887ec48f7c83f15adf7df3, squash-merge 78336d1c163fee5140dfd37f3290f5706af64b0c, fristående GODKÄNN 8186199038 på exakt head, grön obligatorisk CI med databaskedjan (körning 52525324703). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "bebffebdf8759deaac4d296e6d09fd4e08fe18c231f1d416125b06fd89a66735",
       "rollback_sha256": "1f130e5f6e608e843d9332adbf473f5e449b5f77f127d09f5a494c38fe055b2a"
+    },
+    "516": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 516 och bindningen till filen ger Tobias genom att själv merga den här posten. 516 lägger bekräftade tekniska råd i nästa planeringsuppdrag när stödet finns i minst två projekt. Inga nya modell- eller nätanrop. PR #1817, head a9638a5267cf6cb2dbd874c59b3fcac0168f1912, squash-merge 93e963d18d3531f36cd59ecbb9270a6d85d5178e, fristående GODKÄNN 8103268717 på exakt head, grön obligatorisk CI med databaskedjan (körning 52008650120). Tobias valde 2026-12-27 att vänta på insamlingen (518). Gemensamt grenprov 2026-12-29 är grönt och redovisat på #1540. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "db305d26820fdfc4bbee78e9ee4fac6b276b0f1b9c4deed5345275e29862ab6c",
+      "rollback_sha256": "6dae605241b52e26b50ac911e4ad750dcf4c4b5afa40fa936ea4b1a311af4521"
+    },
+    "518": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 518 och bindningen till filen ger Tobias genom att själv merga den här posten. 518 samlar felbelägg automatiskt för nya försök och installeras efter 516. Ny spärrtabell utan rättigheter för API-roller, ingen historisk inläsning. PR #1883, head 2b94853e41aadff7525c485f1bcd68bacc178c79, squash-merge 4efa1961846e0ea014dce01ad779c4e9b0aa2c39, fristående GODKÄNN 8193078930 på exakt head, grön obligatorisk CI med databaskedjan (körning 52569325796). Gemensamt grenprov 2026-12-29 är grönt och redovisat på #1540. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "a81a83809280e9aca502c94c8f32deaad4247fccb6e149fd2d49057f589b50ef",
+      "rollback_sha256": "928851679799b8b26274dce2d51aa4a4499c93f9e90740600736e6f2ff2d132a"
+    },
+    "533": {
+      "datum": "2026-12-29",
+      "citat": "Nej, granskat räcker",
+      "kalla": "Tobias kortsvar 2026-12-29 20:24 svensk tid på frågan om mergevakten ska fortsätta varna för filer som bara han får lägga in. Svaret gäller regeln och nämner varken numret eller SQL-filens sha256. Beslutet om drift av 533 och bindningen till filen ger Tobias genom att själv merga den här posten. 533 gör att mergevakten inte öppnar ärende när ett fristående GODKÄNN på exakt den mergade versionen finns före mergen och de fyra obligatoriska proven är gröna. Vem som får merga och driftsätta ändras inte. Inga tabeller eller rader ändras. PR #1889, head 7810f435e37a628341d7330e0565a9b36296c3c1, squash-merge fc139b3ae88b39c60be6964bc3c8add3b8f7af3b, fristående GODKÄNN 8199764473 på exakt head, grön obligatorisk CI med databaskedjan (körning 52618369405). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "cbc936f86e9348391931d0591a0ac198848890fc555fb3c24ff73b8a5bc2a8a8",
+      "rollback_sha256": "f1e88adff6baf82a64a09c3fa27d8ba678d4c6e480964e0652d6ef81f4f2bc44"
     }
   },
   "readback_environment_audit": {

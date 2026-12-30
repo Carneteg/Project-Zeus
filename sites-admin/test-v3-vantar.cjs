@@ -264,13 +264,22 @@ const { api } = ctx;
     const r = e.hanteras.find((x) => x.id === id);
     assert(r && r.klass === 'hanteras' && r.orsak.includes(ord), id + ' hanteras: ' + (r && r.orsak));
   }
+  // Tobias 2026-12-29 (ärende 1720): en skyddad merge har länk till GitHub men varken Ja eller Nej. Andra frågor är som förut.
+  for (const [id, nr] of [[M1, 1100], [M2, 1101]]) {
+    const r = e.hanteras.find((x) => x.id === 'ko-' + id);
+    assert.equal(r.merge, true); assert.equal(r.ja + r.nej, '');
+    assert.deepEqual(Array.from(r.lankar, (l) => l.url), ['https://github.com/Carneteg/Project-Zeus/pull/' + nr]);
+  }
+  assert.equal(e.beslut.find((r) => r.id === 'ko-' + E1).merge, false);
   assert(e.beslut.find((r) => r.id === 'ko-' + E1).orsak.includes('Ägarfråga'), 'aterupptagning är ägarens fråga');
   assert(e.beslut.find((r) => r.id === 'lage-' + POLY + '-nasta').orsak.includes('Spärr'), 'spärren kan bara ägaren häva');
   assert.equal(e.antal, 3); assert.equal(e.komplett, true, e.fel.join('; '));
   assert(etopp.includes('<span class="num">3</span> beslut väntar på dig'), 'den stora siffran är 3');
   assert(!/minst/i.test(etopp) && !etopp.includes('Arbetsläget') && !etopp.includes('vantar-inaktuell'), 'inget "minst" och ingen synkvarning i rubriken');
   assert(eh.includes('<summary>Zeus och assistenterna hanterar (12)</summary>'));
-  assert(eh.includes('Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.'));
+  assert(eh.includes('Bara raderna med länk till GitHub är dina') && !eh.includes('Du behöver inte göra något.'));
+  const utanMerge = api.html({ ...e, hanteras: e.hanteras.filter((r) => !r.merge) });
+  assert(utanMerge.includes('Du behöver inte göra något.') && !utanMerge.includes('Bara raderna med länk'));
   const ed = eh.slice(eh.indexOf('<details class="kort vantar-hanteras">'));
   assert(ed.includes('vantar-inaktuell') && ed.includes('Arbetsläget är inaktuellt'), 'gammal synk står som dämpad rad i den hopfällda gruppen');
   assert(!ed.slice(0, ed.indexOf('</details>')).includes('bk-knapp ja'), 'inga uppmaningsknappar i den hopfällda gruppen');
