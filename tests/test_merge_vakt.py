@@ -497,6 +497,69 @@ class BkA(unittest.TestCase):
             with self.subTest(namn):
                 self.assertEqual(self.lage(gammal + senare)["ci"], "rod")
 
+    G0 = "G0 till X6 och planeringsclaim på PG16"
+    G0_ERSATT = {"annotation_level": "failure", "message":
+                 "Canceling since a higher priority waiting request for zeus-g0-repokvitto-575 exists"}
+
+    @classmethod
+    def g0(cls, sid, start, utfall="success", **andra):
+        gemensamt = {"head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": sid}, "status": "completed",
+                     "started_at": "2026-11-06T14:00:00Z", "completed_at": "2026-11-06T14:00:00Z"}
+        return [{**gemensamt, "id": start, "name": cls.G0, "conclusion": utfall, **andra},
+                {**gemensamt, "id": start + 1, "name": "Vattensidans avläsning", "conclusion": "skipped"}]
+
+    def test_ersatt_g0_svit_ar_inte_rod_ci(self):
+        # #1850: G0-körningen avbröts av en nyare på samma head, som gick igenom.
+        bas, avbruten = self.svit(11, 200), self.g0(20, 300, "cancelled")
+        annot = {self.G0: [self.G0_ERSATT, self.VARNING, self.AVBROTS]}
+        a = self.lage(bas + avbruten + self.g0(21, 400), annot)
+        self.assertTrue(a["auto"], a["skal"])
+        self.assertEqual((a["ci"], a["ci_undantag"]), ("gron", {"ersatt": [300, 301]}))
+        grans = {"annotation_level": "failure", "message": "The job has exceeded the maximum execution time of 30m0s"}
+        annan = {**self.G0_ERSATT, "message": self.G0_ERSATT["message"].replace("575", "576")}
+        for namn, texter in (("tidsgräns", [grans, self.AVBROTS]), ("båda", [self.G0_ERSATT, grans]),
+                             ("för hand", [self.AVBROTS]), ("annan PR", [annan]), ("utan", []),
+                             ("provet föll", [self.G0_ERSATT, self.EXIT])):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(bas + avbruten + self.g0(21, 400), {self.G0: texter})["ci"], "rod")
+        for namn, senare in (("ingen senare", []), ("senare röd", self.g0(21, 400, "failure")),
+                             ("senare överhoppad", self.g0(21, 400, "skipped")),
+                             ("senare avbruten", self.g0(21, 400, "cancelled")),
+                             ("klar efter mergen", self.g0(21, 400, completed_at="2026-11-06T15:00:01Z")),
+                             ("annan head", self.g0(21, 400, head_sha="c" * 40)),
+                             ("den gröna är äldre", self.g0(19, 250))):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(bas + avbruten + senare, annot)["ci"], "rod")
+        with self.subTest("ett verkligt fel döljs inte"):
+            self.assertEqual(self.lage(bas + self.g0(20, 300, "failure") + self.g0(21, 400), annot)["ci"], "rod")
+
+    def test_bemott_robotfynd_blockerar_inte(self):
+        # #1891: en granskningsrobots felaktiga fynd bemöttes före det fristående GODKÄNN.
+        fynd = {"id": 1, "commit_id": HEAD, "body": "![high](https://x/high-priority.svg)", "user": {"type": "Bot"},
+                "author_association": "NONE", "created_at": "2026-11-06T13:00:00Z", "pull_request_review_id": 9}
+        svar = {"id": 2, "in_reply_to_id": 1, "body": "Stämmer inte.", "user": {"type": "User"},
+                "author_association": "OWNER", "created_at": "2026-11-06T13:30:00Z", "pull_request_review_id": 10}
+        ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
+
+        def fall(inline, kommentarer):
+            return bk_a_svar({("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, kommentarer),
+                              ("GET", GH + "/pulls/575/comments?per_page=100&page=1"): (200, inline)})
+        _, http, _ = kor(fall([fynd, svar], [ja]))
+        self.assertTrue(auto_av(http)["auto"], auto_av(http)["skal"])
+        for namn, inline, kom in (
+                ("obesvarat", [fynd], [ja]), ("utan GODKÄNN", [fynd, svar], []),
+                ("svar efter GODKÄNN", [fynd, {**svar, "created_at": "2026-11-06T14:30:00Z"}], [ja]),
+                ("svaret ändrat efter GODKÄNN", [fynd, {**svar, "updated_at": "2026-11-06T14:30:00Z"}], [ja]),
+                ("fyndet ändrat efter svaret", [{**fynd, "updated_at": "2026-11-06T13:45:00Z"}, svar], [ja]),
+                ("svar från obetrodd", [fynd, {**svar, "author_association": "NONE"}], [ja]),
+                ("svar från robot", [fynd, {**svar, "user": {"type": "Bot"}}], [ja]),
+                ("svar i annan tråd", [fynd, {**svar, "in_reply_to_id": 3}], [ja]),
+                ("människas fynd", [{**fynd, "user": {"type": "User"}}, svar], [ja]),
+                ("ett till, obesvarat", [fynd, svar, {**fynd, "id": 4}], [ja]),
+                ("nej på headen", [fynd, svar], [ja, self.kommentar("UNDERKÄNN " + HEAD)])):
+            with self.subTest(namn):
+                self.assert_inte_auto(fall(inline, kom), "Blockerande granskningsfynd")
+
     def test_lagesrapport_som_mergen_startade_ar_inte_vantande_ci(self):
         efter = {"name": "vakt", "id": 300, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 12},
                  "status": "in_progress", "conclusion": None, "started_at": "2026-11-06T15:00:05Z"}
@@ -694,6 +757,19 @@ class BkA(unittest.TestCase):
         # Ett äldre nej på en annan version hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
         self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + "d" * 40, tid="2026-11-06T13:00:00Z"), ja))
         self.assertIsNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
+
+    def test_lagesbeskrivning_ar_inget_nej(self):
+        ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
+        for text in ("#575 är öppen, ej mergad, ej utkast. Head " + HEAD[:8], "PR:en är inte mergad. " + HEAD[:8]):
+            with self.subTest(text=text):
+                lage = self.kommentar(text, tid="2026-11-06T13:30:00Z")
+                self.assertIsNotNone(self.granskning(lage, self.kommentar(ja)))
+                # Efter jaet upphäver den fortfarande, tills granskaren säger ja igen.
+                self.assertIsNone(self.granskning(self.kommentar(ja, tid="2026-11-06T13:00:00Z"), lage))
+        for text in ("Får inte mergas. ", "Ska ej vara mergad i dag. ", "Merga inte. ", "Den är ej mergad och ska inte mergas. ",
+                     "Den är öppen, ej mergad. UNDERKÄNN. "):
+            with self.subTest(text=text):
+                self.assertIsNone(self.granskning(self.kommentar(text + HEAD[:8], tid="2026-11-06T13:30:00Z"), self.kommentar(ja)))
 
     def test_lang_kommentar_lases_snabbt(self):
         for text in ("\n" * 65000, "`" * 65000, "fristående" + " \n" * 32000, "Granskningsrunda 1/3 (" * 2900, "godkänn" + " " * 64000, "villkor" * 9000):

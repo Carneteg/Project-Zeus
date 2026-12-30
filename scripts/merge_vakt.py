@@ -47,6 +47,8 @@ NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]
                  r"|\bmerga\w*\b[^.\n]{0,40}\b(?:inte|ej|först)\b|\b(?:inte|ej)\b[^.\n]{0,20}\bmerga|\bvillkor\w*[*_` ]{0,4}:"
                  r"|\b(?:ett|två|tre|kvarstående) blockerande\b|blockerande[^.\n]{0,20}\bkvar"
                  r"|\bnack\b|\båtgärda\b)|\bÄNDRA\b|^[ #*_`]{0,8}Ändra\b", re.M)
+# "#1891 är öppen, ej mergad, ej utkast" beskriver läget och är inget nej. Bara formen med "är" tas bort före NEJ.
+LAGE_OMERGAD = re.compile(r"\bär (?:öppen,? (?:och |men )?)?(?:inte|ej) mergad\b(?:,? (?:och )?(?:inte|ej) utkast\b)?", re.I)
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
@@ -680,6 +682,8 @@ def ci_lage(runs, statusar):
 ACTIONS_APP = 15368
 DATABASPROV = kvalitet.REQUIRED[3]
 KEDJA = "Databaskedjan, "
+# Jobb -> concurrency-grupp i .github/workflows/zeus-g0-repokvitto.yml.
+ERSATTS_AV_SIG_SJALVA = {"G0 till X6 och planeringsclaim på PG16": "zeus-g0-repokvitto-%d"}
 # Lägesrapporter som mergen själv startar på PR:ens head (pull_request_target closed). De prövar ingen kod.
 MERGEHANDELSER = {"rapportera", "registrera", "vakt"}
 
@@ -733,10 +737,29 @@ def _avbruten(svit, nr, annotationer):
     return bevisat or (vantade and not tyst)
 
 
+def _ersatt_svit(svit, senare, grupp, merged_at, annotationer):
+    """True när varje icke-grönt jobb i sviten avbröts av en nyare körning i samma grupp, och den nyaste sviten med
+    samma jobb var helt klar och grön före mergen. Allt annat (provfel, tidsgräns, okänd orsak) ger False."""
+    ersattes = "Canceling since a higher priority waiting request for %s exists" % grupp
+    klara = [r for r in senare if r.get("status") == "completed" and r.get("conclusion") in GRON
+             and "" < (r.get("completed_at") or "") <= merged_at]
+    if len(klara) != len(senare) or not {r.get("name") for r in svit} <= {r.get("name") for r in klara}:
+        return False
+    avbrutna = [r for r in svit if r.get("conclusion") not in GRON]
+    grona = {r.get("name") for r in klara if r.get("conclusion") == "success"}
+    for r in avbrutna:
+        if r.get("status") != "completed" or r.get("conclusion") != "cancelled" or r.get("name") not in grona:
+            return False
+        texter = {a.get("message") for a in annotationer(r["id"]) if a.get("annotation_level") == "failure"}
+        if ersattes not in texter or not texter <= {ersattes, "The operation was canceled."}:
+            return False
+    return bool(avbrutna)
+
+
 def undantagna(runs, head, merged_at, nr, annotationer):
     """K4: {id: orsak} för check runs som inte säger något om headen vid mergen. Vid tvekan behålls körningen.
 
-    ersatt: en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
+    ersatt: en G0-svit enligt _ersatt_svit, eller en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
     mergen. efter merge: lägesrapporterna i MERGEHANDELSER som startade efter mergen.
     """
     if not merged_at:
@@ -745,6 +768,13 @@ def undantagna(runs, head, merged_at, nr, annotationer):
             and type(r.get("id")) is int]
     ut = {r["id"]: "efter merge" for r in egna
           if r.get("name") in MERGEHANDELSER and (r.get("started_at") or "") > merged_at}
+    # Samma prövning för övriga workflows som avbryter sin egen äldre körning på PR:en (#1746, #1850).
+    for namn, grupp in ERSATTS_AV_SIG_SJALVA.items():
+        ider = {_svit(r) for r in egna if r.get("name") == namn} - {None}
+        andra = sorted(([r for r in egna if _svit(r) == sid] for sid in ider), key=lambda s: max(r["id"] for r in s))
+        for svit in andra[:-1]:
+            if _ersatt_svit(svit, andra[-1], grupp % nr, merged_at, annotationer):
+                ut.update((r["id"], "ersatt") for r in svit)
     kontrakt = {_svit(r) for r in egna if r.get("name") in kvalitet.REQUIRED} - {None}
     sviter = sorted(([r for r in egna if _svit(r) == sid] for sid in kontrakt), key=lambda s: max(r["id"] for r in s))
     if len(sviter) < 2:
@@ -799,7 +829,7 @@ def _utlatande(k, head):
     text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
     rader = [r.strip() for r in text.split("\n") if r.strip() and not r.lstrip().startswith(">")]
     lage = (k.get("state") or "").upper()
-    if lage == "CHANGES_REQUESTED" or NEJ.search("\n".join(rader)):
+    if lage == "CHANGES_REQUESTED" or NEJ.search(LAGE_OMERGAD.sub("", "\n".join(rader))):
         return "nej"
     if lage == "DISMISSED" or "fristående" not in text.lower() \
             or not FORBEHALL.search("\n".join(rader)):
@@ -837,6 +867,19 @@ def fristaende(kommentarer, head, merged_at):
     if any(not tid or tid >= _tid(senaste) for tid in upphaver):
         return None
     return {"utfall": "godkand", "head_sha": head, "url": senaste.get("html_url"), "skriven_at": _tid(senaste)}
+
+
+def bemott(fynd, inline, granskad, merged_at):
+    """True när en granskningsrobots fynd är bemött i tråden av en betrodd person och den fristående granskaren därefter
+    sade ja till exakt den mergade headen. GitHubs "löst" syns inte här, så det räknas inte. En människas fynd och ett
+    fynd utan svar, eller med svar först efter GODKÄNN, blockerar som förut."""
+    if not granskad or (fynd.get("user") or {}).get("type") != "Bot" or type(fynd.get("id")) is not int:
+        return False
+    senast = max(_tid(fynd), fynd.get("updated_at") or "")
+    svar = [max(_tid(c), c.get("updated_at") or "") for c in inline
+            if c.get("in_reply_to_id") == fynd["id"] and (c.get("user") or {}).get("type") == "User"
+            and (c.get("author_association") or "").upper() in BETRODDA and _fore(c, merged_at)]
+    return bool(senast) and any(senast < tid < granskad["skriven_at"] for tid in svar)
 
 
 def obligatoriska_grona(runs, merged_at):
@@ -975,15 +1018,17 @@ def bedom(gh, sha, nr, pr):
         # A head change is not a resolution receipt. Retain older findings until
         # GitHub records dismissal; this GET-only consumer cannot prove thread
         # resolution, so it never guesses that a security finding was fixed.
+        # Enda undantaget är ett robotfynd som är bemött före det fristående GODKÄNN (bemott, #1891).
+        granskad = fristaende(kommentarer, head, pr["merged_at"])
         blockerare |= any(HIGH.search(c.get('body') or '') for c in reviews)
         blockerare |= any(c.get('pull_request_review_id') not in dismissed
-                          and HIGH.search(c.get('body') or '') for c in inline)
+                          and HIGH.search(c.get('body') or '')
+                          and not bemott(c, inline, granskad, pr["merged_at"]) for c in inline)
         if blockerare:
             skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
         if k is not None:
             ut['ack_sha'], ut['ack_av'], ut['ack_url'] = head, (k.get('user') or {}).get('login'), k.get('html_url')
         # Tobias 2026-12-29: granskat och gröna prov räcker, även för filer i C-listan. Databasen (533) avgör; auto rörs inte.
-        granskad = fristaende(kommentarer, head, pr["merged_at"])
         ut['granskning'] = dict(granskad, obligatoriska=obligatoriska_grona(runs, pr["merged_at"])) \
             if granskad and alla_filer else None
         ut['kvalitet'] = kvalitet.fran_ci(filer, runs, head, protected=ut['c_lista'],

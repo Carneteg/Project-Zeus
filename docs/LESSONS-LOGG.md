@@ -1789,3 +1789,11 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   bara i verifierarens instruktion, uppdraget sade inget om den, och rådet har ett enda verifieringsförsök. Panelens roller saknar
   dessutom läsverktyget. Ett beviskrav som koden kan uppfylla ska koden uppfylla (`board_memo.ReportReceipt`).
 - Ett läskvitto gäller bara den senaste skrivningen. Glöm det gamla innan en ny skrivning prövas, och läs filen på nytt före domen.
+
+## 2026-12-30: tre falsklarm kvar i mergevakten efter 533 (idékö 56)
+- "#1891 är öppen, ej mergad" lästes som "ej merga". Pröva nej-regler också mot vanliga lägesrapporter, inte bara mot utlåtanden.
+- Ett robotfynd kan bemötas i tråden, men vakten ser inte GitHubs "löst". Räkna i stället ett svar från en betrodd person som
+  kommer före det fristående GODKÄNN. Då har granskaren haft både fyndet och svaret framför sig.
+- G0-provet avbryter sin egen äldre körning, precis som Kontrakt. Varje workflow med `cancel-in-progress` behöver samma
+  bevis: orsaken i annotationen och en nyare helt grön svit på samma head.
+- Säg inte "inget larm" direkt efter en merge. Databasen prövar vid nästa svep, upp till en kvart senare.
