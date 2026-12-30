@@ -6,7 +6,7 @@
   "granskare": "fristående granskare på exakt head",
   "reserv": "codex",
   "status": "oppen",
-  "skrivomrade": ".github/workflows/kontrakt.yml, tests/db/selftest.sh, scripts/ci_databas_behovs.py, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, docs/zeus/CI.md, docs/zeus/reservationer/uppdrag/claude-ci-tolv-delar-20261230.json (ny)",
+  "skrivomrade": ".github/workflows/kontrakt.yml, tests/db/selftest.sh, scripts/ci_databas_behovs.py, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, docs/zeus/CI.md, docs/zeus/CI-BASBILD.md, docs/LESSONS-LOGG.md, docs/zeus/reservationer/uppdrag/claude-ci-tolv-delar-20261230.json (ny)",
   "klart": "Alla 81 slutprov körs exakt en gång i de tolv delarna, kedjan grön på PR:en och tiden mätt.",
   "beroenden": [],
   "kraver_tobias": "Ja: merge väntar på Tobias svar på beslutskortet.",
