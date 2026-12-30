@@ -75,7 +75,7 @@ function pfoGodkannHinder(f,obesvarade){
 // 466: frågorna plan466_N stoppar planeringen tills de är besvarade, och då väntar också en ny version.
 const pfoAndraVantar=n=>n>0?' Zeus kan vänta med den nya versionen tills du har svarat på '+(n===1?'frågan':'frågorna')+' i projektet.':'';
 // Vad som gäller när förslaget inte går att svara på, i stället för knapparna.
-// 433 kan godkänna en plan som följer förslaget utan att fråga, så texten lovar inget plankort. Ett tillägg (143) läses av
+// Medan 527 är i drift svarar ägaren på varje plan; utan 527 kan 433 godkänna en plan som följer förslaget. Ett tillägg (143) läses av
 // nästa planering, och då går planen till ägaren.
 const PFO_LAST={godkand:'Förslaget är godkänt och låst, så det går inte att ändra här. Kommer en byggplan till dig på Idag: svara Nej och skriv vad som ska ändras. Annars skriver du det under Lägg till i projektet i Arbetsrum, så kommer det med i nästa plan.',
  andring:'Zeus har fått din ändring och skriver en ny version. Den kommer till dig på Idag.',
