@@ -47,10 +47,6 @@ NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]
                  r"|\bmerga\w*\b[^.\n]{0,40}\b(?:inte|ej|först)\b|\b(?:inte|ej)\b[^.\n]{0,20}\bmerga|\bvillkor\w*[*_` ]{0,4}:"
                  r"|\b(?:ett|två|tre|kvarstående) blockerande\b|blockerande[^.\n]{0,20}\bkvar"
                  r"|\bnack\b|\båtgärda\b)|\bÄNDRA\b|^[ #*_`]{0,8}Ändra\b", re.M)
-# Dots fasta lägesrapport på #1891. Bara hela formen, som säger att PR:en går att merga, tas bort före NEJ, och bara när
-# raden inte nämner "merga" på något annat sätt. Varje annan form av "inte mergad" läses som ett nej, som förut.
-LAGE_OMERGAD = re.compile(r"\bär öppen, ej mergad, ej utkast och mergeable\b", re.I)
-MERGA = re.compile(r"\bmerga", re.I)
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
@@ -826,17 +822,12 @@ def ack(kommentarer, head, merged_at=None):
     return acks[-1], None
 
 
-def _utan_lagesrapport(rad):
-    rest = LAGE_OMERGAD.sub("", rad)
-    return rad if MERGA.search(rest) else rest
-
-
 def _utlatande(k, head):
     """"ja" för ett fristående GODKÄNN på exakt head, "nej" när kommentaren innehåller ett nej av något slag, annars None."""
     text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
     rader = [r.strip() for r in text.split("\n") if r.strip() and not r.lstrip().startswith(">")]
     lage = (k.get("state") or "").upper()
-    if lage == "CHANGES_REQUESTED" or NEJ.search("\n".join(map(_utan_lagesrapport, rader))):
+    if lage == "CHANGES_REQUESTED" or NEJ.search("\n".join(rader)):
         return "nej"
     if lage == "DISMISSED" or "fristående" not in text.lower() \
             or not FORBEHALL.search("\n".join(rader)):
@@ -874,23 +865,6 @@ def fristaende(kommentarer, head, merged_at):
     if any(not tid or tid >= _tid(senaste) for tid in upphaver):
         return None
     return {"utfall": "godkand", "head_sha": head, "url": senaste.get("html_url"), "skriven_at": _tid(senaste)}
-
-
-def bemott(fynd, inline, granskad, merged_at):
-    """True när en granskningsrobots fynd är bemött i tråden av en betrodd person och den fristående granskaren därefter
-    sade ja till exakt den mergade headen. GitHubs "löst" syns inte här, så det räknas inte. Varje svar i tråden måste
-    vara skrivet före GODKÄNN, det sista ska vara en betrodd persons, och inget sådant får vara tomt eller innehålla ett
-    nej. En människas fynd blockerar som förut."""
-    if not granskad or (fynd.get("user") or {}).get("type") != "Bot" or type(fynd.get("id")) is not int:
-        return False
-    senast = max(_tid(fynd), fynd.get("updated_at") or "")
-    svar = sorted((max(_tid(c), c.get("updated_at") or ""), (c.get("user") or {}).get("type") == "User"
-                   and (c.get("author_association") or "").upper() in BETRODDA, (c.get("body") or "").strip())
-                  for c in inline if c.get("in_reply_to_id") == fynd["id"])
-    if not senast or not svar or not svar[-1][1]:
-        return False
-    return all(senast < tid < granskad["skriven_at"] and text and not NEJ.search(text) and not HIGH.search(text)
-               for tid, _, text in svar)
 
 
 def obligatoriska_grona(runs, merged_at):
@@ -1029,17 +1003,15 @@ def bedom(gh, sha, nr, pr):
         # A head change is not a resolution receipt. Retain older findings until
         # GitHub records dismissal; this GET-only consumer cannot prove thread
         # resolution, so it never guesses that a security finding was fixed.
-        # Enda undantaget är ett robotfynd som är bemött före det fristående GODKÄNN (bemott, #1891).
-        granskad = fristaende(kommentarer, head, pr["merged_at"])
         blockerare |= any(HIGH.search(c.get('body') or '') for c in reviews)
         blockerare |= any(c.get('pull_request_review_id') not in dismissed
-                          and HIGH.search(c.get('body') or '')
-                          and not bemott(c, inline, granskad, pr["merged_at"]) for c in inline)
+                          and HIGH.search(c.get('body') or '') for c in inline)
         if blockerare:
             skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
         if k is not None:
             ut['ack_sha'], ut['ack_av'], ut['ack_url'] = head, (k.get('user') or {}).get('login'), k.get('html_url')
         # Tobias 2026-12-29: granskat och gröna prov räcker, även för filer i C-listan. Databasen (533) avgör; auto rörs inte.
+        granskad = fristaende(kommentarer, head, pr["merged_at"])
         ut['granskning'] = dict(granskad, obligatoriska=obligatoriska_grona(runs, pr["merged_at"])) \
             if granskad and alla_filer else None
         ut['kvalitet'] = kvalitet.fran_ci(filer, runs, head, protected=ut['c_lista'],

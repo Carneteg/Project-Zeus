@@ -1790,11 +1790,10 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   dessutom läsverktyget. Ett beviskrav som koden kan uppfylla ska koden uppfylla (`board_memo.ReportReceipt`).
 - Ett läskvitto gäller bara den senaste skrivningen. Glöm det gamla innan en ny skrivning prövas, och läs filen på nytt före domen.
 
-## 2026-12-30: tre falsklarm kvar i mergevakten efter 533 (idékö 56)
-- "#1891 är öppen, ej mergad" lästes som "ej merga". Undanta bara den exakta formen. Första försöket tog bort varje
-  "är ej mergad" och tappade då verkliga nej ("är inte mergad och får inte bli det"). Skriv lägesrapporter på #1243, inte på PR:en.
-- Ett robotfynd kan bemötas i tråden, men vakten ser inte GitHubs "löst". Räkna i stället ett svar från en betrodd person som
-  kommer före det fristående GODKÄNN och själv inte är ett nej. Då har granskaren haft både fyndet och svaret framför sig.
+## 2026-12-30: mergevakten läste en ersatt G0-körning som röd (idékö 56)
 - G0-provet avbryter sin egen äldre körning, precis som Kontrakt. Varje workflow med `cancel-in-progress` behöver samma
-  bevis: orsaken i annotationen och en nyare helt grön svit på samma head.
+  bevis: orsaken i annotationen och en nyare helt grön svit på samma head. Det gav falsklarm på #1746, #1790, #1834, #1849 och #1850.
+- Försök inte tolka fri text för att bli av med ett falsklarm. Två regler (lägesrapporten "ej mergad" och ett besvarat
+  robotfynd, båda från #1891) föll i två granskningsrundor, eftersom verkliga nej också försvann. Skriv lägesrapporter på #1243
+  och aldrig på en PR som väntar på merge. Ett robotfynd märkt high larmar även när det är fel.
 - Säg inte "inget larm" direkt efter en merge. Databasen prövar vid nästa svep, upp till en kvart senare.

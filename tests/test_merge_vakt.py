@@ -533,38 +533,6 @@ class BkA(unittest.TestCase):
         with self.subTest("ett verkligt fel döljs inte"):
             self.assertEqual(self.lage(bas + self.g0(20, 300, "failure") + self.g0(21, 400), annot)["ci"], "rod")
 
-    def test_bemott_robotfynd_blockerar_inte(self):
-        # #1891: en granskningsrobots felaktiga fynd bemöttes före det fristående GODKÄNN.
-        fynd = {"id": 1, "commit_id": HEAD, "body": "![high](https://x/high-priority.svg)", "user": {"type": "Bot"},
-                "author_association": "NONE", "created_at": "2026-11-06T13:00:00Z", "pull_request_review_id": 9}
-        svar = {"id": 2, "in_reply_to_id": 1, "body": "Stämmer inte.", "user": {"type": "User"},
-                "author_association": "OWNER", "created_at": "2026-11-06T13:30:00Z", "pull_request_review_id": 10}
-        ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
-
-        def fall(inline, kommentarer):
-            return bk_a_svar({("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, kommentarer),
-                              ("GET", GH + "/pulls/575/comments?per_page=100&page=1"): (200, inline)})
-        _, http, _ = kor(fall([fynd, svar], [ja]))
-        self.assertTrue(auto_av(http)["auto"], auto_av(http)["skal"])
-        for namn, inline, kom in (
-                ("obesvarat", [fynd], [ja]), ("utan GODKÄNN", [fynd, svar], []),
-                ("svar efter GODKÄNN", [fynd, {**svar, "created_at": "2026-11-06T14:30:00Z"}], [ja]),
-                ("svaret ändrat efter GODKÄNN", [fynd, {**svar, "updated_at": "2026-11-06T14:30:00Z"}], [ja]),
-                ("fyndet ändrat efter svaret", [{**fynd, "updated_at": "2026-11-06T13:45:00Z"}, svar], [ja]),
-                ("svar från obetrodd", [fynd, {**svar, "author_association": "NONE"}], [ja]),
-                ("svar från robot", [fynd, {**svar, "user": {"type": "Bot"}}], [ja]),
-                ("tomt svar", [fynd, {**svar, "body": " "}], [ja]),
-                ("svaret bekräftar", [fynd, {**svar, "body": "Bekräftat. Merga inte förrän det är rättat."}], [ja]),
-                ("NACK i tråden", [fynd, {**svar, "body": "NACK"}, {**svar, "id": 5}], [ja]),
-                ("roboten vidhåller", [fynd, svar, {**svar, "id": 5, "user": {"type": "Bot"}, "body": "Felet kvarstår.",
-                                                   "created_at": "2026-11-06T13:40:00Z"}], [ja]),
-                ("svar i annan tråd", [fynd, {**svar, "in_reply_to_id": 3}], [ja]),
-                ("människas fynd", [{**fynd, "user": {"type": "User"}}, svar], [ja]),
-                ("ett till, obesvarat", [fynd, svar, {**fynd, "id": 4}], [ja]),
-                ("nej på headen", [fynd, svar], [ja, self.kommentar("UNDERKÄNN " + HEAD)])):
-            with self.subTest(namn):
-                self.assert_inte_auto(fall(inline, kom), "Blockerande granskningsfynd")
-
     def test_lagesrapport_som_mergen_startade_ar_inte_vantande_ci(self):
         efter = {"name": "vakt", "id": 300, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 12},
                  "status": "in_progress", "conclusion": None, "started_at": "2026-11-06T15:00:05Z"}
@@ -762,25 +730,6 @@ class BkA(unittest.TestCase):
         # Ett äldre nej på en annan version hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
         self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + "d" * 40, tid="2026-11-06T13:00:00Z"), ja))
         self.assertIsNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
-
-    def test_lagesbeskrivning_ar_inget_nej(self):
-        ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
-        for text in ("#575 är öppen, ej mergad, ej utkast och mergeable på `%s`." % HEAD,
-                     "#575 är öppen, ej mergad, ej utkast och mergeable på `%s`.\n\nDet styrker ingen rätt att merga." % HEAD):
-            with self.subTest(text=text):
-                lage = self.kommentar(text, tid="2026-11-06T13:30:00Z")
-                self.assertIsNotNone(self.granskning(lage, self.kommentar(ja)))
-                # Efter jaet upphäver den fortfarande, tills granskaren säger ja igen.
-                self.assertIsNone(self.granskning(self.kommentar(ja, tid="2026-11-06T13:00:00Z"), lage))
-        for text in ("Får inte mergas. ", "Ska ej vara mergad i dag. ", "Merga inte. ", "Den är ej mergad och ska inte mergas. ",
-                     "Den är öppen, ej mergad. UNDERKÄNN. ", "Vänta med att merga: #570 är inte mergad. ",
-                     "PR:en är inte mergad och får inte bli det förrän felet är rättat. ",
-                     "PR:en är ej mergad och ska inte heller bli det. ", "Kan mergas när #570, som är ej mergad, är inne. ",
-                     "#575 är öppen, ej mergad. Stoppa den. ", "PR:en är inte mergad. ",
-                     "Vänta med att merga: #570 är öppen, ej mergad, ej utkast och mergeable. "):
-            with self.subTest(text=text):
-                self.assertIsNone(self.granskning(self.kommentar(ja + "\n\n" + text)))
-                self.assertIsNone(self.granskning(self.kommentar(text + HEAD[:8], tid="2026-11-06T13:30:00Z"), self.kommentar(ja)))
 
     def test_lang_kommentar_lases_snabbt(self):
         for text in ("\n" * 65000, "`" * 65000, "fristående" + " \n" * 32000, "Granskningsrunda 1/3 (" * 2900, "godkänn" + " " * 64000, "villkor" * 9000):
