@@ -1783,3 +1783,9 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Kopian stannade vid 169, eftersom dess egna cron-jobb hann skapa ett uppdrag. Stäng av cron först och kör sedan resten från repot.
 - pg_net skickar först efter commit. Kör `select net.wake()` i ett eget anrop om hämtningarna blir liggande.
 - Kontrollera hämtade filer mot git-blob-sha. Hela basen till och med 519 gick på några minuter.
+
+## 2026-12-28: kräv inte av modellen det som koden kan göra själv (idékö 57)
+- Sex av sex expert- och domaruppdrag 21–22 december underkändes för att filen inte lästes tillbaka efter skrivningen. Regeln fanns
+  bara i verifierarens instruktion, uppdraget sade inget om den, och rådet har ett enda verifieringsförsök. Panelens roller saknar
+  dessutom läsverktyget. Ett beviskrav som koden kan uppfylla ska koden uppfylla (`board_memo.ReportReceipt`).
+- Ett läskvitto gäller bara den senaste skrivningen. Glöm det gamla innan en ny skrivning prövas, och läs filen på nytt före domen.

@@ -1,4 +1,4 @@
-"""Format evidence for the idea council's catalogued Board memo."""
+"""Read-back receipts for council reports, and line evidence for the catalogued Board memo."""
 
 import hashlib
 import json
@@ -19,8 +19,15 @@ def applies(rad, skill):
             and skill.get("id") == "the-board" and ROLE_RULE in skill.get("text", ""))
 
 
-class BoardMemoReceipt:
-    """One council run. Only its trusted tool policy records a successful write."""
+class ReportReceipt:
+    """The report one council run must deliver. Only its trusted tool policy records a write.
+
+    evidence() reads the file from disk each time and compares it with the last recorded write.
+    """
+
+    missing = "Rapporten {path} saknar kvitterad write_file i denna körning."
+    mismatch = "Rapporten {path} på disk stämmer inte med skrivkvittot."
+    empty = "Rapporten {path} är tom."
 
     def __init__(self, root, path):
         self.root = Path(root).resolve()
@@ -35,14 +42,14 @@ class BoardMemoReceipt:
             self.digest = hashlib.sha256(data).hexdigest()
             self.size = len(data)
 
-    def evidence(self, *, excerpts=True):
-        proof = {
-            "path": self.path,
-            "scope": "Prefix counts are lexical. Unprefixed lines can be titles, headings, metadata or "
-                     "substantive statements. Apply the Board role to the current memo and separate summary.",
-        }
+    def forget(self):
+        """A refused or failed rewrite cannot reuse the previous submission."""
+        self.digest = None
+
+    def read_back(self):
+        """Return (text, None) from disk, or (None, reason) when the receipt does not hold."""
         if self.digest is None:
-            return dict(proof, error="Styrelsens rapport saknar kvitterad write_file i denna körning.")
+            return None, self.missing.format(path=self.path)
         path = self.root / self.path
         try:
             path.resolve().relative_to(self.root)
@@ -53,9 +60,36 @@ class BoardMemoReceipt:
                 data = report.read(self.size + 1)
             if hashlib.sha256(data).hexdigest() != self.digest:
                 raise ValueError("rapportversion")
-            lines = data.decode("utf-8").splitlines()
+            return data.decode("utf-8"), None
         except (OSError, ValueError, RuntimeError):
-            return dict(proof, error="Styrelsens aktuella fil stämmer inte med skrivkvittot.")
+            return None, self.mismatch.format(path=self.path)
+
+    def evidence(self):
+        text, error = self.read_back()
+        if error is None and not text.strip():
+            error = self.empty.format(path=self.path)
+        if error:
+            return {"path": self.path, "error": error}
+        return {"path": self.path, "read_from_disk_after_last_write": True, "matches_last_write": True,
+                "sha256": self.digest, "bytes": self.size, "characters": len(text)}
+
+
+class BoardMemoReceipt(ReportReceipt):
+    """The Board's report, with evidence about its line labels."""
+
+    missing = "Styrelsens rapport saknar kvitterad write_file i denna körning."
+    mismatch = "Styrelsens aktuella fil stämmer inte med skrivkvittot."
+
+    def evidence(self, *, excerpts=True):
+        proof = {
+            "path": self.path,
+            "scope": "Prefix counts are lexical. Unprefixed lines can be titles, headings, metadata or "
+                     "substantive statements. Apply the Board role to the current memo and separate summary.",
+        }
+        text, error = self.read_back()
+        if error:
+            return dict(proof, error=error)
+        lines = text.splitlines()
         nonempty = 0
         unprefixed = []
         for number, line in enumerate(lines, start=1):
@@ -65,8 +99,9 @@ class BoardMemoReceipt:
                     unprefixed.append(number)
         # The write receipt uses a short sample of line numbers. Verification needs every line.
         sample = unprefixed if len(unprefixed) <= 5 else unprefixed[:2] + unprefixed[-3:]
-        proof.update(sha256=self.digest, bytes=self.size, nonempty_lines=nonempty,
-                     unprefixed_count=len(unprefixed), sample_line_numbers=sample)
+        proof.update(read_from_disk_after_last_write=True, matches_last_write=True, sha256=self.digest,
+                     bytes=self.size, nonempty_lines=nonempty, unprefixed_count=len(unprefixed),
+                     sample_line_numbers=sample)
         evidence = [{"line": number, "text": lines[number - 1]} for number in unprefixed]
         if len(json.dumps(evidence, ensure_ascii=False).encode("utf-8")) > MAX_UNPREFIXED_EVIDENCE_BYTES:
             proof["error"] = ("Styrelsens rader utan inledande etikett ryms inte i verifieringsunderlaget. "
