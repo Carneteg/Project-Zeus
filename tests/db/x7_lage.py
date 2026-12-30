@@ -156,6 +156,8 @@ EFTER["527"] = "524"
 EFTER["519"] = "527"
 # Insamlingen ska vara avstängd under tidigare prov.
 EFTER["518"] = "519"
+# 533 byter mergevakten och tre självtester och läggs sist.
+EFTER["533"] = "518"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
