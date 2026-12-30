@@ -497,6 +497,42 @@ class BkA(unittest.TestCase):
             with self.subTest(namn):
                 self.assertEqual(self.lage(gammal + senare)["ci"], "rod")
 
+    G0 = "G0 till X6 och planeringsclaim på PG16"
+    G0_ERSATT = {"annotation_level": "failure", "message":
+                 "Canceling since a higher priority waiting request for zeus-g0-repokvitto-575 exists"}
+
+    @classmethod
+    def g0(cls, sid, start, utfall="success", **andra):
+        gemensamt = {"head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": sid}, "status": "completed",
+                     "started_at": "2026-11-06T14:00:00Z", "completed_at": "2026-11-06T14:00:00Z"}
+        return [{**gemensamt, "id": start, "name": cls.G0, "conclusion": utfall, **andra},
+                {**gemensamt, "id": start + 1, "name": "Vattensidans avläsning", "conclusion": "skipped"}]
+
+    def test_ersatt_g0_svit_ar_inte_rod_ci(self):
+        # #1850: G0-körningen avbröts av en nyare på samma head, som gick igenom.
+        bas, avbruten = self.svit(11, 200), self.g0(20, 300, "cancelled")
+        annot = {self.G0: [self.G0_ERSATT, self.VARNING, self.AVBROTS]}
+        a = self.lage(bas + avbruten + self.g0(21, 400), annot)
+        self.assertTrue(a["auto"], a["skal"])
+        self.assertEqual((a["ci"], a["ci_undantag"]), ("gron", {"ersatt": [300, 301]}))
+        grans = {"annotation_level": "failure", "message": "The job has exceeded the maximum execution time of 30m0s"}
+        annan = {**self.G0_ERSATT, "message": self.G0_ERSATT["message"].replace("575", "576")}
+        for namn, texter in (("tidsgräns", [grans, self.AVBROTS]), ("båda", [self.G0_ERSATT, grans]),
+                             ("för hand", [self.AVBROTS]), ("annan PR", [annan]), ("utan", []),
+                             ("provet föll", [self.G0_ERSATT, self.EXIT])):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(bas + avbruten + self.g0(21, 400), {self.G0: texter})["ci"], "rod")
+        for namn, senare in (("ingen senare", []), ("senare röd", self.g0(21, 400, "failure")),
+                             ("senare överhoppad", self.g0(21, 400, "skipped")),
+                             ("senare avbruten", self.g0(21, 400, "cancelled")),
+                             ("klar efter mergen", self.g0(21, 400, completed_at="2026-11-06T15:00:01Z")),
+                             ("annan head", self.g0(21, 400, head_sha="c" * 40)),
+                             ("den gröna är äldre", self.g0(19, 250))):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(bas + avbruten + senare, annot)["ci"], "rod")
+        with self.subTest("ett verkligt fel döljs inte"):
+            self.assertEqual(self.lage(bas + self.g0(20, 300, "failure") + self.g0(21, 400), annot)["ci"], "rod")
+
     def test_lagesrapport_som_mergen_startade_ar_inte_vantande_ci(self):
         efter = {"name": "vakt", "id": 300, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 12},
                  "status": "in_progress", "conclusion": None, "started_at": "2026-11-06T15:00:05Z"}

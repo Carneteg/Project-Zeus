@@ -1783,3 +1783,17 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - Kopian stannade vid 169, eftersom dess egna cron-jobb hann skapa ett uppdrag. Stäng av cron först och kör sedan resten från repot.
 - pg_net skickar först efter commit. Kör `select net.wake()` i ett eget anrop om hämtningarna blir liggande.
 - Kontrollera hämtade filer mot git-blob-sha. Hela basen till och med 519 gick på några minuter.
+
+## 2026-12-28: kräv inte av modellen det som koden kan göra själv (idékö 57)
+- Sex av sex expert- och domaruppdrag 21–22 december underkändes för att filen inte lästes tillbaka efter skrivningen. Regeln fanns
+  bara i verifierarens instruktion, uppdraget sade inget om den, och rådet har ett enda verifieringsförsök. Panelens roller saknar
+  dessutom läsverktyget. Ett beviskrav som koden kan uppfylla ska koden uppfylla (`board_memo.ReportReceipt`).
+- Ett läskvitto gäller bara den senaste skrivningen. Glöm det gamla innan en ny skrivning prövas, och läs filen på nytt före domen.
+
+## 2026-12-30: mergevakten läste en ersatt G0-körning som röd (idékö 56)
+- G0-provet avbryter sin egen äldre körning, precis som Kontrakt. Varje workflow med `cancel-in-progress` behöver samma
+  bevis: orsaken i annotationen och en nyare helt grön svit på samma head. Det gav falsklarm på #1746, #1790, #1834, #1849 och #1850.
+- Försök inte tolka fri text för att bli av med ett falsklarm. Två regler (lägesrapporten "ej mergad" och ett besvarat
+  robotfynd, båda från #1891) föll i två granskningsrundor, eftersom verkliga nej också försvann. Skriv lägesrapporter på #1243
+  och aldrig på en PR som väntar på merge. Ett robotfynd märkt high larmar även när det är fel.
+- Säg inte "inget larm" direkt efter en merge. Databasen prövar vid nästa svep, upp till en kvart senare.

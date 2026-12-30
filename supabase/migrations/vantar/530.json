@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Kräver 375 och 376. Kör tests/db/qa_530.sql på separat gren. Kontrollera Advisors, privilegier och pg_cron före drift. Versionsbundet drift-ja krävs. Kör i transaktion, verifiera schemat och jämför QA med rökprovets merge och PR. Återställ i transaktion med supabase/rollback/530_qa.sql före 375 och 376. Historiken kvarstår. Sha256 migration b358e0d6c9a5b862c9ce4de1e4f1de503155cb07cdfdeabf48789667d23dad95, återställning d046bb74219f90efc95cbdc17c4722a46c2dcc478546ebfba801e3e5ed3583ee."
+}

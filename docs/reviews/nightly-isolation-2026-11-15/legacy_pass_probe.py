@@ -537,6 +537,8 @@ def main():
                 # 523 (stops found by the product tester) replaces functions from 508, 513, 515 and 521, which are absent
                 # here. It is tested on an X7 production-shaped base (tests/db/provarstopp_523.sql).
                 continue
+            if number == 530:
+                continue  # X7 requires 343 and 375
             if number == 524:
                 # 524 (the planner is told which requirements remain) requires 498 and 500, which are absent here. It
                 # is tested on an X7 production-shaped base (tests/db/planerarens_krav_524.sql).

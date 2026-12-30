@@ -680,6 +680,8 @@ def ci_lage(runs, statusar):
 ACTIONS_APP = 15368
 DATABASPROV = kvalitet.REQUIRED[3]
 KEDJA = "Databaskedjan, "
+# Jobb -> concurrency-grupp i .github/workflows/zeus-g0-repokvitto.yml.
+ERSATTS_AV_SIG_SJALVA = {"G0 till X6 och planeringsclaim på PG16": "zeus-g0-repokvitto-%d"}
 # Lägesrapporter som mergen själv startar på PR:ens head (pull_request_target closed). De prövar ingen kod.
 MERGEHANDELSER = {"rapportera", "registrera", "vakt"}
 
@@ -733,10 +735,29 @@ def _avbruten(svit, nr, annotationer):
     return bevisat or (vantade and not tyst)
 
 
+def _ersatt_svit(svit, senare, grupp, merged_at, annotationer):
+    """True när varje icke-grönt jobb i sviten avbröts av en nyare körning i samma grupp, och den nyaste sviten med
+    samma jobb var helt klar och grön före mergen. Allt annat (provfel, tidsgräns, okänd orsak) ger False."""
+    ersattes = "Canceling since a higher priority waiting request for %s exists" % grupp
+    klara = [r for r in senare if r.get("status") == "completed" and r.get("conclusion") in GRON
+             and "" < (r.get("completed_at") or "") <= merged_at]
+    if len(klara) != len(senare) or not {r.get("name") for r in svit} <= {r.get("name") for r in klara}:
+        return False
+    avbrutna = [r for r in svit if r.get("conclusion") not in GRON]
+    grona = {r.get("name") for r in klara if r.get("conclusion") == "success"}
+    for r in avbrutna:
+        if r.get("status") != "completed" or r.get("conclusion") != "cancelled" or r.get("name") not in grona:
+            return False
+        texter = {a.get("message") for a in annotationer(r["id"]) if a.get("annotation_level") == "failure"}
+        if ersattes not in texter or not texter <= {ersattes, "The operation was canceled."}:
+            return False
+    return bool(avbrutna)
+
+
 def undantagna(runs, head, merged_at, nr, annotationer):
     """K4: {id: orsak} för check runs som inte säger något om headen vid mergen. Vid tvekan behålls körningen.
 
-    ersatt: en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
+    ersatt: en G0-svit enligt _ersatt_svit, eller en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
     mergen. efter merge: lägesrapporterna i MERGEHANDELSER som startade efter mergen.
     """
     if not merged_at:
@@ -745,6 +766,13 @@ def undantagna(runs, head, merged_at, nr, annotationer):
             and type(r.get("id")) is int]
     ut = {r["id"]: "efter merge" for r in egna
           if r.get("name") in MERGEHANDELSER and (r.get("started_at") or "") > merged_at}
+    # Samma prövning för övriga workflows som avbryter sin egen äldre körning på PR:en (#1746, #1850).
+    for namn, grupp in ERSATTS_AV_SIG_SJALVA.items():
+        ider = {_svit(r) for r in egna if r.get("name") == namn} - {None}
+        andra = sorted(([r for r in egna if _svit(r) == sid] for sid in ider), key=lambda s: max(r["id"] for r in s))
+        for svit in andra[:-1]:
+            if _ersatt_svit(svit, andra[-1], grupp % nr, merged_at, annotationer):
+                ut.update((r["id"], "ersatt") for r in svit)
     kontrakt = {_svit(r) for r in egna if r.get("name") in kvalitet.REQUIRED} - {None}
     sviter = sorted(([r for r in egna if _svit(r) == sid] for sid in kontrakt), key=lambda s: max(r["id"] for r in s))
     if len(sviter) < 2:

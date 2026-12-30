@@ -1,0 +1,8 @@
+{
+  "nummer": 530,
+  "agare": "codex",
+  "gren": "codex/qa-1229",
+  "syfte": "Återställ saknad QA-rad från verifierad merge",
+  "status": "reserverad",
+  "pr": 1868
+}
