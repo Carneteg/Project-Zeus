@@ -59,11 +59,11 @@ Regelstyrda kontroller går före chefens granskning: prisband, dagstak, BK-B, B
 
 ## Överlämningar
 
-Gäller alla roller i kartan när arbete går från en roll till en annan. Regeln är text, inte en spärr i databasen. Den ändrar inte vem som ger uppdrag, vem som beslutar eller någon grind.
+Ägarbeslut 2026-12-30, se [ägarprotokollet](https://github.com/Carneteg/Zeus-private/blob/main/docs/zeus/AGARBESLUT.md). Gäller alla roller i kartan när arbete går från en roll till en annan. Regeln är text, inte en spärr i databasen. Den ändrar inte vem som ger uppdrag, vem som beslutar eller någon grind.
 
 1. **Lämna komplett.** Fem uppgifter följer alltid med: vad som ska göras, för vem, hur man ser att det är klart, var underlaget finns och vad som är okänt. Kravtexten kortas aldrig.
 2. **Ta emot eller skicka tillbaka.** Mottagaren kontrollerar först om uppgiften går att utföra. Annars går den tillbaka med exakt vad som saknas, innan arbetet kostar pengar.
-3. **Svara den som lämnade.** Svaret är klart, nej med skäl eller behöver mer. Uteblivet svar är ett fel: efter ett dygn tar projekt-vd över frågan, efter två dygn Zeus.
+3. **Svara den som lämnade.** Inom ett dygn svarar mottagaren att uppgiften är mottagen eller skickas tillbaka. Resultatet lämnas när det finns: klart, nej med skäl eller behöver mer. Uteblir det första svaret är det ett fel: efter ett dygn ser projekt-vd till att frågan får svar, efter två dygn Zeus. Ingen av dem tar över granskarens, chefens eller Tobias beslut.
 
 En uppgift har alltid en enda ägare. Den som lämnar äger den tills mottagaren har tagit emot. Tiden räknas inte när projektet är pausat eller väntar på Tobias, och ett uteblivet svar från Tobias är aldrig ett ja. En kund väntar aldrig på en intern komplettering: är underlaget ofullständigt svarar rollen kunden inom sitt mandat och begär resten samtidigt.
 
@@ -74,11 +74,11 @@ En uppgift har alltid en enda ägare. Den som lämnar äger den tills mottagaren
 | EM | Utvecklaragent | Filer, uppgifter eller åtkomst saknas, eller kraven motsäger varandra | Färdig del, eller exakt vad som fattas |
 | Utvecklaragent | Kodgranskare och QA | Testresultat saknas för något krav | Godkänt, eller ett fel som går att återskapa |
 | Projekt-vd | Marknadsförare | Produkten inte är publicerad och provad | Vilket budskap som gav besök |
-| Marknadsförare | Säljare | Kontaktväg eller fråga saknas | Vad som gav köp och vilka invändningar som kom |
+| Marknadsförare | Säljare | Besöket inte går att koppla till ett inlägg | Vad som gav köp och vilka invändningar som kom |
 | Säljare | Supportagent | Köpet inte är betalt eller kunden saknar tillgång | Om kunden är kvar efter 30 dagar |
 | Supportagent och säljare | PM | Det inte framgår vad kunden försökte göra | Bygg, senare eller nej, med skäl |
 
-Fel som en kund rapporterar går till projekt-vd enligt tabellen under Eskalering. Till PM går önskemål och mönster. Säger regelverken för marknad, sälj och kundkedjan i det privata repot något strängare gäller de.
+Fel som en kund rapporterar går till projekt-vd enligt tabellen under Eskalering. Till PM går önskemål och mönster, utan personuppgifter. Projekt-vd beställer det som ska byggas. Säger regelverken för marknad, sälj och kundkedjan i det privata repot något strängare gäller de.
 
 ## AI-tillgång per roll
 
