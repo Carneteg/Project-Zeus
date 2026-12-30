@@ -1567,6 +1567,13 @@
       "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 518 och bindningen till filen ger Tobias genom att själv merga den här posten. 518 samlar felbelägg automatiskt för nya försök och installeras efter 516. Ny spärrtabell utan rättigheter för API-roller, ingen historisk inläsning. PR #1883, head 2b94853e41aadff7525c485f1bcd68bacc178c79, squash-merge 4efa1961846e0ea014dce01ad779c4e9b0aa2c39, fristående GODKÄNN 8193078930 på exakt head, grön obligatorisk CI med databaskedjan (körning 52569325796). Gemensamt grenprov 2026-12-29 är grönt och redovisat på #1540. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "a81a83809280e9aca502c94c8f32deaad4247fccb6e149fd2d49057f589b50ef",
       "rollback_sha256": "928851679799b8b26274dce2d51aa4a4499c93f9e90740600736e6f2ff2d132a"
+    },
+    "533": {
+      "datum": "2026-12-29",
+      "citat": "Nej, granskat räcker",
+      "kalla": "Tobias kortsvar 2026-12-29 20:24 svensk tid på frågan om mergevakten ska fortsätta varna för filer som bara han får lägga in. Svaret gäller regeln och nämner varken numret eller SQL-filens sha256. Beslutet om drift av 533 och bindningen till filen ger Tobias genom att själv merga den här posten. 533 gör att mergevakten inte öppnar ärende när ett fristående GODKÄNN på exakt den mergade versionen finns före mergen och de fyra obligatoriska proven är gröna. Vem som får merga och driftsätta ändras inte. Inga tabeller eller rader ändras. PR #1889, head 7810f435e37a628341d7330e0565a9b36296c3c1, squash-merge fc139b3ae88b39c60be6964bc3c8add3b8f7af3b, fristående GODKÄNN 8199764473 på exakt head, grön obligatorisk CI med databaskedjan (körning 52618369405). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "cbc936f86e9348391931d0591a0ac198848890fc555fb3c24ff73b8a5bc2a8a8",
+      "rollback_sha256": "f1e88adff6baf82a64a09c3fa27d8ba678d4c6e480964e0652d6ef81f4f2bc44"
     }
   },
   "readback_environment_audit": {
