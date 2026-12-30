@@ -553,6 +553,11 @@ class BkA(unittest.TestCase):
                 ("fyndet ändrat efter svaret", [{**fynd, "updated_at": "2026-11-06T13:45:00Z"}, svar], [ja]),
                 ("svar från obetrodd", [fynd, {**svar, "author_association": "NONE"}], [ja]),
                 ("svar från robot", [fynd, {**svar, "user": {"type": "Bot"}}], [ja]),
+                ("tomt svar", [fynd, {**svar, "body": " "}], [ja]),
+                ("svaret bekräftar", [fynd, {**svar, "body": "Bekräftat. Merga inte förrän det är rättat."}], [ja]),
+                ("NACK i tråden", [fynd, {**svar, "body": "NACK"}, {**svar, "id": 5}], [ja]),
+                ("roboten vidhåller", [fynd, svar, {**svar, "id": 5, "user": {"type": "Bot"}, "body": "Felet kvarstår.",
+                                                   "created_at": "2026-11-06T13:40:00Z"}], [ja]),
                 ("svar i annan tråd", [fynd, {**svar, "in_reply_to_id": 3}], [ja]),
                 ("människas fynd", [{**fynd, "user": {"type": "User"}}, svar], [ja]),
                 ("ett till, obesvarat", [fynd, svar, {**fynd, "id": 4}], [ja]),
@@ -760,15 +765,21 @@ class BkA(unittest.TestCase):
 
     def test_lagesbeskrivning_ar_inget_nej(self):
         ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
-        for text in ("#575 är öppen, ej mergad, ej utkast. Head " + HEAD[:8], "PR:en är inte mergad. " + HEAD[:8]):
+        for text in ("#575 är öppen, ej mergad, ej utkast och mergeable på `%s`." % HEAD,
+                     "#575 är öppen, ej mergad, ej utkast och mergeable på `%s`.\n\nDet styrker ingen rätt att merga." % HEAD):
             with self.subTest(text=text):
                 lage = self.kommentar(text, tid="2026-11-06T13:30:00Z")
                 self.assertIsNotNone(self.granskning(lage, self.kommentar(ja)))
                 # Efter jaet upphäver den fortfarande, tills granskaren säger ja igen.
                 self.assertIsNone(self.granskning(self.kommentar(ja, tid="2026-11-06T13:00:00Z"), lage))
         for text in ("Får inte mergas. ", "Ska ej vara mergad i dag. ", "Merga inte. ", "Den är ej mergad och ska inte mergas. ",
-                     "Den är öppen, ej mergad. UNDERKÄNN. "):
+                     "Den är öppen, ej mergad. UNDERKÄNN. ", "Vänta med att merga: #570 är inte mergad. ",
+                     "PR:en är inte mergad och får inte bli det förrän felet är rättat. ",
+                     "PR:en är ej mergad och ska inte heller bli det. ", "Kan mergas när #570, som är ej mergad, är inne. ",
+                     "#575 är öppen, ej mergad. Stoppa den. ", "PR:en är inte mergad. ",
+                     "Vänta med att merga: #570 är öppen, ej mergad, ej utkast och mergeable. "):
             with self.subTest(text=text):
+                self.assertIsNone(self.granskning(self.kommentar(ja + "\n\n" + text)))
                 self.assertIsNone(self.granskning(self.kommentar(text + HEAD[:8], tid="2026-11-06T13:30:00Z"), self.kommentar(ja)))
 
     def test_lang_kommentar_lases_snabbt(self):
