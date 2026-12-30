@@ -1,0 +1,21 @@
+{
+  "pr": null,
+  "id": "codex-ideko-52-omplanering",
+  "vad": "Idékö 52 (#1540), hantera 516:s råd vid stoppad omplanering.",
+  "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head; granskaren mergar enligt kanon",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/534_omplanering_rad.sql, supabase/rollback/534_omplanering_rad.sql, supabase/migrations/vantar/534.json, tests/db/omplanering_rad_534.sql, tests/test_migration_534.py, docs/zeus/reservationer/migrationer/534.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-omplanering.json, docs/zeus/overlamning/codex-ideko-52-omplanering.md",
+  "klart": "Verifiera omplanering med och utan råd, skydd mot okänd text, rollback och granskning.",
+  "beroenden": [
+    "367",
+    "427",
+    "516",
+    "518"
+  ],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Isolerat funktionsprov på fc139b3 klart. Väntar på provtur och delade provfiler enligt #1243.",
+  "gren": "codex/ideko-52-omplanering-534"
+}

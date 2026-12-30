@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Efter 518 och 519. Behåll 516:s verifierade råd när 367 planerar om en stoppad del. Uppdaterar källkontroller i 427, 456, 496 och 519. Inga nya rättigheter. Kör i transaktion efter X7, grenprov, Advisors och separat versionsbundet drift-ja. Självtest zeus_selftest_insamling_518 3/3, zeus_selftest_nattprov_519 7/7 och zeus_selftest_lage_fraga_496 8/8. Återställ i transaktion med supabase/rollback/534_omplanering_rad.sql före 518 och 519. Befintliga uppdrag kvarstår. Sha256 migration 528e0130cb120bbc3db45b88ec4b821f4049af1d89137123de5c6f933587bdda, återställning 4ad87dbc7fb65900266374201aed62e27883dfceb4f5a0198ec30065dfbb4ac0."
+}
