@@ -1,5 +1,12 @@
 \set ON_ERROR_STOP on
 begin;
+do $$
+begin
+ if (select count(*) from public.zeus_selftest_qa_530() where ok)<>2 then raise exception '530: driftprov'; end if;
+ grant execute on function public.zeus_qa_avstam_530() to anon;
+ if not exists(select from public.zeus_selftest_qa_530() where not ok) then raise exception '530: missad behörighet'; end if;
+ revoke execute on function public.zeus_qa_avstam_530() from anon;
+end $$;
 -- Lokala syntetiska källor för avstämningen. Riktig 375-skrivväg och spärrar.
 alter table public.zeus_rokprov rename to original_rokprov_530;
 alter table public.zeus_byggorder rename to original_order_530;

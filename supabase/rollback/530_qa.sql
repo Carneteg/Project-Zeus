@@ -8,4 +8,5 @@ begin
     end if;
   end if;
 end $$;
+drop function public.zeus_selftest_qa_530();
 drop function public.zeus_qa_avstam_530();

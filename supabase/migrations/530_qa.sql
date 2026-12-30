@@ -58,3 +58,19 @@ begin
     perform cron.schedule('zeus-qa-530','12 5,7 * * *','select public.zeus_qa_avstam_530()');
   end if;
 end $$;
+
+-- Läsprov för driftflödet. Ingen avstämning eller skrivning av rollhändelser.
+create function public.zeus_selftest_qa_530() returns table(test text, ok boolean, detalj text)
+language sql stable set search_path = pg_catalog, public, pg_temp as $$
+  select '530 rätt version och låst sökväg'::text,
+    coalesce((select md5(p.prosrc)='1a5fff3b664faeb2ebabc7c119df51e1' and not p.prosecdef
+      and 'search_path=pg_catalog, public, pg_temp'=any(p.proconfig)
+      from pg_proc p where p.oid=to_regprocedure('public.zeus_qa_avstam_530()')),false),
+    'Kontroll av installerad QA-funktion'::text
+  union all
+  select '530 API-roller saknar körbehörighet',
+    coalesce(bool_and(not has_function_privilege(r, 'public.zeus_qa_avstam_530()', 'execute')),false),
+    'anon, authenticated och service_role'
+  from unnest(array['anon','authenticated','service_role']) roller(r)
+$$;
+revoke all on function public.zeus_selftest_qa_530() from public, anon, authenticated, service_role;
