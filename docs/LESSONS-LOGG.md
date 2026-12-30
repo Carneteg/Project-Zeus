@@ -1795,3 +1795,11 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   grönt, och databaskedjan föll. Lägg uppföljningen ett dygn bort, eller ställ klockan i provet.
 - Ett klockfel går att visa på minuter: en egen kastbar Postgres 16 startad med `faketime` på felets klockslag, en kopia av provets
   driftlika bas, och provet före och efter rättningen.
+
+## 2026-12-30: mergevakten läste en ersatt G0-körning som röd (idékö 56)
+- G0-provet avbryter sin egen äldre körning, precis som Kontrakt. Varje workflow med `cancel-in-progress` behöver samma
+  bevis: orsaken i annotationen och en nyare helt grön svit på samma head. Det gav falsklarm på #1746, #1790, #1834, #1849 och #1850.
+- Försök inte tolka fri text för att bli av med ett falsklarm. Två regler (lägesrapporten "ej mergad" och ett besvarat
+  robotfynd, båda från #1891) föll i två granskningsrundor, eftersom verkliga nej också försvann. Skriv lägesrapporter på #1243
+  och aldrig på en PR som väntar på merge. Ett robotfynd märkt high larmar även när det är fel.
+- Säg inte "inget larm" direkt efter en merge. Databasen prövar vid nästa svep, upp till en kvart senare.
