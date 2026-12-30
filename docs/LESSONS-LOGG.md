@@ -1801,5 +1801,8 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 ## 2026-12-30: ersatt körning kräver rätt PR och rätt tidsordning (rättar #1894)
 - Codex hittade två fall som #1894 godkände fel: en grön körning för en annan PR på samma head, och en grön körning som var
   klar innan den avbrutna startade. Högre id är ingen tidsordning, och en check run säger inte vilken PR den hör till.
+- Första rättningen föll i sin tur på samma sak: PR:er byter head, `/commits/{sha}/pulls` visar inte stängda PR:er från andra
+  grenar (#1736/#1738), och `pull_requests` på en check run visar öppna PR:er nu, inte den körningen gällde (#1790).
+  Svitens `head_branch` och tiden då en annan PR på grenen var öppen är det som går att lita på.
 - Ett slumpprov mot ett eget facit hittar bara fel i sådant som facit känner till. Granska därför också vilka antaganden
   regeln och facit delar: identitet, tidsordning och källa.

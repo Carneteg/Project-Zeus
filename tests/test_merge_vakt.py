@@ -207,7 +207,7 @@ def bk_a_svar(andra=None):
     svar = {
         ("GET", GH + "/commits/" + SHA + "/pulls"): (200, [pr(575)]),
         ("GET", GH + "/pulls/575"): (200, {"number": 575, "merged_by": {"login": "Carneteg"}, "merge_commit_sha": SHA,
-                                          "head": {"sha": HEAD, "ref": "claude/x"}, "commits": 3, "changed_files": 2,
+                                          "head": {"sha": HEAD, "ref": "claude/x", "repo": {"full_name": v.REPO}}, "commits": 3, "changed_files": 2,
                                           "merged_at": "2026-11-06T15:00:00Z"}),
         ("GET", GH + "/commits/" + SHA): (200, {"sha": SHA, "parents": [{"sha": FORALDER}],
                                                "commit": {"message": "Cockpit: ny ruta (#575)\n\n* steg 1\n* steg 2"},
@@ -221,9 +221,11 @@ def bk_a_svar(andra=None):
             {"name": name, "id": i+1, "head_sha": HEAD, "app": {"id": 15368},
              "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
             for i, name in enumerate((*v.kvalitet.REQUIRED, v.kvalitet.ANALYS))]}),
-        ("GET", GH + "/commits/" + HEAD + "/pulls?per_page=100&page=1"): (200, [{"number": 575, "head": {"sha": HEAD}}]),
+        ("GET", GH + "/commits/" + HEAD + "/check-suites?per_page=100&page=1"): (200, {"check_suites": [
+            {"id": i, "head_branch": "claude/x"} for i in range(1, 30)]}),
         ("GET", GH + "/pulls?state=all&head=Carneteg%3Aclaude%2Fx&per_page=100&page=1"): (200, [
-            {"number": 575, "head": {"sha": HEAD}}, {"number": 400, "head": {"sha": "c" * 40}}]),
+            {"number": 575, "head": {"sha": HEAD}}, {"number": 400, "head": {"sha": "c" * 40},
+             "created_at": "2026-11-01T09:00:00Z", "closed_at": "2026-11-02T09:00:00Z"}]),
         ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
             {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
         ("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [
@@ -550,32 +552,56 @@ class BkA(unittest.TestCase):
 
     def test_annan_pr_med_samma_head_ger_inget_undantag(self):
         # Codex 30/12: en grön körning för #576 får inte ersätta den avbrutna för #575 på samma head.
-        per_commit = ("GET", GH + "/commits/" + HEAD + "/pulls?per_page=100&page=1")
+        # Granskningen av #1896: PR:er byter head, och en stängd PR på en annan gren syns inte via commiten (#1736/#1738).
+        sviter = ("GET", GH + "/commits/" + HEAD + "/check-suites?per_page=100&page=1")
         per_gren = ("GET", GH + "/pulls?state=all&head=Carneteg%3Aclaude%2Fx&per_page=100&page=1")
-        egen, annan = ({"number": n, "head": {"sha": HEAD}} for n in (575, 576))
+
+        def pa_gren(skapad, stangd, sha=HEAD):
+            return {per_gren: (200, [{"number": 575, "head": {"sha": HEAD}, "created_at": "2026-11-06T13:00:00Z"},
+                                     {"number": 576, "head": {"sha": sha}, "created_at": skapad, "closed_at": stangd}])}
+
+        def grenar(**andra):
+            return {sviter: (200, {"check_suites": [{"id": i, "head_branch": andra.get("s%d" % i, "claude/x")}
+                                                    for i in range(1, 30) if andra.get("s%d" % i, "x")]})}
+        fork = json.loads(json.dumps(bk_a_svar()[("GET", GH + "/pulls/575")]))
+        fork[1]["head"]["repo"]["full_name"] = "annan/Project-Zeus"
         g0 = self.svit(11, 200) + self.g0(20, 300, "cancelled") + self.g0(21, 400)
         kontrakt = self.svit(10, 100, self.VANTADE) + self.svit(11, 200)
+        roda = (("ersättaren på annan gren", grenar(s21="claude/y", s11="claude/y")),
+                ("den avbrutna på annan gren", grenar(s20="claude/y", s10="claude/y")),
+                ("sviten saknas", grenar(s21=None, s11=None)),
+                ("sviterna oläsbara", {sviter: (403, {})}),
+                ("PR-listan oläsbar", {per_gren: (403, {})}),
+                ("annan PR öppen på grenen", pa_gren("2026-11-06T13:30:00Z", None)),
+                ("annan PR öppen, har bytt head", pa_gren("2026-11-06T13:30:00Z", None, "d" * 40)),
+                ("annan PR stängd under körningarna", pa_gren("2026-11-06T13:30:00Z", "2026-11-06T14:00:00Z")),
+                ("fork", {("GET", GH + "/pulls/575"): (200, fork[1])}))
+        # #1790: en senare PR på samma gren rör inte de gamla körningarna, och pull_requests visar bara öppna PR:er.
+        grona = (("ingen annan", {}), ("skapad efteråt", pa_gren("2026-11-07T08:00:00Z", None)),
+                 ("stängd innan", pa_gren("2026-11-05T08:00:00Z", "2026-11-06T09:00:00Z")))
         for sort, runs, annot in (("G0", g0, {self.G0: [self.G0_ERSATT]}), ("Kontrakt", kontrakt, None)):
-            self.assertEqual(self.lage(runs, annot)["ci"], "gron")
-            with self.subTest(sort=sort, fall="via pull_requests"):
-                nya = [{**r, "pull_requests": [{"number": 576}]} if r["id"] in (200, 400) else r for r in runs]
-                self.assertEqual(self.lage(nya, annot)["ci"], "rod")
-                nya = [{**r, "pull_requests": [{"number": 575}]} for r in runs]
-                self.assertEqual(self.lage(nya, annot)["ci"], "gron")
-            for namn, andra in (("via commiten", {per_commit: (200, [egen, annan])}),
-                                ("via grenen", {per_gren: (200, [egen, annan])}),
-                                ("egen saknas", {per_commit: (200, []), per_gren: (200, [])}),
-                                ("oläsbart", {per_commit: (403, {})})):
-                with self.subTest(sort=sort, fall=namn):
-                    a = self.lage(runs, annot, andra)
-                    self.assertEqual(a["ci"], "rod")
-                    self.assertNotIn("ci_undantag", a)
+            runs = [{**r, "pull_requests": [{"number": 577, "head": {"sha": "d" * 40}}]} for r in runs]
+            for ci, fall in (("rod", roda), ("gron", grona)):
+                for namn, andra in fall:
+                    with self.subTest(sort=sort, fall=namn):
+                        a = self.lage(runs, annot, andra)
+                        self.assertEqual((a["ci"], "ci_undantag" in a), (ci, ci == "gron"))
+
+    def test_kontrakt_som_ersatts_kraver_ratt_tidsordning(self):
+        gammal = self.svit(10, 100, self.VANTADE)
+        for namn, tider in (("klar före den avbrutna startade", ("2026-11-06T13:40:00Z", "2026-11-06T13:50:00Z")),
+                            ("startade innan den avbrutna var slut", ("2026-11-06T13:59:59Z", "2026-11-06T14:10:00Z")),
+                            ("saknar starttid", (None, "2026-11-06T14:10:00Z")),
+                            ("klar samma sekund som mergen", ("2026-11-06T14:01:00Z", "2026-11-06T15:00:00Z"))):
+            with self.subTest(namn):
+                ny = self.svit(11, 200, started_at=tider[0], completed_at=tider[1])
+                self.assertNotIn("ersatt", self.lage(gammal + ny).get("ci_undantag", {}))
 
     def test_ersatta_jobbet_finns_i_ett_enda_workflow(self):
         # Jobbet känns igen på namnet. Ett namnbyte, eller samma namn i ett annat workflow, ska märkas här.
         texter = {f.name: f.read_text(encoding="utf-8") for f in (REPO / ".github" / "workflows").glob("*.y*ml")}
         for namn, grupp in v.ERSATTS_AV_SIG_SJALVA.items():
-            filer = [f for f, t in texter.items() if "name: " + namn in t]
+            filer = [f for f, t in texter.items() if re.search(r"name: *[\"']?" + re.escape(namn), t)]
             self.assertEqual(len(filer), 1, (namn, filer))
             self.assertIn("group: " + grupp.replace("%d", "${{ github.event.pull_request.number }}"), texter[filer[0]])
 
