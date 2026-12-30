@@ -5,10 +5,13 @@
 
 **Gren:** `claude/project-thread-jlf78m`, migration 514.
 
-**Gjort:** `cloud/provare.py` (provet), inkopplingen i `cloud/projektpr.py`, spärren `provarloop.aktiv` (av). Beskrivning,
+**Gjort:** `cloud/provare.py` (provet), inkopplingen i `cloud/projektpr.py`, spärren `provarloop.aktiv` (på sedan 2026-12-29). Beskrivning,
 mätvärden och begränsningar: [KRAVPROV.md](../KRAVPROV.md), avsnittet 514.
 
-**Ordning framåt**
+**Läge 2026-12-29:** punkterna nedan är klara. 514 och 523 är i drift och spärren är på sedan 07:50 UTC (Tobias ja).
+Följs upp: den första riktiga delen som provas, särskilt en med formulär.
+
+**Ordningen som följdes**
 
 1. #1807 är inne i main (`9fd2fd53`, 2026-12-27). Ingen drift: utan 514 i databasen finns inte spärren, och inget prov körs.
 2. Rättningen av de två fynden från runda 4 (falskt ja och falskt nej) läggs in, **före påslag**.

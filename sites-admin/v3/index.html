@@ -2193,6 +2193,12 @@ body[data-vy="idag"] .innehall h1{margin-bottom:32px}
 .idag-betyder .nej{color:light-dark(#8c2f38,#ffb3b3)}
 .idag-betyder .utan{color:var(--dampad);font-weight:500}
 .idag-betyder .rad{color:light-dark(#8a4f00,#f0b56b)}
+.idag-inlagg{background:var(--yta);border:1px solid var(--kant);border-radius:14px;padding:18px 24px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.idag-inlagg h2{margin:0;font-size:18px;line-height:1.3;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-inlagg ul{list-style:none;margin:0;padding:0}
+.idag-inlagg li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;min-height:44px;padding:8px 0;border-top:1px solid var(--kant)}
+.idag-inlagg li>span{flex:1 1 260px;min-width:0}
+.idag-inlagg small{display:block;color:var(--dampad)}
 .idag-knappar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .idag-kort button{margin:0;min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text-2);box-shadow:none;font:500 16px/1.2 var(--font);cursor:pointer}
 .idag-kort button:hover:not(:disabled){background:var(--yta-2)}
@@ -4223,7 +4229,7 @@ function ktTyp(r,a){
  if((m=/^Skyddad merge: #(\d+)\s+(.*)$/s.exec(rub))){
   const titel=ktPrTitel(m[2]),risk=(/riskklass\s+(\w+)/i.exec(fk)||[])[1]||'',regler=/^Zeus regler|^Tillstånd/.test(titel);
   const vantarKvalitet=/väntar på giltigt kvalitetsbevis/i.test(vj);
-  return {typ:'skyddad',rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
+  return {typ:'skyddad',titel,vantarKvalitet,rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
    varfor:regler?'Ändringen rör Zeus regler, och sådana får bara ändras med ditt ja.':risk==='kritisk'?'Ändringen räknas som hög risk, så den får bara gå in med ditt ja.':'Den här ändringen får bara gå in med ditt ja.',
    // Databasens rekommendation är neutral (läs och avgör själv), så klartexten är det också.
    rek:vantarKvalitet?'Läs vad ändringen gör och svara. Lägg inte in den förrän Kommandobryggan visar att den är provad.':'Läs vad ändringen gör och svara Ja om du godkänner den.',
@@ -4578,6 +4584,10 @@ async function vantarLasTabell(namn,fraga,giltig){
   return {data};
  }catch{return {fel:namn+' kunde inte läsas'};}
 }
+// Tobias 2026-12-29 (ärende 1720): en skyddad merge är en rad med länk till GitHub, utan Ja och Nej. Ett svar lägger
+// inte in ändringen, det gör han själv på GitHub. Frågan i databasen är kvar: mergevakten (316) läser ett ja som gavs före mergen.
+const vantarArMerge=a=>typeof a?.bunt==='string'&&a.bunt.startsWith('cockpit272:');
+const VANTAR_MERGE_GOR='Läs ändringen och lägg in den på GitHub. Vill du inte ha den stänger du den där. Inget svar behövs här.';
 // Läser alla källor parallellt. Varje källa är {data} eller {fel}; en källa som fallerar stoppar inte de andra.
 // Ägarfrågorna läses som alla väntande frågor, så att de inte behöver vänta på kön.
 async function vantarLas(){
@@ -4609,6 +4619,10 @@ function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
 }
 // Var frågan besvaras i dag (samma platser som Beslutskön länkar till).
 function vantarKoAtgard(r,a){
+ if(r.kalla==='agarbeslut'&&vantarArMerge(a)){
+  const pr=vantarMergePr(a);
+  return {text:VANTAR_MERGE_GOR,lankar:pr?[{text:'Öppna på GitHub',url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[]};
+ }
  if(r.kalla==='agarbeslut'){
   const pr=Number.isInteger(a?.pr_nummer)&&a.pr_nummer>0?a.pr_nummer:null;
   return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.fragat_av==='driftfraga'?' Säger du ja installerar Claude exakt den här versionen, men inte direkt.':a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
@@ -4661,7 +4675,7 @@ function vantarBild(k,nu=Date.now(),kalla){
    const atgard=vantarKoAtgard(r,a);
    rader.push({...kl,id:'ko-'+r.id,kalla:KALLA[r.kalla]||r.kalla,niva:r.niva,projekt:r.projekt?String(r.projekt).split(':')[0]:null,
     rubrik:r.rubrik,beskrivning:text(r.beskrivning),prioritet:r.prioritet,tid:r.skapad_at,forfaller:r.forfaller_at,belopp:r.belopp_sek,
-    gor:atgard.text,ja:text(a?.vid_ja),nej:text(vidNejText(a?.vid_nej)),lankar:atgard.lankar});
+    gor:atgard.text,ja:vantarArMerge(a)?'':text(a?.vid_ja),nej:vantarArMerge(a)?'':text(vidNejText(a?.vid_nej)),lankar:atgard.lankar,merge:vantarArMerge(a)});
   }
   for(const a of agar.values())if(typeof a.bunt==='string')koBunt.add(a.bunt);
   satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Idag visar hela frågan.',
@@ -4871,7 +4885,7 @@ function vantarHtml(b,insyn=false){
  else h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+vantarDriftGrupp(beslut)+'</div>'
   :'<p class="tom vantar-tom">'+(b.komplett?'Inget väntar på dig just nu.':'Inget beslut hittades i de källor som gick att läsa. Läsfelen står ovan.')+'</p>')+'</section>';
  h+='<details class="kort vantar-hanteras"'+(insyn?' open':'')+'><summary>Zeus och assistenterna hanterar ('+esc(String(hanteras.length))+')</summary>'
-  +'<p class="dampad">Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.</p>'
+  +'<p class="dampad">Det här är procedur och teknik, för insyn. '+(hanteras.some(r=>r.merge)?'Bara raderna med länk till GitHub är dina: de ändringarna lägger du själv in där.':'Du behöver inte göra något.')+'</p>'
   +(b.inaktuellt?'<p class="dampad vantar-inaktuell">'+esc(b.inaktuellt)+'</p>':'')
   +(hanteras.length?'<div class="vantar-lista">'+hanteras.map(vantarRad).join('')+'</div>':'<p class="dampad">Inget just nu.</p>')+'</details>';
  if(b.kommer?.length)h+='<section class="vantar-kommer"><h2>Kommer · räknas inte</h2><p class="dampad">Väntar inte på dig än: frågan har inte kommit till Idag.</p><div class="vantar-lista">'+b.kommer.map(vantarRad).join('')+'</div></section>';
@@ -8358,7 +8372,7 @@ async function ideGodkann(form){
  if(!kriterier||designref!==null&&(!/^https:\/\/\S+$/.test(designref)||designref.length>2000))return fel('Ange 3–5 olika produktprov om Styrelsens förslag behöver kompletteras. Designreferensen är valfri och ska vara en https-länk.');
  const args={p_ide:row.ide_id,p_board_sha:row.board_sha,p_budget_bygge_sek:b[0],p_budget_verktyg_sek:b[1],p_budget_annonser_sek:b[2],p_budget_utskick_sek:b[3],p_mandat:mandat,p_acceptanskriterier:kriterier,p_designreferens:designref,p_kommentar:ideVarde(form,'kommentar')||null};
  const total=b.reduce((a,c)=>a+c,0);
- const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Bygg '+row.titel+' för högst '+kr(total)+'?\nDitt ja gäller också baslinjen (Proceed), avsikten och byggplanen så länge planen ryms i budgeten. Mer pengar, en annan målgrupp eller större omfattning frågas igen.\nTotal budget: '+kr(total)+'\nMandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg och mer pengar som budgethöjning.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
+ const fraga=(IDE_MOT.includes(row.board_kod)&&!ideAgarBeslut(row)?'Styrelsen rekommenderar '+row.board_kod+'. Du godkänner ändå.\n\n':'')+'Bygg '+row.titel+' för högst '+kr(total)+'?\nDitt ja gäller också baslinjen (Proceed) och avsikten. Byggplanen godkänner du själv. Mer pengar, en annan målgrupp eller större omfattning frågas igen.\nTotal budget: '+kr(total)+'\nMandatet låses vid godkännandet; nya handlingar läggs till som mandattillägg och mer pengar som budgethöjning.\nBygge: '+kr(b[0])+'\nVerktyg: '+kr(b[1])+'\nAnnonser: '+kr(b[2])+'\nUtskick: '+kr(b[3])
   +'\nMandat: '+(mandat.map(x=>IDE_MANDAT[x]).join(', ')||'inga externa handlingar')+'\nAcceptanskriterier (låses):\n'+kriterier.map((k,n)=>(n+1)+'. '+k).join('\n')+(designref?'\nDesignreferens: '+designref:'')+'\nVersion '+row.board_version+' · '+row.board_sha;
  const r=await ideSkriv({rpc:'zeus_ide_godkann_kriterier',args,argsSchema:IDE_V3.godkannArgs,svarSchema:IDE_V3.godkannSvar,fraga,
   kontroll:d=>d.ide_id===row.ide_id&&d.status==='godkand'&&Math.abs(d.budget_sek-total)<=0.001&&JSON.stringify([...d.mandat].sort())===JSON.stringify([...mandat].sort()),
@@ -11574,7 +11588,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f?.dataset?.tradForm)
 //    Codex läser och svarar på den. Skrivningen kräver bekräftelse, args och svar prövas mot
 //    kontrakten, och ett obekräftat svar låser fältet tills sidan har laddats om.
 const KARTA={
- migration:'524',
+ migration:'527',
  datum:'2026-12-29',
  // Varje kort: k (nyckel), rubrik, text (vad kortet är), atgarder (vad du kan göra: t text, h länk, n räknare
  // 'ko' eller 'felko'), kalla (vilken data som avgör läget, se kartaKortLage), exempel (för Säg till Codex)
@@ -13053,7 +13067,8 @@ function pcNotisKo(ko){
  const nya=ko.filter(r=>!pcSedda.has(r.id));
  for(const id of ids)pcSedda.add(id);
  if(!nya.length||!pcNotisPa())return 0;
- try{const n=new Notification(nya.length===1?'Nytt beslut i Kommandobryggan':nya.length+' nya beslut i Kommandobryggan',{body:String(nya[0].rubrik||'').slice(0,120),tag:'zeus-beslut'});n.onclick=()=>{try{window.focus?.();}catch{}location.hash='#idag';};}catch{return 0;}
+ const beslut=nya.filter(r=>!/^Skyddad merge: #/.test(r.rubrik||''));
+ try{const n=new Notification(!beslut.length?'Ändring att lägga in på GitHub':beslut.length===1?'Nytt beslut i Kommandobryggan':beslut.length+' nya beslut i Kommandobryggan',{body:String((beslut[0]||nya[0]).rubrik||'').slice(0,120),tag:'zeus-beslut'});n.onclick=()=>{try{window.focus?.();}catch{}location.hash='#idag';};}catch{return 0;}
  return nya.length;
 }
 document.addEventListener('click',e=>{const b=e.target?.closest?.('[data-pc-notis]');if(b)pcNotisSatt(b.dataset.pcNotis==='pa');if(e.target?.closest?.('[data-pc-fler]')){pcHl.visa+=PC_STEG;pcRitaHandelser();}});
@@ -14953,7 +14968,7 @@ function ckAtgardsbild(d,snapshot,now=Date.now()){
    const ready=m.kallor_ok&&m.redo&&m.ci==='gron'&&(m.granskning==='klar'||m.granskning==='saknas')&&m.agare_kravs===true;
    if(!ready){grupp='vantar';blockerare='Nödvändiga kontroller är inte klara';ansvarig='Zeus';}
    else if(approved){knapp={text:'Öppna granskad PR · giltigt ja finns',url:m.lank};}
-   else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Läs underlag och ta beslut',url:'#idag'};}
+   else if(exact&&q.status==='vantar'&&koIds.has(q.id)){knapp={text:'Lägg in på GitHub',url:m.lank};nasta='Läs ändringen och lägg in den på GitHub. Inget svar behövs här.';}
    else{grupp='vantar';ansvarig='Zeus';saknas=true;blockerare='Saknat eller osynkat köärende';nasta='Zeus säkerställer ett svarbart kort eller verifierar tidigare godkännande. Inget antaget ja.';}
   }
   if(m?.beslut_id)brukade.add(m.beslut_id);
@@ -16981,8 +16996,8 @@ function psNuHtml(d,lr){
  return h(t);
 }
 const godkant=d=>d.forslag.data.find(f=>f.status==='godkand')||null;
-// Nästa steg när ingen plan finns, med databasens regler (433 och 505). En plan som följer det godkända förslaget kan
-// Zeus godkänna själv, så texten lovar ingen fråga om planen. Är alla krav byggda och har ägaren satt ett nytt mål efter
+// Nästa steg när ingen plan finns, med databasens regler (433 och 505). Medan 527 är i drift godkänner
+// ägaren varje plan själv. Är alla krav byggda och har ägaren satt ett nytt mål efter
 // sitt senaste ja eller nej skriver Zeus ett nytt förslag först.
 function psUtanPlan(d,f,m){
  const g=godkant(d),nytt=[['Nytt produktförslag','Du får frågan om förslaget innan Zeus planerar bygget.']];
@@ -16993,7 +17008,7 @@ function psUtanPlan(d,f,m){
  const byggda=d.byggt.data.filter(o=>Date.parse(o.created_at)>=Date.parse(g.besvarad_at)).flatMap(o=>Array.isArray(o.klart_nar)?o.klart_nar:[]).map(x=>String(x).toLowerCase());
  const klart=krav.length>0&&krav.every(k=>k&&byggda.some(x=>x.includes(k)));
  if(klart&&m?.kalla==='agare'&&Date.parse(m.skapad_at)>svarad)return nytt;
- return [['Ny byggplan','Följer den förslaget du har godkänt bygger Zeus direkt. Annars får du frågan.']];
+ return [['Ny byggplan','Zeus skriver planen. Inget byggs förrän du har godkänt den.']];
 }
 // Det som kommer: den godkända planens delar som inte är byggda, annars förslaget och planen som ägaren får svara på,
 // därefter stegen i ägarens egen målbeskrivning som ingen färdig plan har byggt. Importens automatiska steg visas inte.
@@ -17001,9 +17016,9 @@ function psKommer(d){
  if(d.planer.fel||d.byggt.fel||d.forslag.fel||d.mal.fel)return null;
  const ut=[],f=d.forslag.data[0],m=d.mal.data[0],plan=d.planer.data.find(p=>p.status==='godkand'),vantar=d.planer.data.find(p=>p.status==='forslag');
  if(plan)for(const x of plan.delar){if(!d.byggt.data.some(o=>o.plan_id===plan.id&&o.del_nr===x.nr))ut.push([pjKort(x.titel)||'Byggdel utan namn','Ingår i den godkända planen.']);}
- else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan. Följer den förslaget bygger Zeus direkt, annars får du frågan.']);
+ else if(f?.status==='forslag')ut.push(['Du svarar på produktförslaget','Efter ditt ja skriver Zeus en byggplan. Inget byggs förrän du har godkänt den.']);
  else if(vantar)ut.push(['Du svarar på byggplanen','Inget byggs förrän du har godkänt den.']);
- else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner förslaget. Följer planen det bygger Zeus direkt, annars får du frågan.']);
+ else if(f?.status==='andring')ut.push(['Nytt förslag och byggplan','Du godkänner förslaget och sedan planen. Inget byggs förrän du har godkänt båda.']);
  else ut.push(...psUtanPlan(d,f,m));
  // Efter ägarens nej, utan ett äldre godkänt förslag, planerar Zeus inget mer. Då lovas inga steg heller.
  if(f?.status==='avslagen'&&!plan&&!vantar&&!godkant(d))return ut;
@@ -18485,9 +18500,10 @@ function idagRita(fokus){
  if(!kalla)h+='<p class="idag-not" role="alert">Zeus läge kunde inte läsas, så antalet beslut är okänt, inte noll. Uppdatera sidan.</p>';
  if(rader===null)h+='<p class="idag-not" role="alert">Besluten kunde inte listas här. Öppna Ärenden nedan.</p>';
  else{
-  h+=rader.map(r=>idagKortHtml(r,inteNu)).join('');
+  h+=rader.filter(r=>!r.merge).map(r=>idagKortHtml(r,inteNu)).join('');
   if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna Ärenden nedan.</p>';
   const ovriga=idagOvriga(b),oraknade=idagOraknade(b);
+  h+=idagInlaggHtml(b);
   if(oraknade.length)h+='<p class="idag-not" role="status">'+(oraknade.length===1?'Frågan nedan':'Frågorna nedan')+' har inte räknats än.</p>'+oraknade.map(r=>idagKortHtml(r,inteNu)).join('');
   if(ovriga.length)h+='<details class="idag-ovriga" id="idagOvriga"><summary data-idag-fokus="ovriga">'+(ovriga.length===1?'En fråga till som inte räknas':ovriga.length+' frågor till som inte räknas')+' som ditt beslut</summary><p class="idag-not">Zeus och assistenterna sköter dem. Du kan svara om du vill.</p>'+ovriga.map(r=>idagKortHtml(r,inteNu)).join('')+'</details>';
   if(b.fel?.length)h+='<p class="idag-not" role="status">En eller flera källor kunde inte läsas, så listan kan sakna något.</p>';
@@ -18651,7 +18667,19 @@ function idagKortHtml(r,inteNu=idagInteNuLas()){
 }
 // Frågor i kön som källan inte räknar som ägarens beslut (skyddade merger, tekniska frågor) eller inte har hunnit räkna.
 // De går att besvara på Idag under besluten, med samma kort och spärrar: de som Zeus sköter hopfällda, de oräknade öppet.
-const idagOvriga=b=>(b?.hanteras||[]).filter(r=>/^ko-/.test(r.id)),idagOraknade=b=>(b?.beslut||[]).filter(r=>r.osaker&&/^ko-/.test(r.id));
+const idagOvriga=b=>(b?.hanteras||[]).filter(r=>/^ko-/.test(r.id)&&!r.merge),idagOraknade=b=>(b?.beslut||[]).filter(r=>r.osaker&&/^ko-/.test(r.id)&&!r.merge);
+// Ändringar som bara Tobias får lägga in: en rad per ändring med länk till GitHub, utan svarsknappar och utan att räknas
+// (Tobias 2026-12-29, ärende 1720). Raden står öppet, så att en väntande inläggning inte missas.
+const idagInlagg=b=>[...(b?.beslut||[]),...(b?.hanteras||[])].filter(r=>r.merge);
+function idagInlaggHtml(b){
+ const rader=idagInlagg(b);if(!rader.length)return '';
+ return '<section class="idag-inlagg" id="idagInlagg" aria-labelledby="idagInlaggRubrik"><h2 id="idagInlaggRubrik">Väntar på att du lägger in på GitHub</h2>'
+  +'<p class="idag-not">'+esc(VANTAR_MERGE_GOR)+' Raden försvinner när Zeus har läst att ändringen är inlagd eller stängd, oftast inom en timme.</p><ul>'
+  +rader.map(r=>{
+   const id=/^ko-(.+)$/.exec(r.id)?.[1],a=beslutVid.get(id)?.rad,k=beslutKlartext({kalla:'agarbeslut',rubrik:r.rubrik,beskrivning:r.beskrivning},a),lank=r.lankar.find(l=>/^https:/.test(l.url)),nr=vantarMergePr(a);
+   return '<li><span>'+esc((k.titel||k.rubrik)+(nr?' (nr '+nr+')':''))+(k.vantarKvalitet?'<small>Zeus har inget fullständigt provbevis för den. Läs granskningen innan du lägger in den.</small>':'')+'</span>'
+    +(lank?'<a class="idag-lank" href="'+esc(lank.url)+'" target="_blank" rel="noopener noreferrer">'+esc(lank.text)+'</a>':'<span>Länken saknas. Fråga Claude.</span>')+'</li>';}).join('')+'</ul></section>';
+}
 const idagRad=id=>[...(idagData?.b?.beslut||[]),...idagOvriga(idagData?.b)].find(x=>x.id===id);
 // Ifyllda formulär per kort och version, så att de finns kvar efter Inte nu och Ångra. De kastas när frågan har lämnat kön
 // (vyIdag), och en ny version av beställningen börjar alltid tom.
@@ -19024,7 +19052,7 @@ function pfoGodkannHinder(f,obesvarade){
 // 466: frågorna plan466_N stoppar planeringen tills de är besvarade, och då väntar också en ny version.
 const pfoAndraVantar=n=>n>0?' Zeus kan vänta med den nya versionen tills du har svarat på '+(n===1?'frågan':'frågorna')+' i projektet.':'';
 // Vad som gäller när förslaget inte går att svara på, i stället för knapparna.
-// 433 kan godkänna en plan som följer förslaget utan att fråga, så texten lovar inget plankort. Ett tillägg (143) läses av
+// Medan 527 är i drift svarar ägaren på varje plan; utan 527 kan 433 godkänna en plan som följer förslaget. Ett tillägg (143) läses av
 // nästa planering, och då går planen till ägaren.
 const PFO_LAST={godkand:'Förslaget är godkänt och låst, så det går inte att ändra här. Kommer en byggplan till dig på Idag: svara Nej och skriv vad som ska ändras. Annars skriver du det under Lägg till i projektet i Arbetsrum, så kommer det med i nästa plan.',
  andring:'Zeus har fått din ändring och skriver en ny version. Den kommer till dig på Idag.',
@@ -19311,7 +19339,7 @@ function fibKropp(r){
   +(krav.length?'<div><b>Klart när:</b><ul class="pfo-krav">'+krav.map(k=>'<li>'+esc(pfoText(k))+'</li>').join('')+'</ul></div>':'')
   +(f.tid_dagar!==null&&f.tid_dagar!==undefined?'<p class="dampad">Beräknad tid: '+esc(String(f.tid_dagar))+(Number(f.tid_dagar)===1?' dag':' dagar')+'</p>':'')
   +'<p><a href="'+esc(lank)+'">Läs hela förslaget →</a></p>'
-  +'<p class="vid-ja"><b>Godkänn betyder:</b> förslaget låses och Zeus gör en byggplan. Planen kommer hit för ditt svar när den kräver det.</p>'
+  +'<p class="vid-ja"><b>Godkänn betyder:</b> förslaget låses och Zeus gör en byggplan. Planen kommer hit för ditt svar.</p>'
   +'<p class="vid-nej"><b>Nej betyder:</b> Zeus lägger inget nytt förslag för projektet.</p>'
   +(hinder?'<p role="status">'+esc(hinder+(obesvarade>0?' Väljer du Ändra:'+pfoAndraVantar(obesvarade):''))+'</p>':'')
   +'<form class="pfo-form" data-fib-form data-fib-forslag="'+esc(f.id)+'"><label class="dampad" for="'+esc(rid)+'">Kommentar (krävs för Ändra)</label>'

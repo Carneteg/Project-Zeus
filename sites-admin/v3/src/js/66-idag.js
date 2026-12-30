@@ -255,9 +255,10 @@ function idagRita(fokus){
  if(!kalla)h+='<p class="idag-not" role="alert">Zeus läge kunde inte läsas, så antalet beslut är okänt, inte noll. Uppdatera sidan.</p>';
  if(rader===null)h+='<p class="idag-not" role="alert">Besluten kunde inte listas här. Öppna Ärenden nedan.</p>';
  else{
-  h+=rader.map(r=>idagKortHtml(r,inteNu)).join('');
+  h+=rader.filter(r=>!r.merge).map(r=>idagKortHtml(r,inteNu)).join('');
   if(n!==null&&n>rader.length)h+='<p class="idag-not" role="status">'+esc(String(n-rader.length))+' av besluten kunde inte visas här. Öppna Ärenden nedan.</p>';
   const ovriga=idagOvriga(b),oraknade=idagOraknade(b);
+  h+=idagInlaggHtml(b);
   if(oraknade.length)h+='<p class="idag-not" role="status">'+(oraknade.length===1?'Frågan nedan':'Frågorna nedan')+' har inte räknats än.</p>'+oraknade.map(r=>idagKortHtml(r,inteNu)).join('');
   if(ovriga.length)h+='<details class="idag-ovriga" id="idagOvriga"><summary data-idag-fokus="ovriga">'+(ovriga.length===1?'En fråga till som inte räknas':ovriga.length+' frågor till som inte räknas')+' som ditt beslut</summary><p class="idag-not">Zeus och assistenterna sköter dem. Du kan svara om du vill.</p>'+ovriga.map(r=>idagKortHtml(r,inteNu)).join('')+'</details>';
   if(b.fel?.length)h+='<p class="idag-not" role="status">En eller flera källor kunde inte läsas, så listan kan sakna något.</p>';

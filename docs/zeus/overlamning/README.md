@@ -1,7 +1,7 @@
 # Överlämning per uppdrag
 
 En fil per pågående uppdrag: `<uppdrag-id>.md`, där id är samma som i `RESERVATIONER.json`. Den uppdateras vid varje
-push, så att reserven kan ta över utan chatthistorik (kanon 2026-11-23 i `AGENTS.md`). Filen tas bort i samma PR som
+push, så att reserven kan ta över utan chatthistorik (`ROLLER.md`, "Reserv och överlämning"). Filen tas bort i samma PR som
 gör uppdraget klart, eller när uppdraget stryks.
 
 Mall (håll den kort, högst cirka 20 rader):

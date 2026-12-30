@@ -92,6 +92,12 @@ body[data-vy="idag"] .innehall h1{margin-bottom:32px}
 .idag-betyder .nej{color:light-dark(#8c2f38,#ffb3b3)}
 .idag-betyder .utan{color:var(--dampad);font-weight:500}
 .idag-betyder .rad{color:light-dark(#8a4f00,#f0b56b)}
+.idag-inlagg{background:var(--yta);border:1px solid var(--kant);border-radius:14px;padding:18px 24px;display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere}
+.idag-inlagg h2{margin:0;font-size:18px;line-height:1.3;font-weight:600;letter-spacing:0;color:var(--text)}
+.idag-inlagg ul{list-style:none;margin:0;padding:0}
+.idag-inlagg li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;min-height:44px;padding:8px 0;border-top:1px solid var(--kant)}
+.idag-inlagg li>span{flex:1 1 260px;min-width:0}
+.idag-inlagg small{display:block;color:var(--dampad)}
 .idag-knappar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .idag-kort button{margin:0;min-height:44px;padding:0 18px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--text-2);box-shadow:none;font:500 16px/1.2 var(--font);cursor:pointer}
 .idag-kort button:hover:not(:disabled){background:var(--yta-2)}

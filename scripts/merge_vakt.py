@@ -34,6 +34,19 @@ GRON = {"success", "neutral", "skipped"}
 BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
 ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
+# Utlåtandet från den fristående granskaren (Tobias 2026-12-29: "Nej, granskat räcker"). Ett ja läses smalt, ett nej brett.
+# Ett ja är en rad som börjar med GODKÄNN, med högst "Granskningsrunda 2/3 (…):" eller "Fristående granskning:" före och
+# hela sha:n direkt efter, eller samma rad utan sha som rubrik och sha:n därefter. All annan text är inget ja.
+JA_RAD = re.compile(r"[ #*_`]{0,8}(?:Granskningsrunda \d{1,2}(?:/\d{1,2})?(?: \([^()]{1,160}\))? ?[:.,·]? ?|Bekräftelse av skillnaden: |Fristående (?:delta|kod)?granskning(?:, runda \d{1,2})?[:.] ?)?"
+                    r"[*_`]{0,3}GODKÄNN[*_`.]{0,4}(?: (?:på|för))?(?: exakt)?(?: head)?:? ?[*_`]{0,3}(?:([0-9a-f]{40})(?![0-9a-f])|$)")
+# Granskaren måste själv skriva att inget förbehåll finns. Utan raden är det inget ja, så inget förbehåll behöver kännas igen.
+FORBEHALL = re.compile(r"^[ *_`-]{0,8}Förbehåll:[*_` ]{0,4}inga[.*_` ]{0,4}$", re.M)
+HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
+KORT_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
+NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]{1,5}efter rättning|gäller inte|under förutsättning|förutsatt att|återkalla|dra[rs]? tillbaka"
+                 r"|\bmerga\w*\b[^.\n]{0,40}\b(?:inte|ej|först)\b|\b(?:inte|ej)\b[^.\n]{0,20}\bmerga|\bvillkor\w*[*_` ]{0,4}:"
+                 r"|\b(?:ett|två|tre|kvarstående) blockerande\b|blockerande[^.\n]{0,20}\bkvar"
+                 r"|\bnack\b|\båtgärda\b)|\bÄNDRA\b|^[ #*_`]{0,8}Ändra\b", re.M)
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
@@ -170,7 +183,8 @@ EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
                   "supabase/migrations/246_mergevakt_bk_a.sql", "scripts/kvalitet.py",
                   "scripts/cockpit_atgarder.py", "supabase/migrations/274_riskbaserad_kvalitet.sql",
-                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py", "scripts/ci_databas_behovs.py")
+                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py", "scripts/ci_databas_behovs.py",
+                  "supabase/migrations/533_granskat_racker.sql")
 KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
 # HTML-kommentarer syns inte i den renderade kommentaren; en ACK-rad där räknas inte (en oavslutad till slutet).
 HTML_KOMMENTAR = re.compile(r"<!--.*?(-->|\Z)", re.S)
@@ -780,6 +794,57 @@ def ack(kommentarer, head, merged_at=None):
     return acks[-1], None
 
 
+def _utlatande(k, head):
+    """"ja" för ett fristående GODKÄNN på exakt head, "nej" när kommentaren innehåller ett nej av något slag, annars None."""
+    text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
+    rader = [r.strip() for r in text.split("\n") if r.strip() and not r.lstrip().startswith(">")]
+    lage = (k.get("state") or "").upper()
+    if lage == "CHANGES_REQUESTED" or NEJ.search("\n".join(rader)):
+        return "nej"
+    if lage == "DISMISSED" or "fristående" not in text.lower() \
+            or not FORBEHALL.search("\n".join(rader)):
+        return None
+    for i, rad in enumerate(rader):
+        m = JA_RAD.match(rad)
+        if m:
+            # Rubriken gäller bara överst i kommentaren.
+            sha = m.group(1) or (i < 3 and next(iter(HEL_SHA.findall("\n".join(rader[i + 1:]))), None))
+            return "ja" if sha == head else None
+    return None
+
+
+def fristaende(kommentarer, head, merged_at):
+    """Det senaste fristående GODKÄNN för exakt den mergade headen, eller None när det inte är styrkt.
+
+    Kommentaren ska ha en betrodd författare och vara skriven och senast ändrad före mergen. Jaet måste vara det sista
+    betrodda ordet före mergen: varje senare kommentar som inte själv är ett ja upphäver det, hur den än är skriven.
+    Ett nej upphäver också efter mergen, och ett nej som nämner headen står kvar även om någon annan sedan säger ja."""
+    ja, upphaver = [], []
+    for k in kommentarer:
+        if not isinstance(k, dict) or (k.get("author_association") or "").upper() not in BETRODDA:
+            continue
+        dom, senast = _utlatande(k, head), max(_tid(k), k.get("updated_at") or "")
+        if dom == "ja" and _fore(k, merged_at):
+            ja.append(k)
+        elif dom == "nej" and (
+                k.get("commit_id") == head or any(head.startswith(x) for x in KORT_SHA.findall(k.get("body") or ""))):
+            return None
+        elif dom == "nej" or not senast or not merged_at or _tid(k) < merged_at:
+            upphaver.append(senast)
+    if not ja:
+        return None
+    senaste = max(ja, key=_tid)
+    if any(not tid or tid >= _tid(senaste) for tid in upphaver):
+        return None
+    return {"utfall": "godkand", "head_sha": head, "url": senaste.get("html_url"), "skriven_at": _tid(senaste)}
+
+
+def obligatoriska_grona(runs, merged_at):
+    """De fyra obligatoriska proven gick igenom på headen före mergen, efter att undantagna körningar tagits bort."""
+    return all(any(r.get("name") == namn and r.get("status") == "completed" and r.get("conclusion") == "success"
+                   and "" < (r.get("completed_at") or "") <= merged_at for r in runs) for namn in kvalitet.REQUIRED)
+
+
 def merge_identity(pr, nr, sha):
     """Exact GitHub merge evidence, independent of optional auto qualification.
 
@@ -860,7 +925,9 @@ def bedom(gh, sha, nr, pr):
         skal.append(str(e))
     try:
         filer = gh.alla("/pulls/%d/files" % nr)
+        alla_filer = True
         if pr.get("changed_files") is not None and len(filer) != int(pr["changed_files"]):
+            alla_filer = False
             skal.append("alla ändrade filer kunde inte läsas (%d av %s)" % (len(filer), pr["changed_files"]))
         # Också filerna i själva merge-commiten (det som kom in på main), om de skiljer sig från PR:ens.
         if isinstance(commit, dict):
@@ -915,6 +982,10 @@ def bedom(gh, sha, nr, pr):
             skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
         if k is not None:
             ut['ack_sha'], ut['ack_av'], ut['ack_url'] = head, (k.get('user') or {}).get('login'), k.get('html_url')
+        # Tobias 2026-12-29: granskat och gröna prov räcker, även för filer i C-listan. Databasen (533) avgör; auto rörs inte.
+        granskad = fristaende(kommentarer, head, pr["merged_at"])
+        ut['granskning'] = dict(granskad, obligatoriska=obligatoriska_grona(runs, pr["merged_at"])) \
+            if granskad and alla_filer else None
         ut['kvalitet'] = kvalitet.fran_ci(filer, runs, head, protected=ut['c_lista'],
                                          ci_gron=ut['ci'] == 'gron', blockerande_fynd=blockerare)
         if not kvalitet.giltig(ut['kvalitet'], head):
