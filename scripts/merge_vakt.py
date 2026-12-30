@@ -680,6 +680,8 @@ def ci_lage(runs, statusar):
 ACTIONS_APP = 15368
 DATABASPROV = kvalitet.REQUIRED[3]
 KEDJA = "Databaskedjan, "
+# Jobb -> concurrency-grupp i .github/workflows/zeus-g0-repokvitto.yml.
+ERSATTS_AV_SIG_SJALVA = {"G0 till X6 och planeringsclaim på PG16": "zeus-g0-repokvitto-%d"}
 # Lägesrapporter som mergen själv startar på PR:ens head (pull_request_target closed). De prövar ingen kod.
 MERGEHANDELSER = {"rapportera", "registrera", "vakt"}
 
@@ -733,11 +735,69 @@ def _avbruten(svit, nr, annotationer):
     return bevisat or (vantade and not tyst)
 
 
-def undantagna(runs, head, merged_at, nr, annotationer):
+def _ersatt_svit(svit, senare, grupp, merged_at, annotationer):
+    """True när varje icke-grönt jobb i sviten avbröts av en nyare körning i samma grupp, och den nyaste sviten med
+    samma jobb var helt klar och grön före mergen. Ersättaren måste ha startat när det avbrutna jobbet var slut, eftersom
+    gruppen aldrig kör två samtidigt. Allt annat (provfel, tidsgräns, okänd orsak, saknad tid) ger False."""
+    ersattes = "Canceling since a higher priority waiting request for %s exists" % grupp
+    klara = [r for r in senare if r.get("status") == "completed" and r.get("conclusion") in GRON
+             and "" < (r.get("completed_at") or "") < merged_at]
+    if len(klara) != len(senare) or not {r.get("name") for r in svit} <= {r.get("name") for r in klara}:
+        return False
+    avbrutna = [r for r in svit if r.get("conclusion") not in GRON]
+    for r in avbrutna:
+        if r.get("status") != "completed" or r.get("conclusion") != "cancelled":
+            return False
+        nya = [n for n in klara if n.get("name") == r.get("name")]
+        if any(n["conclusion"] != "success" for n in nya) or not _efter(nya, [r]):
+            return False
+        texter = {a.get("message") for a in annotationer(r["id"]) if a.get("annotation_level") == "failure"}
+        if ersattes not in texter or not texter <= {ersattes, "The operation was canceled."}:
+            return False
+    return bool(avbrutna)
+
+
+def _efter(nya, gamla):
+    """True när varje nytt jobb startade tidigast när vart och ett av de gamla var slut. Högre id är ingen tidsordning."""
+    start, slut = [n.get("started_at") or "" for n in nya], [g.get("completed_at") or "" for g in gamla]
+    return bool(start and slut and all(slut)) and min(start) >= max(slut)
+
+
+def _samma_pr(gh, head, nr, pr):
+    """Ger f(sviter): True när alla körningar i sviterna bevisligen hör till PR nr. Flera PR:er kan ha haft samma head.
+
+    En check run säger inte vilken PR den kom från, och pull_requests visar bara PR:er som är öppna nu. Därför krävs att
+    varje svit kördes på PR:ens egen gren, och att ingen annan PR på samma gren var öppen under körningarna. Saknas en
+    uppgift, eller går den inte att läsa, blir svaret False, så att körningen räknas."""
+    last = {}
+
+    def f(sviter):
+        try:
+            gren = (pr.get("head") or {}).get("ref")
+            if not gren or ((pr["head"].get("repo") or {}).get("full_name") or "").lower() != REPO.lower():
+                return False  # en fork kan ha en gren med samma namn
+            if not last:
+                grenar = {x.get("id"): x.get("head_branch") for x in gh.alla("/commits/%s/check-suites" % head, "check_suites")}
+                andra = [p for p in gh.alla("/pulls?state=all&head=%s" % urllib.parse.quote(
+                    "%s:%s" % (REPO.split("/")[0], gren), safe="")) if p.get("number") != nr]
+                last.update(grenar=grenar, andra=andra)
+            jobb = [r for svit in sviter for r in svit]
+            tider = [r.get(k) or "" for r in jobb for k in ("started_at", "completed_at")]
+            if not all(tider) or any(last["grenar"].get(_svit(r)) != gren for r in jobb):
+                return False
+            return not any((p.get("created_at") or "") <= max(tider) and (p.get("closed_at") or "9") >= min(tider)
+                           for p in last["andra"])
+        except (RuntimeError, AttributeError):
+            return False
+    return f
+
+
+def undantagna(runs, head, merged_at, nr, annotationer, samma_pr):
     """K4: {id: orsak} för check runs som inte säger något om headen vid mergen. Vid tvekan behålls körningen.
 
-    ersatt: en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
+    ersatt: en G0-svit enligt _ersatt_svit, eller en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
     mergen. efter merge: lägesrapporterna i MERGEHANDELSER som startade efter mergen.
+    I båda fallen måste ersättaren ha startat efteråt (_efter) och höra till samma PR (samma_pr, se _samma_pr).
     """
     if not merged_at:
         return {}
@@ -745,15 +805,24 @@ def undantagna(runs, head, merged_at, nr, annotationer):
             and type(r.get("id")) is int]
     ut = {r["id"]: "efter merge" for r in egna
           if r.get("name") in MERGEHANDELSER and (r.get("started_at") or "") > merged_at}
+    # Samma prövning för övriga workflows som avbryter sin egen äldre körning på PR:en (#1746, #1850).
+    for namn, grupp in ERSATTS_AV_SIG_SJALVA.items():
+        ider = {_svit(r) for r in egna if r.get("name") == namn} - {None}
+        andra = sorted(([r for r in egna if _svit(r) == sid] for sid in ider), key=lambda s: max(r["id"] for r in s))
+        for svit in andra[:-1]:
+            if _ersatt_svit(svit, andra[-1], grupp % nr, merged_at, annotationer) and samma_pr([svit, andra[-1]]):
+                ut.update((r["id"], "ersatt") for r in svit)
     kontrakt = {_svit(r) for r in egna if r.get("name") in kvalitet.REQUIRED} - {None}
     sviter = sorted(([r for r in egna if _svit(r) == sid] for sid in kontrakt), key=lambda s: max(r["id"] for r in s))
-    if len(sviter) < 2:
-        return ut
-    grona = {r.get("name") for r in sviter[-1] if r.get("status") == "completed" and r.get("conclusion") == "success"
-             and r.get("completed_at") and r["completed_at"] <= merged_at}
-    if set(kvalitet.REQUIRED) <= grona and all(r.get("conclusion") in GRON for r in sviter[-1]):
-        ut.update((r["id"], "ersatt") for svit in sviter[:-1]
-                  if any(r.get("conclusion") not in GRON for r in svit) and _avbruten(svit, nr, annotationer) for r in svit)
+    nyast = sviter[-1] if sviter else []
+    grona = {r.get("name") for r in nyast if r.get("status") == "completed" and r.get("conclusion") == "success"
+             and r.get("completed_at") and r["completed_at"] < merged_at}
+    if set(kvalitet.REQUIRED) <= grona and all(r.get("conclusion") in GRON for r in nyast):
+        nya = [r for r in nyast if r.get("name") in kvalitet.REQUIRED]
+        for svit in sviter[:-1]:
+            roda = [r for r in svit if r.get("conclusion") not in GRON]
+            if roda and _avbruten(svit, nr, annotationer) and _efter(nya, roda) and samma_pr([svit, nyast]):
+                ut.update((r["id"], "ersatt") for r in svit)
     return ut
 
 
@@ -949,7 +1018,8 @@ def bedom(gh, sha, nr, pr):
         for s in statusar:
             senaste.setdefault(s.get("context"), s)
         ut["ci_antal"] = len(runs) + len(senaste)
-        undantag = undantagna(runs, head, pr.get("merged_at"), nr, lambda i: _annotationer(gh, i))
+        undantag = undantagna(runs, head, pr.get("merged_at"), nr, lambda i: _annotationer(gh, i),
+                              _samma_pr(gh, head, nr, pr))
         if undantag:
             # Råläget och de undantagna körningarnas id följer med i rapporten, så att bedömningen går att pröva om.
             ut["ci_ra"] = ci_lage(runs, list(senaste.values()))
