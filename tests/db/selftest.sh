@@ -844,6 +844,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "527_planja_bara_agaren.sql" ]; then continue; fi  # X7
   # 531 (privat supportprov) byter 415:s väckning och provas i X7 (tests/db/support_privat_prov_531.sql).
   if [ "$(basename "$f")" = "531_support_privat_prov.sql" ]; then continue; fi  # X7
+  # 534 kräver 532 och provas i X7 (tests/db/omplanering_rad_534.sql).
+  if [ "$(basename "$f")" = "534_omplanering_rad.sql" ]; then continue; fi  # X7
   # 532 (färre onödiga frågor) kräver 519 och 524 och provas i X7 (tests/db/farre_onodiga_fragor_532.sql).
   if [ "$(basename "$f")" = "532_farre_onodiga_fragor.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den

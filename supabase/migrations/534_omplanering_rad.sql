@@ -83,3 +83,29 @@ begin
     raise exception '534: beroende självtest underkänt';
   end if;
 end $rad534$;
+
+create function public.zeus_selftest_omplanering_rad_534()
+returns table(test text, ok boolean, detalj text)
+language sql stable set search_path = pg_catalog, public, pg_temp as $prov534$
+  select 'Omplanering', md5(pg_get_functiondef('public.zeus_stopp_omplanera_367(uuid)'::regprocedure))
+    = '2cf61873af3b080ededafb74d818e059', '367 med verifierade råd'
+  union all select 'Insamling', count(*)=3 and bool_and(ok is true), '518 med 516'
+    from public.zeus_selftest_insamling_518()
+  union all select 'Nattprov', count(*)=7 and bool_and(ok is true), '519'
+    from public.zeus_selftest_nattprov_519()
+  union all select 'Frågeläge', count(*)=8 and bool_and(ok is true), '496'
+    from public.zeus_selftest_lage_fraga_496()
+  union all select 'Ägarkommentar', count(*)=4 and bool_and(ok is true), '532'
+    from public.zeus_selftest_farre_fragor_532()
+  union all select 'Behörighet', not exists (
+    select from unnest(array['anon','authenticated','service_role']) r
+    where has_function_privilege(r,'public.zeus_selftest_omplanering_rad_534()','EXECUTE')
+  ), 'Internt självtest'
+$prov534$;
+revoke all on function public.zeus_selftest_omplanering_rad_534() from public, anon, authenticated, service_role;
+do $kontroll534$
+begin
+  if (select count(*) from public.zeus_selftest_omplanering_rad_534() where ok) <> 6 then
+    raise exception '534: självtest underkänt';
+  end if;
+end $kontroll534$;

@@ -1,7 +1,7 @@
 # Idékö 52 · Omplanering 534
 
 Uppdrag #1540, samordning #1243 kommentar 8212787493. Bas 59e7e956 efter #1886.
-Eget arbete på codex/ideko-52-omplanering-534. Ingen drift eller push.
+Eget arbete på codex/ideko-52-omplanering-534. Filtur, utkast och prov enligt #1243/8236830157. Ingen drift.
 
 ## Fel och rättning
 
@@ -11,36 +11,26 @@ kvittot för samma uppdrag och projekt. Den återskapar koder och hela texten
 från aktuellt stöd för samma plan. Bara vid exakt träff lossas blocket medan
 367 kontrollerar format och lokala utfall. Rådet sätts tillbaka före
 baslinjens krav. Okänd källa eller ändrat stöd stoppar. Kontrollsummorna
-för 427, 456, 496 och 519 följer med i båda riktningarna.
+för 427, 456, 496, 519 och 532 följer med i båda riktningarna.
 
-## Verifiering och återstående arbete
+## Prov på 59e7e956 efter 532
 
-Ett isolerat PG16-prov använde 367 med samma funktionssumma som i drift,
-förenklade beroenden och enbart bytet av 367. Ursprungligt formatfel,
-omplanering med och utan råd, nekad feltext och felkod, återställning till
-ursprungsfelet och ominstallation med råd är verifierade. Inga produktionsdata.
-Båda SQL-filerna är syntaxkontrollerade. Provet med riktiga beroenden i
-tests/db/omplanering_rad_534.sql är skrivet och dess provfunktioner kompilerade.
+X7 installerar 534 efter 532. G0 använder samma ordning. Nattprovet körs
+i egen transaktion och X7 installerar sedan 519 i basen. Kontrollera även
+532:s eget självtest, som låser tre av funktionerna. 534 har ett eget
+självtest för driftverktyget. Återställ 534 före 532.
 
-## Lokal anpassning efter 532
+Den isolerade kedjan körs med PG16 och sh tests/db/selftest.sh. Starta
+ingen dubblett. X7 prövar hela slutmålet efter 532 och 367, äldre kommentar,
+ett och flera råd, 8 000-gränsen före triggern, baslinje, omförsök,
+felaktig text och kod, återställning och ominstallation.
+Pythonproven för 532, 534, G0, CI, X7, migrationsstatus och reservationer
+körs med GITHUB_HEAD_REF satt till grenens namn. Deno saknas lokalt.
 
-Enligt #1243/8235277085 har 534 synkats lokalt. 532 ändrar summorna för
-427, 496 och 519. Även 532:s eget självtest låser dessa tre. Installationen
-och återställningen i 534 uppdaterar nu alla fyra. En skrivskyddad beräkning
-på funktionstext för de tre äldre testerna gav 532:s förväntade eftersummor
-och exakt retur efter 534:s textbyten. För 532:s eget test beräknas summorna
-från SQL-källan med PG16:s format. Kontrollera dem på servern i provkedjan.
-
-367 läser agent_tasks.goal efter insert. Provet fångar hela den insatta
-texten efter triggern och jämför med det slutliga målet inklusive 367:s
-stycke. Provet är skrivet men ännu inte kört. Kör även med en äldre
-ägarkommentar som ska tas bort av 532. Pythonprov för 534 och reservationer
-gav 82 gröna och ett hoppat PR-prov. Ingen delad fil ändrad.
-
-Efter klartecken i #1243 ska nästa byggare synka aktuell main, kontrollera
-nummer och källor igen, reservera delade filer och ansluta provet i X7 direkt efter installationen av 532 i incidentprov_907.sh. Kontrollera särskilt att nattprovet återställer sin transaktion.
-Prova också baslinje, omförsök, flera råd och gränsen 8 000 före trigger.
-Kör sedan full lokal kedja och granskning enligt repot. Ingen egen merge.
+Efter lokala prov krävs fristående granskning av slutversionen och gröna
+obligatoriska kontroller. Etikett senast 01.00 eller tidigast 03.50 svensk
+tid enligt #1243. Ingen kedja 03.00–03.45. Claude hanterar merge.
+534 kräver separat versionsbundet drift-ja efter 532.
 
 ## Separat fortsättning för byggaren
 

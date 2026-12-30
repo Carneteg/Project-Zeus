@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from scripts import migrationsstatus
+from scripts.zeus_drift_godkand import sjalvtester, transaktionskontroll
 
 ROOT = Path(__file__).resolve().parents[1]
 SQL = ROOT / 'supabase' / 'migrations'
@@ -14,8 +15,14 @@ class Omplanering534(unittest.TestCase):
     def test_versionsbindning(self):
         up, down = [(ROOT / 'supabase' / d / '534_omplanering_rad.sql').read_text()
                     for d in ('migrations', 'rollback')]
-        self.assertEqual(up.replace('bakat constant boolean := false',
-                                    'bakat constant boolean := true'), down)
+        self.assertEqual(sjalvtester(up), ['zeus_selftest_omplanering_rad_534'])
+        self.assertEqual(transaktionskontroll(up), [])
+        byt, nytt = up.split('\ncreate function public.zeus_selftest_omplanering_rad_534()')
+        retur, slut = down.split('\ndrop function public.zeus_selftest_omplanering_rad_534();')
+        self.assertTrue(nytt.strip())
+        self.assertFalse(slut.strip())
+        self.assertEqual(byt.replace('bakat constant boolean := false',
+                                     'bakat constant boolean := true'), retur)
         status = migrationsstatus.las()['driftordning']['534']
         if status.startswith('Ej i drift.'):
             for source in (up, down):

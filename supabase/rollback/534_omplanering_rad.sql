@@ -83,3 +83,5 @@ begin
     raise exception '534: beroende självtest underkänt';
   end if;
 end $rad534$;
+
+drop function public.zeus_selftest_omplanering_rad_534();
