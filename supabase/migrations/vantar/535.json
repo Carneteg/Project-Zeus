@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Efter 324, 510, 516 och 518. Spårar fasta råd i plan, plandel och byggorder efter växelns första svar. Ny intern RPC för service_role. Inga nya modellbeställningar. Separat grenprov och drift-ja, kontrollera Advisors och behörigheter, kör i transaktion. Självtest public.zeus_selftest_byggkvitto_535() 2/2. Aktivera molnanropet först efter installation. Koppla bort anropet före återställning med supabase/rollback/535_byggkvitto.sql. Kvitton kvarstår. Sha256 migration 6b921cb0b1452fde33fd00e53f1d5afcc93c2ff7b99fc62760858020c8c45bc6, återställning 4079ade53d4e7c6be661161b2fbf37c95f436e2baea39c2b5d40b2d73a5883ae."
+}
