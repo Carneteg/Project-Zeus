@@ -8,7 +8,7 @@
   "status": "pågår",
   "skrivomrade": ".claude/settings.json, fyra filer i .claude/skills/, .cursor/rules/zeus-workflow.mdc, .github/pull_request_template.md, en rad i docs/zeus/AUTONOMI.md och egna uppdragsrader.",
   "klart": "PR:en är mergad av Tobias efter fristående GODKÄNN på exakt head och grön CI.",
-  "lage": "Utkast. Väntar på plats i databaskedjan, ingen brådska.",
+  "lage": "PR #1877. Databaskedjan startar 2026-12-31 03:50 svensk tid. Sedan mergar Tobias.",
   "beroenden": [],
   "kraver_tobias": "Ja, styrfiler. Tobias mergar.",
   "gren": "claude/project-thread-8dto8h",
