@@ -331,7 +331,8 @@ jobs:
       # Alla delar körs klart, så att en röd körning visar varje prov som föll.
       fail-fast: false
       matrix:
-        del: [bas, slut-1, slut-2, slut-3, slut-4]
+        # 2026-12-30: varje slutdel i tre (a, b, c), för att korta väntan. Proven är desamma (UNDERDEL i selftest.sh).
+        del: [bas, slut-1a, slut-1b, slut-1c, slut-2a, slut-2b, slut-2c, slut-3a, slut-3b, slut-3c, slut-4a, slut-4b, slut-4c]
     services:
       postgres:
         image: postgres:16
@@ -357,7 +358,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: G0-mandatets ordinarie kö och attest (391)
-        if: matrix.del == 'slut-1'
+        if: matrix.del == 'slut-1a'
         run: bash scripts/g0_mandat.sh
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

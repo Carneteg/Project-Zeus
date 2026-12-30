@@ -66,7 +66,7 @@ DATABAS = (
     ("scripts/isolerat_prov.py", "bas_ordning importeras av tests/db/*.sh (t.ex. fasgrind_357.sh:111)"),
     ("scripts/zeus_drift_godkand.py", "driftflödets torrkörning, samma kedja som isolerat_prov (vid tvekan: kör)"),
     ("scripts/ci_databas_behovs.py", "den här regeln"),
-    ("scripts/g0_mandat.sh", "391:s G0-prov i Kontrakt, slut-1"),
+    ("scripts/g0_mandat.sh", "391:s G0-prov i Kontrakt, slut-1a"),
     ("sites-admin/src/js/05b-ide-produkttester.js", "läses direkt av scripts/g0_mandat.sh"),
     (".github/workflows/kontrakt.yml", "workflowen själv"),
     ("tests/test_m3m4_scheduler_contract.py", "körs av tests/db/selftest.sh:1014"),
@@ -169,7 +169,11 @@ TAK: int | None = None
 NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DELNAMN = "Databaskedjan, del %s"
 GRUNDNAMN = "Databaskedjan, grund"
-DELAR = ("bas", "slut-1", "slut-2", "slut-3", "slut-4")
+DELAR = ("bas",
+         "slut-1a", "slut-1b", "slut-1c",
+         "slut-2a", "slut-2b", "slut-2c",
+         "slut-3a", "slut-3b", "slut-3c",
+         "slut-4a", "slut-4b", "slut-4c")
 WORKFLOW = ".github/workflows/kontrakt.yml"
 # Notisen som jobbet databas skriver bara när alla delar kördes och var gröna (kontrakt.yml). Den blir en annotation på
 # jobbets check run, som GitHub lämnar ut via /check-runs/{id}/annotations.
