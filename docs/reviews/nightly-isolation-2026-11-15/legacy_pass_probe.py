@@ -551,6 +551,10 @@ def main():
                 # 527 (only the owner approves plans) needs 408, 426 and 433 together. It is tested on an X7
                 # production-shaped base (tests/db/planja_bara_agaren_527.sql).
                 continue
+            if number == 532:
+                # 532 (fewer unnecessary owner questions) requires 497, 505, 519 and 524, which are absent here. It is
+                # tested on an X7 production-shaped base (tests/db/farre_onodiga_fragor_532.sql).
+                continue
             if number == 508:
                 # 508 (the reviewer's factual errors reach the owner after the last round) requires 339, 343, 367, 424 and
                 # 501, which are absent here. It adds one trigger and changes no existing function. It is tested on an X7

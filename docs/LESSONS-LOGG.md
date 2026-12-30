@@ -1812,3 +1812,13 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   Svitens `head_branch` och tiden då en annan PR på grenen var öppen är det som går att lita på.
 - Ett slumpprov mot ett eget facit hittar bara fel i sådant som facit känner till. Granska därför också vilka antaganden
   regeln och facit delar: identitet, tidsordning och källa.
+
+## 2026-12-29: en ny producent i zeus_fraga_giltighet ändrar två självtester (532)
+- Självtesterna för 341 och 344 listar producenterna i registret, och 343 låser 341:s summa. Sök efter registrets namn i alla
+  självtester, inte bara efter funktionens md5, innan en rad läggs till.
+- Ett räknande uttryck i samma sats som funktionen som skriver ser inte det nya. Kör funktionen först och räkna i nästa sats.
+- Ett läge som stoppar planeringen måste räkna ägarens ord från när den senaste planen beställdes, inte från när den blev klar.
+  Annars tappas det ägaren skriver medan planen byggs. Pröva varje väg en begäran kan komma in, även omförsök (356, 383)
+  och ett nej till budgeten efter ett ja till planen (400).
+- En migration som kräver andra nya migrationer ska också hoppas över i `legacy_pass_probe.py`, annars faller
+  `test_nightly_isolation` i CI. Sök efter förra migrationens nummer i hela repot, även i `docs/reviews/`.
