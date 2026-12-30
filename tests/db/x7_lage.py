@@ -154,8 +154,12 @@ EFTER["524"] = "523"
 EFTER["527"] = "524"
 # 519 prövas efter 527 enligt driftordningen.
 EFTER["519"] = "527"
+# Insamlingen ska vara avstängd under tidigare prov.
+EFTER["518"] = "519"
+# 533 byter mergevakten och tre självtester och läggs sist.
+EFTER["533"] = "518"
 # 531 byter 415:s väckning och provas sist.
-EFTER["531"] = "519"
+EFTER["531"] = "533"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

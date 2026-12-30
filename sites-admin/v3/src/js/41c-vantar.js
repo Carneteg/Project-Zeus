@@ -103,6 +103,10 @@ async function vantarLasTabell(namn,fraga,giltig){
   return {data};
  }catch{return {fel:namn+' kunde inte läsas'};}
 }
+// Tobias 2026-12-29 (ärende 1720): en skyddad merge är en rad med länk till GitHub, utan Ja och Nej. Ett svar lägger
+// inte in ändringen, det gör han själv på GitHub. Frågan i databasen är kvar: mergevakten (316) läser ett ja som gavs före mergen.
+const vantarArMerge=a=>typeof a?.bunt==='string'&&a.bunt.startsWith('cockpit272:');
+const VANTAR_MERGE_GOR='Läs ändringen och lägg in den på GitHub. Vill du inte ha den stänger du den där. Inget svar behövs här.';
 // Läser alla källor parallellt. Varje källa är {data} eller {fel}; en källa som fallerar stoppar inte de andra.
 // Ägarfrågorna läses som alla väntande frågor, så att de inte behöver vänta på kön.
 async function vantarLas(){
@@ -134,6 +138,10 @@ function vantarLasMedGrans(ms=VANTAR_TIDSGRANS_MS){
 }
 // Var frågan besvaras i dag (samma platser som Beslutskön länkar till).
 function vantarKoAtgard(r,a){
+ if(r.kalla==='agarbeslut'&&vantarArMerge(a)){
+  const pr=vantarMergePr(a);
+  return {text:VANTAR_MERGE_GOR,lankar:pr?[{text:'Öppna på GitHub',url:'https://github.com/Carneteg/Project-Zeus/pull/'+pr}]:[]};
+ }
  if(r.kalla==='agarbeslut'){
   const pr=Number.isInteger(a?.pr_nummer)&&a.pr_nummer>0?a.pr_nummer:null;
   return {text:'Läs frågan och svara Ja eller Nej på Idag.'+(a?.fragat_av==='driftfraga'?' Säger du ja installerar Claude exakt den här versionen, men inte direkt.':a?.typ==='drift_migration'?' Ett ja här gäller bara frågan, inte drift-ja i DRIFT_JA.json.':''),
@@ -186,7 +194,7 @@ function vantarBild(k,nu=Date.now(),kalla){
    const atgard=vantarKoAtgard(r,a);
    rader.push({...kl,id:'ko-'+r.id,kalla:KALLA[r.kalla]||r.kalla,niva:r.niva,projekt:r.projekt?String(r.projekt).split(':')[0]:null,
     rubrik:r.rubrik,beskrivning:text(r.beskrivning),prioritet:r.prioritet,tid:r.skapad_at,forfaller:r.forfaller_at,belopp:r.belopp_sek,
-    gor:atgard.text,ja:text(a?.vid_ja),nej:text(vidNejText(a?.vid_nej)),lankar:atgard.lankar});
+    gor:atgard.text,ja:vantarArMerge(a)?'':text(a?.vid_ja),nej:vantarArMerge(a)?'':text(vidNejText(a?.vid_nej)),lankar:atgard.lankar,merge:vantarArMerge(a)});
   }
   for(const a of agar.values())if(typeof a.bunt==='string')koBunt.add(a.bunt);
   satt('ko',true,k.ko.data.length-avgjorda,[agarOk?'':'Ägarfrågornas Ja/Nej-texter kunde inte läsas för alla frågor; Idag visar hela frågan.',
@@ -396,7 +404,7 @@ function vantarHtml(b,insyn=false){
  else h+='<section class="vantar-beslut"><h2>Beslut för dig</h2>'+(beslut.length?'<div class="vantar-lista">'+vantarDriftGrupp(beslut)+'</div>'
   :'<p class="tom vantar-tom">'+(b.komplett?'Inget väntar på dig just nu.':'Inget beslut hittades i de källor som gick att läsa. Läsfelen står ovan.')+'</p>')+'</section>';
  h+='<details class="kort vantar-hanteras"'+(insyn?' open':'')+'><summary>Zeus och assistenterna hanterar ('+esc(String(hanteras.length))+')</summary>'
-  +'<p class="dampad">Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.</p>'
+  +'<p class="dampad">Det här är procedur och teknik, för insyn. '+(hanteras.some(r=>r.merge)?'Bara raderna med länk till GitHub är dina: de ändringarna lägger du själv in där.':'Du behöver inte göra något.')+'</p>'
   +(b.inaktuellt?'<p class="dampad vantar-inaktuell">'+esc(b.inaktuellt)+'</p>':'')
   +(hanteras.length?'<div class="vantar-lista">'+hanteras.map(vantarRad).join('')+'</div>':'<p class="dampad">Inget just nu.</p>')+'</details>';
  if(b.kommer?.length)h+='<section class="vantar-kommer"><h2>Kommer · räknas inte</h2><p class="dampad">Väntar inte på dig än: frågan har inte kommit till Idag.</p><div class="vantar-lista">'+b.kommer.map(vantarRad).join('')+'</div></section>';
