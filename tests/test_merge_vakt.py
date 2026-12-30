@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import time
 import unittest
 import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
@@ -218,7 +219,7 @@ def bk_a_svar(andra=None):
             {"filename": "sites-admin/test-v3-cockpit.cjs", "patch": "@@ -1 +1 @@\n-a\n+b"}]),
         ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": [
             {"name": name, "id": i+1, "head_sha": HEAD, "app": {"id": 15368},
-             "status": "completed", "conclusion": "success"}
+             "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
             for i, name in enumerate((*v.kvalitet.REQUIRED, v.kvalitet.ANALYS))]}),
         ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
             {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
@@ -593,6 +594,127 @@ class BkA(unittest.TestCase):
                                                 "user": {"login": "r"}, "submitted_at": "2026-11-06T14:00:00Z"}])}))
         self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
         self.assertEqual(auto_av(http)["ack_av"], "r")
+
+    def granskning(self, *kommentarer):
+        """Bedömningens granskning med de givna kommentarerna."""
+        kod, http, logg = kor(bk_a_svar({("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, list(kommentarer))}))
+        self.assertEqual(kod, 0, logg)
+        return auto_av(http).get("granskning")
+
+    @staticmethod
+    def kommentar(body, tid="2026-11-06T14:00:00Z", assoc="OWNER", forbehall="\n\nFörbehåll: inga", **mer):
+        return {"body": body + forbehall, "author_association": assoc, "user": {"login": "x"}, "created_at": tid,
+                "html_url": "https://github.com/Carneteg/Project-Zeus/pull/575#issuecomment-1", **mer}
+
+    def test_fristaende_godkannande_pa_exakt_head_blir_bevis(self):
+        for body in ("Fristående granskning: **GODKÄNN** på exakt head `%s` mot main `adf78462`." % HEAD,
+                     "**GODKÄNN** på exakt head `%s`. Fristående, skrivskyddad granskare." % HEAD,
+                     "GODKÄNN\n\nRunda 2/3 · Fristående underagent\nHead `%s` mot bas `%s`" % (HEAD, "c" * 40),
+                     "## Granskningsrunda 3/3: GODKÄNN\n\n- **Sha:** `%s` (bas main `%s`)\n- Fristående läsare" % (HEAD, "c" * 40)):
+            with self.subTest(body=body):
+                self.assertEqual(self.granskning(self.kommentar(body)), {
+                    "utfall": "godkand", "head_sha": HEAD, "skriven_at": "2026-11-06T14:00:00Z", "obligatoriska": True,
+                    "url": "https://github.com/Carneteg/Project-Zeus/pull/575#issuecomment-1"})
+
+    def test_utan_raden_om_forbehall_ar_det_inget_ja(self):
+        ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
+        for rad in ("", "\n\nVänta med merge tills kedjan är grön.", "\n\nStoppa mergen.", "\n\nMåste rättas före merge.",
+                    "\n\nFörbehåll: rätta rad 3", "\n\nFörbehåll: inga utom rad 3", "\n\nFörbehåll: inga, men vänta",
+                    "\n\nInga förbehåll nämnda", "\n\n> Förbehåll: inga", "\n\n```\nFörbehåll: inga\n```",
+                    "\n\nSkriv raden Förbehåll: inga"):
+            with self.subTest(rad=rad):
+                self.assertIsNone(self.granskning(self.kommentar(ja, forbehall=rad)))
+        for rad in ("\n\n**Förbehåll:** inga.", "\n- Förbehåll: inga\n\nMer text."):
+            with self.subTest(rad=rad):
+                self.assertIsNotNone(self.granskning(self.kommentar(ja, forbehall=rad)))
+
+    def test_granskning_som_inte_ar_styrkt_ger_inget_bevis(self):
+        ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
+        fall = {
+            "ingen kommentar": [],
+            "annan head": [self.kommentar(ja.replace(HEAD, "d" * 40))],
+            "annan head först": [self.kommentar("Fristående: GODKÄNN på %s, tidigare %s" % ("d" * 40, HEAD))],
+            "kort sha": [self.kommentar(ja.replace(HEAD, HEAD[:8]))],
+            "inte fristående": [self.kommentar("GODKÄNN på exakt head " + HEAD)],
+            "obetrodd": [self.kommentar(ja, assoc="NONE")],
+            "vid mergen": [self.kommentar(ja, tid="2026-11-06T15:00:00Z")],
+            "ändrad efter mergen": [self.kommentar(ja, updated_at="2026-11-06T16:00:00Z")],
+            "utan tid": [self.kommentar(ja, tid=None)],
+            "efter rättning": [self.kommentar(ja.replace("GODKÄNN", "GODKÄNN EFTER RÄTTNING"))],
+            "saknas": [self.kommentar(ja.replace("GODKÄNN", "GODKÄNN saknas"))],
+            "inget godkännande": [self.kommentar(ja.replace("GODKÄNN", "inget GODKÄNN"))],
+            "nej först": [self.kommentar("Fristående: UNDERKÄNN, blir GODKÄNN senare. " + HEAD)],
+            "utan godkännande": [self.kommentar("Fristående granskning: runda 3/3 är slut utan GODKÄNN. Ny head " + HEAD)],
+            "utan, som rubrik": [self.kommentar("Fristående runda 3/3 är slut utan GODKÄNN.\n\n" + HEAD)],
+            "väntar": [self.kommentar("Väntar på fristående GODKÄNN på " + HEAD)],
+            "kan inte": [self.kommentar("Fristående granskare: kan inte ge GODKÄNN på " + HEAD)],
+            "uppräkning": [self.kommentar("Fristående: svara GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN på " + HEAD)],
+            "begäran": [self.kommentar("Begär fristående GODKÄNN på exakt head " + HEAD)],
+            "återstår": [self.kommentar("Fristående granskning återstår. Behövs: GODKÄNN på " + HEAD)],
+            "återkallat": [self.kommentar("Återkallar fristående GODKÄNN på " + HEAD)],
+            "gäller inte": [self.kommentar(ja + " gäller inte längre")],
+            "villkorat": [self.kommentar(ja + ", under förutsättning att CI blir grön")],
+            "förbehåll": [self.kommentar(ja + ", men merga inte än")],
+            "väntar på kön": [self.kommentar(ja + "\n\nMergas inte förrän platsen i kön är klar.")],
+            "villkor": [self.kommentar(ja + "\n\n**Villkor:** rätta X före merge")],
+            "kvarstående fynd": [self.kommentar(ja + "\n\nEtt blockerande fynd kvarstår.")],
+            "delat": [self.kommentar("Fristående: GODKÄNN på %s för skriptet, UNDERKÄNN för migrationen" % HEAD)],
+            "rubrik för annan head": [self.kommentar("GODKÄNN\n\nFristående. Head %s mot %s" % ("d" * 40, HEAD))],
+            "i kodblock": [self.kommentar("```\n" + ja + "\n```")],
+            "i citat": [self.kommentar("> " + ja)],
+            "dold": [self.kommentar("<!-- " + ja + " -->")],
+        }
+        for namn, kom in fall.items():
+            with self.subTest(namn):
+                self.assertIsNone(self.granskning(*kom))
+
+    def test_ett_nej_upphaver_godkannandet(self):
+        ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
+        for text in ("UNDERKÄNN " + HEAD, "ÄNDRA på " + HEAD[:8], "ÅTGÄRDA först", "GODKÄNN EFTER RÄTTNING " + HEAD, "Underkänd.",
+                     "UNDERKÄNN. Felet finns mot main adf7846", "UNDERKÄNN. CI-körning 42469358676, 20261229", "UNDERKÄNN 20261229", "NACK", "UNDERKÄNN: 373769de tappar spärren",
+                     "INTE GODKÄND på " + HEAD, "EJ GODKÄNT på 44718b9b", "**Inte godkänd.**", "**Ändra**", "Åtgärda", "underkänd",
+                     "Granskningen gäller inte längre", "Jag återkallar godkännandet"):
+            for tid in ("2026-11-06T14:00:00Z", "2026-11-06T14:30:00Z", "2026-11-06T18:00:00Z"):
+                with self.subTest(text=text, tid=tid):
+                    self.assertIsNone(self.granskning(ja, self.kommentar(text, tid=tid)))
+        # En äldre kommentar som senare ändras till ett nej räknas från ändringen.
+        self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid="2026-11-06T13:00:00Z", updated_at="2026-11-06T14:30:00Z")))
+        self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid=None)))
+        # Varje senare betrodd kommentar före mergen upphäver jaet, även utan ett känt nej (#1586, #1731). En utomståendes gör det inte.
+        for text in ("Koden är ren, men jag mergar den inte nu.", "Utlåtande: inte klar för merge. Ett blockerande fynd.", "Klart.", ""):
+            with self.subTest(text=text):
+                self.assertIsNone(self.granskning(ja, self.kommentar(text, tid="2026-11-06T14:30:00Z")))
+        self.assertIsNotNone(self.granskning(ja, self.kommentar("Förhandsvisning klar", tid="2026-11-06T14:30:00Z", assoc="NONE")))
+        self.assertIsNotNone(self.granskning(ja, self.kommentar("Mergad.", tid="2026-11-06T15:30:00Z")))
+        # Ett nej på samma version står kvar även när någon annan sedan säger ja.
+        self.assertIsNone(self.granskning(self.kommentar("UNDERKÄNN " + HEAD[:8], tid="2026-11-06T13:00:00Z"), ja))
+        nej = {"body": "Underkänd.", "state": "CHANGES_REQUESTED", "commit_id": HEAD, "author_association": "OWNER",
+               "submitted_at": "2026-11-06T13:00:00Z"}
+        self.assertIsNone(v.fristaende([nej, ja], HEAD, "2026-11-06T15:00:00Z"))
+        # Ett äldre nej på en annan version hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
+        self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + "d" * 40, tid="2026-11-06T13:00:00Z"), ja))
+        self.assertIsNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
+
+    def test_lang_kommentar_lases_snabbt(self):
+        for text in ("\n" * 65000, "`" * 65000, "fristående" + " \n" * 32000, "Granskningsrunda 1/3 (" * 2900, "godkänn" + " " * 64000, "villkor" * 9000):
+            start = time.monotonic()
+            self.assertIsNone(v._utlatande({"body": text}, HEAD))
+            self.assertLess(time.monotonic() - start, 2)
+
+    def test_granskning_kraver_alla_filer_och_obligatoriska_prov(self):
+        ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
+        runs = [{"name": n, "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
+                for n in v.kvalitet.REQUIRED]
+        merged = "2026-11-06T15:00:00Z"
+        self.assertTrue(v.obligatoriska_grona(runs, merged))
+        for i in range(len(runs)):
+            self.assertFalse(v.obligatoriska_grona(runs[:i] + runs[i + 1:], merged))
+            for andring in ({"conclusion": "failure"}, {"conclusion": "skipped"}, {"status": "in_progress", "conclusion": None},
+                            {"completed_at": "2026-11-06T15:00:01Z"}, {"completed_at": None}):
+                self.assertFalse(v.obligatoriska_grona(runs[:i] + [dict(runs[i], **andring)] + runs[i + 1:], merged))
+        svar = bk_a_svar({("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [ja])})
+        svar[("GET", GH + "/pulls/575")][1]["changed_files"] = 99
+        self.assertIsNone(auto_av(kor(svar)[1])["granskning"])
 
     def test_inte_squash_ger_fraga(self):
         # Merge-commit med två föräldrar.
