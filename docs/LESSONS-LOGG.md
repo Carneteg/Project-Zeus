@@ -1790,6 +1790,12 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   dessutom läsverktyget. Ett beviskrav som koden kan uppfylla ska koden uppfylla (`board_memo.ReportReceipt`).
 - Ett läskvitto gäller bara den senaste skrivningen. Glöm det gamla innan en ny skrivning prövas, och läs filen på nytt före domen.
 
+## 2026-12-30: ett prov får inte bero på klockan
+- Prov 440 satte en uppföljning två timmar fram och jämförde den med 03:46 samma dag. Mellan 00:00 och 01:46 blev provet utan 440
+  grönt, och databaskedjan föll. Lägg uppföljningen ett dygn bort, eller ställ klockan i provet.
+- Ett klockfel går att visa på minuter: en egen kastbar Postgres 16 startad med `faketime` på felets klockslag, en kopia av provets
+  driftlika bas, och provet före och efter rättningen.
+
 ## 2026-12-30: mergevakten läste en ersatt G0-körning som röd (idékö 56)
 - G0-provet avbryter sin egen äldre körning, precis som Kontrakt. Varje workflow med `cancel-in-progress` behöver samma
   bevis: orsaken i annotationen och en nyare helt grön svit på samma head. Det gav falsklarm på #1746, #1790, #1834, #1849 och #1850.
