@@ -82,7 +82,8 @@ class TheBoard(unittest.TestCase):
         task = {"id": "e1", "rad_id": "r1", "rad_roll": "expert", "rad_skill": "butik"}
         options = {}
         goal, _ = worker.prepare_rad_task(self.db, task, self.root, agent_options=options)
-        self.assertEqual(options, {"council_signal_report": f"{MAPP}/butik.md"})
+        self.assertEqual(options.pop("council_signal_report"), f"{MAPP}/butik.md")
+        self.assertEqual(set(options), {"report_readback"})
         rules = goal.split("LEVERANS:", 1)[-1]
         self.assertIn("både rapporten och finish_task.summary", rules)
         for name in ("Tekniksignal:", "Kundproblem:", "Betalningsvilja:"):
@@ -91,7 +92,7 @@ class TheBoard(unittest.TestCase):
         self.db.rows["zeus_rad"][0]["ide_id"] = None
         options = {}
         goal, _ = worker.prepare_rad_task(self.db, task, self.root, agent_options=options)
-        self.assertFalse(options)
+        self.assertEqual(set(options), {"report_readback"})
         self.assertNotIn("Betalningsvilja:", goal)
 
     def test_experts_and_councils_without_an_idea_get_no_signal_rule(self):
