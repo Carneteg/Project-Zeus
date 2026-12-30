@@ -1,4 +1,4 @@
--- X7 efter 518 och 519. Inga ersatta produktionsfunktioner.
+-- X7 efter 518, 519 och 532. Inga ersatta produktionsfunktioner.
 \set ON_ERROR_STOP on
 begin;
 do $$
@@ -11,6 +11,21 @@ select to_regprocedure('public.zeus_selftest_nattprov_519()') is null as behov51
 \if :behov519
 \ir ../../supabase/migrations/519_nattprov.sql
 \endif
+select to_regprocedure('public.zeus_selftest_farre_fragor_532()') is null as behov532 \gset
+\if :behov532
+\ir ../../supabase/migrations/532_farre_onodiga_fragor.sql
+\endif
+-- Spara måltexten efter alla BEFORE INSERT-triggrar, före 367:s omskrivning.
+create temp table insatt534(id uuid primary key, mal text) on commit drop;
+create function pg_temp.las534() returns trigger language plpgsql as $$
+begin
+  insert into pg_temp.insatt534 values (new.id,new.goal);
+  return new;
+end $$;
+create trigger las534 after insert on public.agent_tasks
+  for each row when (new.goal like '[TEXTLÄGE] [BYGGPLAN %')
+  execute function pg_temp.las534();
+
 create function pg_temp.mutera534() returns trigger language plpgsql as $$
 begin
   if new.event_type='byggplan_planering' and new.data ? 'planeringsrad_516' then
@@ -30,6 +45,8 @@ declare
   p uuid; pl uuid; o uuid; tk uuid; t uuid; k uuid; a uuid; b uuid;
   ao uuid; bo uuid; atask uuid; btask uuid; ide uuid; markor text;
   svar jsonb; mal text; kvitto jsonb; uppdrag uuid;
+  vantat text; stycke text;
+  regler constant text := E'\n\nRegler: 1–20 delar i ordning.';
   rad text := E'\n\nBekräftade tekniska råd för planen:\n- Verifiera obligatorisk CI på den exakta kodversionen före leverans.';
 begin
   update zeus_installningar set varde='0' where nyckel='bygge.utredning_max';
@@ -83,6 +100,7 @@ begin
     raise exception '534: fel stöd för %',fall;
   end if;
   perform set_config('prov534.fall',fall,true);
+  stycke := public.zeus_stopp_omplaneringsnot_367(a);
   svar := public.zeus_stopp_omplanera_367(ao);
   if fall in ('fore','feltext','felkod') then
     if svar->>'orsak' is distinct from (case when fall='fore'
@@ -98,6 +116,13 @@ begin
       from agent_tasks t1 join agent_events e on e.task_id=t1.id
      where e.event_type='byggplan_planering' and e.data->>'project_id'=a::text
        and t1.id=uppdrag and e.data->>'via'='stoppad_367';
+    -- Denna fixtur saknar baslinje och har ett enda redan rensat lokalt utfall.
+    select i.mal into strict vantat from pg_temp.insatt534 i where i.id=uppdrag;
+    if stycke is null or strpos(vantat,regler)=0
+       or strpos(vantat, '"uppskattad_sek": 50, "klass": "koda-liten"}]}')=0
+       or mal is distinct from replace(vantat,regler,stycke || regler) then
+      raise exception '534: hela målet efter 532 och 367 stämmer inte (%)',fall;
+    end if;
     if (select count(*) from agent_events where event_type='byggplan_planering' and data->>'project_id'=a::text) <> 1
        or exists(select from agent_events where event_type='stopp367_fel' and data->>'project_id'=a::text)
        or strpos(mal,'Omplanering (367)')=0 or strpos(mal,'privat-510-beta')>0

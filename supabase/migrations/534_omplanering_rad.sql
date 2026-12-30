@@ -1,4 +1,4 @@
--- #1540. Kör i transaktion efter 518 och 519. Behåll ägare och behörigheter.
+-- #1540. Kör i transaktion efter 518, 519 och 532. Behåll ägare och behörigheter.
 do $rad534$
 declare
   bakat constant boolean := false;
@@ -40,18 +40,21 @@ begin
         end if;
         v_mal := left(v_mal, -length(v_rad534));
       end if;$s$, $s$v_not || v_svans || v_rad534 || (v_b427 ->> 'krav');$s$]),
-    ('public.zeus_selftest_omplanering_baslinje_427()', 'e5bebf3162151402c3b1f90e27ede108', '0185ce657a1e1a116902f0e55f2568b7',
+    ('public.zeus_selftest_omplanering_baslinje_427()', '276fa4361cb7551f47421c5e4d1b8f1c', '5b8722895ec48f57a9d6df51067c5489',
       array[$s$43eba42e57106d863d48d412d9e47242$s$],
       array[$s$2cf61873af3b080ededafb74d818e059$s$]),
     ('public.zeus_selftest_projektlardomar_456()', 'c5bb94da0cf2684685221c576700c5b4', '393104c07669895bd059842253188c5d',
       array[$s$43eba42e57106d863d48d412d9e47242$s$],
       array[$s$2cf61873af3b080ededafb74d818e059$s$]),
-    ('public.zeus_selftest_lage_fraga_496()', 'd2fd5c1f8ee1eb2b730cd46864b20cc6', '06ed3ae1e814b75726f4ce7ca912cfd0',
-      array[$s$e5bebf3162151402c3b1f90e27ede108$s$],
-      array[$s$0185ce657a1e1a116902f0e55f2568b7$s$]),
-    ('public.zeus_selftest_nattprov_519()', 'fc8a8acc19cc7d5b7f1230b419a0786f', '84be40d22893e63de091b66fc98d1c09',
-      array[$s$e5bebf3162151402c3b1f90e27ede108$s$, $s$d2fd5c1f8ee1eb2b730cd46864b20cc6$s$],
-      array[$s$0185ce657a1e1a116902f0e55f2568b7$s$, $s$06ed3ae1e814b75726f4ce7ca912cfd0$s$])
+    ('public.zeus_selftest_lage_fraga_496()', '43a2711bacfb7a8f44e226a76f6135bf', '1d70aa9ce4e9e2320f4df78dd1d3e2ee',
+      array[$s$276fa4361cb7551f47421c5e4d1b8f1c$s$],
+      array[$s$5b8722895ec48f57a9d6df51067c5489$s$]),
+    ('public.zeus_selftest_nattprov_519()', 'd03e0aa9c1a8d91a4fc3bbe4c1e0db84', '1295080ccd61a0afa2196a8b1cddfaa9',
+      array[$s$276fa4361cb7551f47421c5e4d1b8f1c$s$, $s$43a2711bacfb7a8f44e226a76f6135bf$s$],
+      array[$s$5b8722895ec48f57a9d6df51067c5489$s$, $s$1d70aa9ce4e9e2320f4df78dd1d3e2ee$s$]),
+    ('public.zeus_selftest_farre_fragor_532()', 'e8ba1ae070df04fc2a0e92940883632a', '2d177f870c30c3f807b964d026e0dacc',
+      array[$s$276fa4361cb7551f47421c5e4d1b8f1c$s$, $s$43a2711bacfb7a8f44e226a76f6135bf$s$, $s$d03e0aa9c1a8d91a4fc3bbe4c1e0db84$s$],
+      array[$s$5b8722895ec48f57a9d6df51067c5489$s$, $s$1d70aa9ce4e9e2320f4df78dd1d3e2ee$s$, $s$1295080ccd61a0afa2196a8b1cddfaa9$s$])
   ) as steg(fn,fore,efter,gammal,ny) loop
     f := r.fn::regprocedure;
     d := pg_get_functiondef(f);
@@ -75,7 +78,8 @@ begin
   end loop;
   if (select count(*) from public.zeus_selftest_insamling_518() where ok) <> 3
      or (select count(*) from public.zeus_selftest_nattprov_519() where ok) <> 7
-     or (select count(*) from public.zeus_selftest_lage_fraga_496() where ok) <> 8 then
+     or (select count(*) from public.zeus_selftest_lage_fraga_496() where ok) <> 8
+     or (select count(*) from public.zeus_selftest_farre_fragor_532() where ok) <> 4 then
     raise exception '534: beroende självtest underkänt';
   end if;
 end $rad534$;

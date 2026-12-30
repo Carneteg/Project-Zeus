@@ -55,3 +55,28 @@ class Omplanering534(unittest.TestCase):
         for old, new in changes:
             body = body.replace(new, old)
         self.assertEqual(body, original)
+
+    def test_532_inbaddade_summor_och_rollback(self):
+        src = next(SQL.glob('532_*.sql')).read_text()
+        steg = next(SQL.glob('534_*.sql')).read_text()
+        # pg_get_functiondef på PG16. Kedjan ska även pröva serverns faktiska text.
+        fore = ("CREATE OR REPLACE FUNCTION public.zeus_selftest_farre_fragor_532()\n"
+                " RETURNS TABLE(test text, ok boolean, detalj text)\n"
+                " LANGUAGE plpgsql\n STABLE\n SET search_path TO 'public', 'pg_temp'\n"
+                "AS $function$" + src.split('$prov532$')[1] + "$function$\n")
+        summor = re.findall(r"'public\.(zeus_selftest_\w+\(\))', '(\w{32})', '(\w{32})'", steg)
+        self.assertEqual(len(summor), 5)
+        byten = [(a, b) for namn, a, b in summor if namn.endswith(('_427()', '_496()', '_519()'))]
+        self.assertEqual(len(byten), 3)
+        block = steg.split("('public.zeus_selftest_farre_fragor_532()',")[1]
+        self.assertEqual(re.findall(r'\$s\$(\w{32})\$s\$', block),
+                         [x for sida in zip(*byten) for x in sida])
+        efter = fore
+        for a, b in byten:
+            self.assertEqual(efter.count(a), 1)
+            efter = efter.replace(a, b)
+        self.assertEqual(tuple(hashlib.md5(x.encode()).hexdigest() for x in (fore, efter)),
+                         summor[-1][1:])
+        for a, b in byten:
+            efter = efter.replace(b, a)
+        self.assertEqual(efter, fore)

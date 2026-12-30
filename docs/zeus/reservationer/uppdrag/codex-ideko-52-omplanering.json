@@ -13,9 +13,11 @@
     "367",
     "427",
     "516",
-    "518"
+    "518",
+    "519",
+    "532"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "Isolerat funktionsprov på fc139b3 klart. Väntar på provtur och delade provfiler enligt #1243.",
+  "lage": "Lokalt anpassad till 532 på 59e7e956. Delade provfiler, kedja och push väntar på respektive klartecken i #1243.",
   "gren": "codex/ideko-52-omplanering-534"
 }

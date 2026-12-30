@@ -1,6 +1,6 @@
 # Idékö 52 · Omplanering 534
 
-Uppdrag #1540, samordning #1243 kommentar 8212787493. Bas fc139b3.
+Uppdrag #1540, samordning #1243 kommentar 8212787493. Bas 59e7e956 efter #1886.
 Eget arbete på codex/ideko-52-omplanering-534. Ingen drift eller push.
 
 ## Fel och rättning
@@ -22,9 +22,23 @@ ursprungsfelet och ominstallation med råd är verifierade. Inga produktionsdata
 Båda SQL-filerna är syntaxkontrollerade. Provet med riktiga beroenden i
 tests/db/omplanering_rad_534.sql är skrivet och dess provfunktioner kompilerade.
 
+## Lokal anpassning efter 532
+
+Enligt #1243/8235277085 har 534 synkats lokalt. 532 ändrar summorna för
+427, 496 och 519. Även 532:s eget självtest låser dessa tre. Installationen
+och återställningen i 534 uppdaterar nu alla fyra. En skrivskyddad beräkning
+på funktionstext för de tre äldre testerna gav 532:s förväntade eftersummor
+och exakt retur efter 534:s textbyten. För 532:s eget test beräknas summorna
+från SQL-källan med PG16:s format. Kontrollera dem på servern i provkedjan.
+
+367 läser agent_tasks.goal efter insert. Provet fångar hela den insatta
+texten efter triggern och jämför med det slutliga målet inklusive 367:s
+stycke. Provet är skrivet men ännu inte kört. Kör även med en äldre
+ägarkommentar som ska tas bort av 532. Pythonprov för 534 och reservationer
+gav 82 gröna och ett hoppat PR-prov. Ingen delad fil ändrad.
+
 Efter klartecken i #1243 ska nästa byggare synka aktuell main, kontrollera
-nummer och källor igen, reservera delade filer och ansluta provet i X7 efter
-518 och 519. Kontrollera särskilt att nattprovet återställer sin transaktion.
+nummer och källor igen, reservera delade filer och ansluta provet i X7 direkt efter installationen av 532 i incidentprov_907.sh. Kontrollera särskilt att nattprovet återställer sin transaktion.
 Prova också baslinje, omförsök, flera råd och gränsen 8 000 före trigger.
 Kör sedan full lokal kedja och granskning enligt repot. Ingen egen merge.
 
