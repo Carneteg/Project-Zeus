@@ -116,6 +116,19 @@ class PanelWorker(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "databasutfall"):
             w.prepare_rad_task(self.db, self.board)
 
+    def test_only_panel_roles_that_write_a_file_must_have_one(self):
+        self.expert.update(status="completed", result="[]")
+        self.judge.update(status="completed", result="Samlad bedömning")
+        receipts = {"board_memo_evidence", "report_readback"}
+        for slug, expected in (("annat-projekt", (set(), set(), set())),
+                               ("zeus", (set(), {"report_readback"}, {"board_memo_evidence"}))):
+            self.db.rows["zeus_workspaces"][0]["slug"] = slug
+            for task, wanted in zip((self.expert, self.judge, self.board), expected):
+                with self.subTest(slug=slug, role=task["rad_roll"]):
+                    options = {}
+                    w.prepare_rad_task(self.db, task, agent_options=options)
+                    self.assertEqual(receipts & set(options), wanted)
+
     def test_zeus_board_keeps_the_memo_receipt(self):
         self.db.rows["zeus_workspaces"][0]["slug"] = "zeus"
         options = {}
