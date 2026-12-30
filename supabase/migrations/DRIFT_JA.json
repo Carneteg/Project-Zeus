@@ -1568,6 +1568,13 @@
       "sql_sha256": "a81a83809280e9aca502c94c8f32deaad4247fccb6e149fd2d49057f589b50ef",
       "rollback_sha256": "928851679799b8b26274dce2d51aa4a4499c93f9e90740600736e6f2ff2d132a"
     },
+    "530": {
+      "datum": "2026-12-30",
+      "citat": "då driftsätter vi det",
+      "kalla": "Zeus-private #57, merge e56fe5730ad6b249d3fcd5694bd9975bf58f8c2b, docs/zeus/AGARBESLUT.md. Tobias band beslutet till enbart 530 genom egen merge. Project-Zeus #1868, godkänd head 53ab629c42351f20869def46bcb45b943206af53, CI 52722685405, merge 664b962cf994d9e290100713b463cc4acbdded9a. Intern QA-avstämning av aktuell UTC-natts rökprov efter verifierad merge. Ingen ändring av leveransstatus. Ändrade filer kräver nytt beslut.",
+      "sql_sha256": "b358e0d6c9a5b862c9ce4de1e4f1de503155cb07cdfdeabf48789667d23dad95",
+      "rollback_sha256": "d046bb74219f90efc95cbdc17c4722a46c2dcc478546ebfba801e3e5ed3583ee"
+    },
     "533": {
       "datum": "2026-12-29",
       "citat": "Nej, granskat räcker",
