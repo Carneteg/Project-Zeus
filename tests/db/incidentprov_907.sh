@@ -85,7 +85,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/514_*|*/515_*|*/517_*|*/520_*|*/521_*|*/523_*|*/524_*|*/527_*|*/533_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
+  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/514_*|*/515_*|*/517_*|*/520_*|*/521_*|*/523_*|*/524_*|*/527_*|*/533_*|*/531_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -164,6 +164,8 @@ $Q -d "$DB" -f "$DIR/planeringsrad_516.sql" || fel "Planeringsråd efter återst
 $Q -1 -d "$DB" -f "$m518" || fel "Ominstallation 518"
 $Q -d "$DB" -f "$DIR/granskat_racker_533.sql" || fel "Granskat räcker 533"
 mig "$DB" "$REPO"/supabase/migrations/533_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '533 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/support_privat_prov_531.sql" || fel "Privat supportprov 531"
+mig "$DB" "$REPO"/supabase/migrations/531_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '531 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

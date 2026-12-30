@@ -158,6 +158,8 @@ EFTER["519"] = "527"
 EFTER["518"] = "519"
 # 533 byter mergevakten och tre självtester och läggs sist.
 EFTER["533"] = "518"
+# 531 byter 415:s väckning och provas sist.
+EFTER["531"] = "533"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
