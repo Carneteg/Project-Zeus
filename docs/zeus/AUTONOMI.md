@@ -15,7 +15,7 @@ Vid tvekan gäller den strängare klassen. Det som rör andra människor, pengar
 ### BK-A: Själv
 
 Allt internt inom taken:
-- planer (Tobias godkänner varje byggplan själv medan migration 527 är i drift), faserna Idé → Validering → Bygge, budget inom totaltaket, modellval, tid, dela en order och köra igen, starta och stoppa interna projekt;
+- planer (Tobias godkänner varje byggplan själv medan migration 527 är i drift, se [PRODUKTFORSLAGSFAS.md](PRODUKTFORSLAGSFAS.md)), faserna Idé → Validering → Bygge, budget inom totaltaket, modellval, tid, dela en order och köra igen, starta och stoppa interna projekt;
 - merge och drift av ändringar som inte är destruktiva, och Vercel-byggen av Zeus egna sidor (`admin/`, `sites-admin/`);
 - SQL i drift som inte är destruktiv, och flaggor och inställningar utom dem i BK-C;
 - det som räknas upp i "Ändring 2026-11-25" nedan.
@@ -125,7 +125,7 @@ Osäkerhet undersöks under arbetet, och viktiga antaganden skrivs ned kort.
 
 ## Beslutskön
 
-Bara BK-B och BK-C. En BK-A-fråga i kön är ett fel och stängs med "Zeus beslutade". Tystnad är aldrig ett ja, men annat arbete väntar inte på svaret.
+Bara BK-B och BK-C, samt byggplaner medan migration 527 är i drift. En annan BK-A-fråga i kön är ett fel och stängs med "Zeus beslutade". Tystnad är aldrig ett ja, men annat arbete väntar inte på svaret.
 
 ## Säkerhetsräcken
 
