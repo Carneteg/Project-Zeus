@@ -54,14 +54,19 @@ revoke all on function public.zeus_qa_avstam_530() from public, anon, authentica
 do $$
 begin
   if to_regclass('cron.job') is not null and to_regprocedure('cron.schedule(text,text,text)') is not null then
-    if exists(select from cron.job where jobname='zeus-qa-530') then raise exception '530: upptaget jobb'; end if;
-    perform cron.schedule('zeus-qa-530','12 5,7 * * *','select public.zeus_qa_avstam_530()');
+    if exists(select from cron.job where jobname in ('zeus-qa-530','zeus-qa-530-05','zeus-qa-530-07')
+        or command='select public.zeus_qa_avstam_530()') then raise exception '530: upptaget jobb'; end if;
+    -- Hälsokontrollen i 341 känner igen en fast timme per jobb.
+    perform cron.schedule('zeus-qa-530-05','12 5 * * *','select public.zeus_qa_avstam_530()');
+    perform cron.schedule('zeus-qa-530-07','12 7 * * *','select public.zeus_qa_avstam_530()');
   end if;
 end $$;
 
 -- Läsprov för driftflödet. Ingen avstämning eller skrivning av rollhändelser.
 create function public.zeus_selftest_qa_530() returns table(test text, ok boolean, detalj text)
-language sql stable set search_path = pg_catalog, public, pg_temp as $$
+language plpgsql stable set search_path = pg_catalog, public, pg_temp as $$
+begin
+  return query
   select '530 rätt version och låst sökväg'::text,
     coalesce((select md5(p.prosrc)='1a5fff3b664faeb2ebabc7c119df51e1' and not p.prosecdef
       and 'search_path=pg_catalog, public, pg_temp'=any(p.proconfig)
@@ -71,6 +76,21 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $$
   select '530 API-roller saknar körbehörighet',
     coalesce(bool_and(not has_function_privilege(r, 'public.zeus_qa_avstam_530()', 'execute')),false),
     'anon, authenticated och service_role'
-  from unnest(array['anon','authenticated','service_role']) roller(r)
+  from unnest(array['anon','authenticated','service_role']) roller(r);
+  if to_regclass('cron.job') is null then
+    return query select '530 båda körtiderna'::text, false, 'cron.job saknas'::text;
+    return;
+  end if;
+  return query
+    select '530 båda körtiderna'::text,
+      count(*)=2 and count(distinct j.jobname)=2 and count(*) filter (
+        where (j.jobname,j.schedule) in (('zeus-qa-530-05','12 5 * * *'),('zeus-qa-530-07','12 7 * * *'))
+          and j.active and j.database=current_database()
+          and j.command='select public.zeus_qa_avstam_530()'
+          and public.zeus_halsa_cron_minuter(j.schedule)=1440)=2,
+      '05.12 och 07.12 UTC, två aktiva dagliga jobb'::text
+    from cron.job j where j.jobname in ('zeus-qa-530','zeus-qa-530-05','zeus-qa-530-07')
+      or j.command='select public.zeus_qa_avstam_530()';
+end;
 $$;
 revoke all on function public.zeus_selftest_qa_530() from public, anon, authenticated, service_role;
