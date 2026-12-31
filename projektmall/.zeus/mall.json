@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "mall": "statisk",
-  "version": 4,
+  "version": 5,
   "prov": {
     "sida": "alltid",
     "besok": "alltid",

@@ -8,7 +8,7 @@
   "status": "pågår",
   "skrivomrade": "projektmall/AGENTS.md, projektmallar/supabase-app/AGENTS.md, projektmallar/vercel-api/AGENTS.md, .zeus/mall.json i de tre mallarna, projektmallar/mallar.json, docs/zeus/reservationer/uppdrag/claude-projektmall-publika-sidor-20261231.json",
   "klart": "Gröna prov och GODKÄNN på exakt head, sedan merge i sin tur i kön.",
-  "beroenden": "#1717 ändrar samma filer. Den som mergas sist tar in main och höjer mallversionen ett steg till. Mergas tidigast efter #1899.",
+  "beroenden": "Inga kvar. #1717 och #1899 är mergade och intagna; mallversionen är 5.",
   "kraver_tobias": "Nej. Ingen migration, ingen drift, ingen styrfil.",
   "lage": "Byggd, väntar på granskning och plats i kön.",
   "gren": "claude/project-thread-sjksd4",
