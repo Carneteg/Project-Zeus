@@ -767,7 +767,7 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, qa_krav=N
         # 1631: mätbara QA-rader läggs i samma webbprov-fakta som 482 läser.
         # Producenten får bara skapa fasta qa_k1..qa_k5-fält ur den aktuella sidan.
         from cloud import qa_matning
-        resultat['webbprov'].update(qa_matning.mat(qa_krav, status, kropp))
+        resultat['webbprov'].update(qa_matning.mat(qa_krav, status, dom))
         for k in krav if isinstance(krav, list) else []:
             # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
             if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
