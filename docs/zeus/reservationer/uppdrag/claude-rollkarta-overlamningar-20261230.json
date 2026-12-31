@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "docs/zeus/ROLLKARTA.md (ett nytt avsnitt), docs/zeus/reservationer/uppdrag/claude-rollkarta-overlamningar-20261230.json (egen rad)",
   "klart": "PR mergad av Tobias.",
   "beroenden": [
     "Ägarbeslutet i Carneteg/Zeus-private ska vara mergat först"
   ],
   "kraver_tobias": "Ja: merge, eftersom roller bara ändras av Tobias.",
-  "lage": "Ägarbeslutet mergat i Zeus-private#59 (514f58b42a7bf57e3e4dace6f3366e5ccd9bc29a). Väntar på Tobias merge.",
+  "lage": "Mergad av Tobias i #1897 (5b04f96b) efter GODKÄNN på 86babaec. Ägarbeslutet står i Zeus-private#59 (514f58b4).",
   "gren": "claude/rollkarta-overlamningar",
   "pr": 1897
 }

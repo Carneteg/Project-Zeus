@@ -20,8 +20,8 @@ Inte för: kodändringar, driftsättning, migrationer eller granskning av PR:er.
 
 ## Arbeta från rätt sanning
 
-1. Läs `AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/OVERLAMNING.md`
-   och `docs/LESSONS.md`.
+1. Läs `AGENTS.md`, `CLAUDE.md`, `docs/SAMARBETE.md`, `docs/zeus/overlamning/README.md`
+   och `docs/LESSONS.md` (sök även i `docs/LESSONS-LOGG.md`).
 2. Läs idékortsavsnittet i `docs/ZEUS-UPPDRAG.md` v2.0. Det anger vad ett
    idékort minst ska innehålla: problem, målgrupp, belagd efterfrågan med
    källor, konkurrenter, intäktsmodell, kostnad, risker och stoppvillkor.

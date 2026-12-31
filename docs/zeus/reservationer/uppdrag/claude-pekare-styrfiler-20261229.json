@@ -1,0 +1,16 @@
+{
+  "id": "claude-pekare-styrfiler-20261229",
+  "vad": "Rätta pekarna i .claude/, .cursor/ och PR-mallen till de kortade styrfilerna, och skriv i AUTONOMI att Tobias godkänner byggplaner medan 527 är i drift. Sista delen av steg 3 (Zeus-private #46).",
+  "kedjesteg": "undantag (styrning: agenter ska inte läsa inaktuella regler)",
+  "byggare": "claude",
+  "granskare": "fristående Claude-underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": ".claude/settings.json, fyra filer i .claude/skills/, .cursor/rules/zeus-workflow.mdc, .github/pull_request_template.md, en rad i docs/zeus/AUTONOMI.md och egna uppdragsrader.",
+  "klart": "PR:en är mergad av Tobias efter fristående GODKÄNN på exakt head och grön CI.",
+  "lage": "PR #1877. Har platsen i databaskedjan 2026-12-31. Tobias mergar när den är grön.",
+  "beroenden": [],
+  "kraver_tobias": "Ja, styrfiler. Tobias mergar.",
+  "gren": "claude/project-thread-8dto8h",
+  "pr": 1877
+}
