@@ -31,6 +31,7 @@ createdb() {
 #   alla (standard, och lokalt): allt, som förut.
 #   bas: basen, de parallella blocken (4b) och inget slutprov. De tre samtidighetsproven efter selftest.sh körs mot den.
 #   slut-N: basen utan de parallella blocken, och sedan de slutprov som står med N i SLUTPROV.
+#   slut-Na, slut-Nb: hälften av slut-N, de prov som dessutom står med bokstaven i UNDERDEL. CI kör dessa åtta.
 #   grund: bara basen, och sedan sparas den som basbild i katalogen SELFTEST_BASBILD (se "Basbilden" nedan).
 # Basbilden (Tobias 2026-12-08, "Ja, bygg basbilden"): med SELFTEST_BASBILD satt bygger delarna bas och slut-N inte basen
 # själva, utan återställer den som jobbet grund byggde från tom databas i samma körning (kontrakt.yml, databasgrund). En
@@ -42,15 +43,25 @@ createdb() {
 # SLUTPROV: "prov:del". Ett nytt slutprov läggs i den del som har minst att göra (tiderna står i docs/zeus/CI.md) och får
 # "if hoppa NNN; then :; elif ..." som de andra. Ett prov som saknas här, står två gånger eller saknar block ger rött.
 SLUTPROV="332:4 337:4 339:2 340:4 336:4 341:2 342:4 343:3 344:3 347:4 348:3 349:4 350:3 352:2 420:2 353:3 354:4 355:4 356:2 357:1 358:3 361:1 363:1 364:4 419:4 365:4 366:4 367:1 373:2 375:3 376:3 377:1 412:2 907:2 384:2 385:2 386:4 418:4 389:3 388:4 390:3 395:3 403:3 404:4 405:3 392:3 408:1 399:1 400:1 407:1 383:1 409:2 410:2 415:4 416:2 417:3 421:3 424:3 427:3 423:3 439:3 437:2 428:4 426:4 430:4 440:4 433:1 444:1 449:1 450:1 452:2 453:3 457:3 455:1 487:2 488:3 490:3 434:2 425:4 411:2 401:2"
+# UNDERDEL (2026-12-30): "prov:bokstav", vilken halva (a eller b) av sin del i SLUTPROV provet körs i. Varje prov i
+# SLUTPROV står här exakt en gång; saknas det, står det två gånger eller har det en annan bokstav stoppar skriptet före databasen,
+# i varje del. Ett nytt prov läggs i den lättaste halvan av sin del (tiderna står i docs/zeus/CI.md).
+UNDERDEL="332:a 337:a 339:b 340:a 336:b 341:a 342:b 343:b 344:b 347:b 348:a 349:b 350:a 352:a 420:b 353:b 354:a 355:a 356:b 357:b 358:a 361:a 363:a 364:b 419:b 365:b 366:b 367:b 373:b 375:b 376:a 377:b 412:a 907:a 384:a 385:a 386:b 418:b 389:b 388:a 390:a 395:b 403:a 404:a 405:a 392:a 408:a 399:a 400:b 407:b 383:a 409:b 410:b 415:a 416:a 417:b 421:a 424:a 427:b 423:a 439:b 437:a 428:a 426:b 430:b 440:a 433:a 444:b 449:b 450:a 452:a 453:b 457:b 455:b 487:b 488:b 490:b 434:b 425:a 411:b 401:b"
 DEL=${SELFTEST_DEL:-alla}
 slutdelar=$(printf '%s\n' $SLUTPROV | sed 's/^.*://' | sort -u | tr '\n' ' ')
 dubbla=$(printf '%s\n' $SLUTPROV | sed 's/:.*$//' | sort | uniq -d | tr '\n' ' ')
 if [ -n "$dubbla" ]; then echo "SLUTPROV: står i mer än en del: $dubbla" >&2; exit 2; fi
+underfel=$(printf '%s\n' $UNDERDEL | grep -v -x '[0-9][0-9][0-9]:[ab]' | tr '\n' ' ') || true
+if [ -n "$underfel" ]; then echo "UNDERDEL: ska vara prov:a eller prov:b: $underfel" >&2; exit 2; fi
+# Varje nummer ska finnas en gång i SLUTPROV (s) och en gång i UNDERDEL (u).
+underfel=$({ printf 's %s\n' $SLUTPROV; printf 'u %s\n' $UNDERDEL; } | sed 's/:.*$//' | awk '{ n[$2] = n[$2] $1 } END { for (p in n) if (n[p] != "su") print p }' | sort | tr '\n' ' ')
+if [ -n "$underfel" ]; then echo "UNDERDEL och SLUTPROV ska ha samma prov, en gång var: $underfel" >&2; exit 2; fi
 case "$DEL" in
   alla|bas|grund) ;;
-  slut-*[!0-9]*|slut-) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas, grund eller slut-N)" >&2; exit 2 ;;
-  slut-*) case " $slutdelar" in *" ${DEL#slut-} "*) ;; *) echo "SELFTEST_DEL=$DEL: okänd del (slutdelarna är: $slutdelar)" >&2; exit 2 ;; esac ;;
-  *) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas, grund eller slut-N)" >&2; exit 2 ;;
+  slut-[0-9]|slut-[0-9][ab])
+    slutdel=${DEL#slut-}
+    case " $slutdelar" in *" ${slutdel%[ab]} "*) ;; *) echo "SELFTEST_DEL=$DEL: okänd del (slutdelarna är: $slutdelar, var och en med a och b)" >&2; exit 2 ;; esac ;;
+  *) echo "SELFTEST_DEL=$DEL: okänd del (alla, bas, grund, slut-N eller slut-N med a eller b)" >&2; exit 2 ;;
 esac
 echo "selftest.sh: del $DEL (slutprov: $SLUTPROV)"
 slutsedda=""
@@ -61,14 +72,18 @@ hoppa() {
   for hoppa_p in $SLUTPROV; do
     if [ "${hoppa_p%%:*}" = "$1" ]; then hoppa_del=${hoppa_p#*:}; fi
   done
+  hoppa_under=""
+  for hoppa_p in $UNDERDEL; do
+    if [ "${hoppa_p%%:*}" = "$1" ]; then hoppa_under=${hoppa_p#*:}; fi
+  done
   slutsedda="$slutsedda $1"
   if [ -z "$hoppa_del" ]; then
     echo "slutprov $1 står inte i SLUTPROV (tests/db/selftest.sh): lägg det i en del" >&2; fail=1
-  elif [ "$DEL" != alla ] && [ "$DEL" != "slut-$hoppa_del" ]; then
+  elif [ "$DEL" != alla ] && [ "$DEL" != "slut-$hoppa_del" ] && [ "$DEL" != "slut-$hoppa_del$hoppa_under" ]; then
     return 0
   fi
   slutkorda="$slutkorda $1"
-  echo "== slutprov $1 (del ${hoppa_del:+slut-}${hoppa_del:-saknas}) =="
+  echo "== slutprov $1 (del ${hoppa_del:+slut-}${hoppa_del:-saknas}$hoppa_under) =="
   return 1
 }
 parallella=""
@@ -844,6 +859,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "527_planja_bara_agaren.sql" ]; then continue; fi  # X7
   # 531 (privat supportprov) byter 415:s väckning och provas i X7 (tests/db/support_privat_prov_531.sql).
   if [ "$(basename "$f")" = "531_support_privat_prov.sql" ]; then continue; fi  # X7
+  # 534 kräver 532 och provas i X7 (tests/db/omplanering_rad_534.sql).
+  if [ "$(basename "$f")" = "534_omplanering_rad.sql" ]; then continue; fi  # X7
   # 532 (färre onödiga frågor) kräver 519 och 524 och provas i X7 (tests/db/farre_onodiga_fragor_532.sql).
   if [ "$(basename "$f")" = "532_farre_onodiga_fragor.sql" ]; then continue; fi  # X7
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
@@ -2774,7 +2791,7 @@ exit $fail ) >"$PAR/328.log" 2>&1 &
 parallella="$parallella 328:$!"
 parallella_klara
 fi
-if [ "$DEL" = bas ]; then echo "selftest.sh: del bas klar (slutproven körs i delarna slut-N)"; exit $fail; fi
+if [ "$DEL" = bas ]; then echo "selftest.sh: del bas klar (slutproven körs i delarna slut-Na och slut-Nb)"; exit $fail; fi
 if hoppa 332; then :; elif [ -z "$m332" ]; then echo "332 saknas i kedjan" >&2; fail=1
 elif ! sh "$DIR/kort_startunderlag_332.sh" "$DB" "$m345" "$m346"; then echo "prov 332 misslyckades" >&2; fail=1; fi
 if hoppa 337; then :; elif [ -z "$m337" ]; then echo "337 saknas i kedjan" >&2; fail=1
