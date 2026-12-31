@@ -112,7 +112,7 @@ def fixture(drop: str | None = None) -> dict[str, Any]:
         {"id": "K2", "text": "HTML-text / | Zeus [QA fakta.webbprov.qa_k2 = true]"},
         {"id": "K3", "text": "HTML-titel / | Zeus [QA fakta.webbprov.qa_k3 = true]"},
         {"id": "K4", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k4 = true]"},
-        {"id": "K5", "text": "HTML-text / | saknas [QA fakta.webbprov.qa_k5 = false]"},
+        {"id": "K5", "text": "HTML-text / | Zeus [QA fakta.webbprov.qa_k5 = true]"},
     ]
     values = mat(rows, 200, "<html><head><title>Zeus</title><meta name='description' content='Fabrik'></head><body>Zeus</body></html>")
     source = {"krav": rows, "kvitto": {"webblasarprov": {"fakta": {"webbprov": values}}}}
