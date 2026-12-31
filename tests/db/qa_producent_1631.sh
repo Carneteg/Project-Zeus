@@ -10,7 +10,7 @@ case "${PGDATABASE:-}" in
   *) echo "STOPP: kör bara mot en kastbar zeus_selftest_-databas." >&2; exit 2 ;;
 esac
 good="$(python -m cloud.qa_matning --fixture)"
-bad="$(python -m cloud.test_qa_matning --fixture --drop K3)"
+bad="$(python -m cloud.qa_matning --fixture --drop K3)"
 psql -X -v ON_ERROR_STOP=1 -v good="$good" -v bad="$bad" <<'SQL'
 do $$
 declare

@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 _RULE = re.compile(
-    r"\[QA (?P<path>fakta\.webbprov\.qa_k[1-5]) "
+    r"\[QA (?P<path>fakta\.(?:webbprov\.qa_k[1-5]|http_status|priser)) "
     r"(?P<op>>=|<=|=|<|>) "
     r"(?P<value>-?[0-9]+(?:\.[0-9]+)?|true|false)\]$"
 )
@@ -80,9 +80,7 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
             result[f"qa_orsak_k{position}"] = "kravet saknar QA-mätning"
             continue
         key = f"qa_k{position}"
-        if match.group("path") != f"fakta.webbprov.{key}":
-            result[f"qa_orsak_k{position}"] = "QA-fältet följer inte kravets K-nummer"
-            continue
+        path = match.group("path")
         try:
             expected = _value(match.group("value"))
         except (ValueError, OverflowError):
@@ -91,6 +89,15 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
         kind = _measurement_kind(text_value)
         if kind is None:
             result[f"qa_orsak_k{position}"] = "kravet har ingen stödd sidmätning"
+            continue
+        if path in ("fakta.http_status", "fakta.priser"):
+            # 400 already preserves these numeric facts at the fixed top level.
+            if path == "fakta.http_status" and kind[0] == "http" and type(expected) is int:
+                continue
+            result[f"qa_orsak_k{position}"] = "befintligt numeriskt fält har fel mätformat"
+            continue
+        if path != f"fakta.webbprov.{key}" or type(expected) is not bool:
+            result[f"qa_orsak_k{position}"] = "QA-fältet följer inte K-numret eller är inte booleskt"
             continue
         if kind[0] == "http":
             if kind[1] not in ("", "status"):
@@ -132,18 +139,21 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
 
 def fixture(drop: str | None = None) -> dict[str, Any]:
     rows = [
-        {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = true]"},
+        {"id": "K1", "text": "HTTP-status / status [QA fakta.http_status = 200]"},
         {"id": "K2", "text": "HTML-text / | Zeus [QA fakta.webbprov.qa_k2 = true]"},
         {"id": "K3", "text": "HTML-titel / | Zeus [QA fakta.webbprov.qa_k3 = true]"},
         {"id": "K4", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k4 = true]"},
         {"id": "K5", "text": "HTML-text / | Zeus [QA fakta.webbprov.qa_k5 = true]"},
     ]
     values = mat(rows, 200, "<html><head><title>Zeus</title><meta name='description' content='Fabrik'></head><body>Zeus</body></html>")
-    source = {"krav": rows, "kvitto": {"webblasarprov": {"fakta": {"webbprov": values}}}}
+    source = {"krav": rows, "kvitto": {"webblasarprov": {"fakta": {"http_status": 200, "webbprov": values}}}}
     answer = {"utfall": "godkand", "krav": [
-        {"id": row["id"], "utfall": "uppfyllt" if values.get(f"qa_k{i}") is True else "ej_uppfyllt",
-         "belagg": f"kvitto.webblasarprov.fakta.webbprov.qa_k{i}", "varde": values.get(f"qa_k{i}")}
-        for i, row in enumerate(rows, 1)
+        {"id": "K1", "utfall": "uppfyllt", "belagg": "kvitto.webblasarprov.fakta.http_status", "varde": 200},
+        *[
+            {"id": row["id"], "utfall": "uppfyllt" if values.get(f"qa_k{i}") is True else "ej_uppfyllt",
+             "belagg": f"kvitto.webblasarprov.fakta.webbprov.qa_k{i}", "varde": values.get(f"qa_k{i}")}
+            for i, row in enumerate(rows[1:], 2)
+        ],
     ]}
     answer["krav"] = [dict(x) for x in answer["krav"] if x["varde"] is not None]
     if drop:

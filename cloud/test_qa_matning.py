@@ -6,7 +6,7 @@ from cloud import qa_matning
 class QAMatning(unittest.TestCase):
     def setUp(self):
         self.rows = [
-            {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = 200]"},
+            {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = true]"},
             {"id": "K2", "text": "HTML-text / | Zeus [QA fakta.webbprov.qa_k2 = true]"},
             {"id": "K3", "text": "HTML-titel / | Zeus [QA fakta.webbprov.qa_k3 = true]"},
             {"id": "K4", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k4 = true]"},
@@ -36,7 +36,7 @@ class QAMatning(unittest.TestCase):
     def test_ids_drive_mapping_and_meta_attribute_order(self):
         rows = [
             {"id": "K2", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k2 = true]"},
-            {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = 200]"},
+            {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = true]"},
         ]
         body = "<meta content='Fabrik' name='description'><p>Zeus</p>"
         got = qa_matning.mat(rows, 200, body)
@@ -54,7 +54,7 @@ class QAMatning(unittest.TestCase):
         self.assertEqual(got["qa_k1"], False)
 
     def test_fixture_is_json_serializable(self):
-        self.assertIs(qa_matning.fixture()["s"]["krav"][0]["varde"], True)
+        self.assertEqual(qa_matning.fixture()["s"]["krav"][0]["varde"], 200)
 
 
 if __name__ == "__main__":

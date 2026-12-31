@@ -958,6 +958,8 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
                        and isinstance(v, str)}
             if orsaker:
                 markorer = dict(fakta.get('markorer') or {})
+                if len(orsaker) > max(0, 20 - len(markorer)):
+                    raise RuntimeError('QA-mätningens orsaker ryms inte i 400:s markörfält')
                 for key, value in orsaker.items():
                     if len(markorer) >= 20:
                         break
