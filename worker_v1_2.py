@@ -2973,7 +2973,7 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
             # reclassifies it. Older retries may only have a queue event.
             retry = task.get("felklass") is not None or (client.table("agent_events")
                      .select("id").eq("task_id", task["id"]).eq("event_type", "felko_kor_igen")
-                     .limit(1).execute().data != [])
+                     .limit(1).execute().data)
             if retry:
                 _check_board_resume(client, task, rad, experts, rows)
         domare = rows[0] if rows else None
