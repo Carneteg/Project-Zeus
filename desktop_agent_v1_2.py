@@ -55,6 +55,7 @@ client = anthropic.Anthropic()
 MODEL = os.environ.get("AGENT_MODEL", "").strip() or "claude-opus-5"
 MAX_TOKENS = 16000
 BOARD_COMPACT_TOKENS = 4000
+IDEA_BOARD_TOKENS = 8000  # Long historical board memos reached 7152. Växeln still caps and reserves each call.
 
 # Per-run overrides, set by run_agent(model=..., effort=...). The worker uses
 # this to run pure-text research tasks on a cheaper model tier without
@@ -1869,7 +1870,8 @@ def ask_agent(goal, history, task_state):
     }
     effort = _request_output_config(goal)
     if task_state.get("compact_role_output"):
-        request["max_tokens"] = min(request["max_tokens"], BOARD_COMPACT_TOKENS)
+        cap = IDEA_BOARD_TOKENS if task_state.get("idea_board_output") else BOARD_COMPACT_TOKENS
+        request["max_tokens"] = min(request["max_tokens"], cap)
         request["system"].append({"type": "text", "text": (
             "Du arbetar i en namngiven rådsroll. Varje svar ska vara kort och inriktat på en "
             "enda återstående åtgärd. Rapport och avslutande sammanfattning ska följa rollens "
@@ -2358,6 +2360,7 @@ def _run_agent(
     plan_ur_svar=None,
     board_truncation_retry=False,
     compact_role_output=False,
+    idea_board_output=False,
     council_signal_report=None,
     board_memo_evidence=None,
     report_readback=None,
@@ -2492,6 +2495,8 @@ def _run_agent(
     }
     if board_truncation_retry or compact_role_output:
         task_state["compact_role_output"] = True
+        if idea_board_output and model_client is not None:
+            task_state["idea_board_output"] = True
 
     def refresh_external_evidence():
         if verification_evidence is None:
