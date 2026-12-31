@@ -4,6 +4,6 @@
   "gren": "codex/ideko-50-baslinjerapport",
   "pr": 1530,
   "syfte": "Idékö 50, #1467. Rätt spärrtext och tekniskt ärende för nekad baslinjeanalys utan fler försök. Ingen ny modellkörning eller ägarfråga.",
-  "status": "klar",
+  "status": "i_drift",
   "lage": "Idékö 50, mergad i #1530. 447 i drift som 20261215050609, självtest 4/4. https://github.com/Carneteg/Project-Zeus/actions/runs/49468154129"
 }
