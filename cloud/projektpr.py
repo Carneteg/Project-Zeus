@@ -944,16 +944,16 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         qa_krav = qa_underlag['krav']
 
     def ett_prov():
-        if krav is None:
+        if qa_krav is not None:
+            resultat = prov(adress_med_markor, krav=krav or [], qa_krav=qa_krav)
+        elif krav is None:
             resultat = prov(adress_med_markor)
-        elif qa_krav is None:
-            resultat = prov(adress_med_markor, krav=krav)
         else:
-            resultat = prov(adress_med_markor, krav=krav, qa_krav=qa_krav)
+            resultat = prov(adress_med_markor, krav=krav)
         if not isinstance(resultat, dict):
             resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
         gick = resultat.get('gick') is True
-        if krav is None:
+        if krav is None and qa_krav is None:
             priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
             exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
             kv = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
