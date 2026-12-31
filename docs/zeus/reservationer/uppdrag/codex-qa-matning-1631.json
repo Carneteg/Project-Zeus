@@ -1,0 +1,15 @@
+{
+  "id": "codex-qa-matning-1631",
+  "vad": "Producera orderbundna mätvärden och redovisa mätbortfall via befintligt leveranskvitto, #1631",
+  "kedjesteg": "K4, prov av den levererade delen",
+  "byggare": "codex",
+  "granskare": "Fristående underagent på exakt head och separat riskgranskning.",
+  "reserv": "claude",
+  "lage": "Molndel under utveckling på egen gren. Ingen migration eller drift.",
+  "skrivomrade": "cloud/projektpr.py, cloud/qa_matning.py, cloud/test_qa_matning.py, tests/db/qa_producent_1631.sh, docs/zeus/overlamning/codex-qa-matning-1631.md, docs/zeus/reservationer/uppdrag/codex-qa-matning-1631.json",
+  "klart": "Ett uppmätt krav per rad eller uttrycklig orsak. Prova kvitto och borttaget krav mot 482.",
+  "beroenden": "Befintlig molnväg 400. Claude ansvarar för 482. Turordning i #1243.",
+  "kraver_tobias": "Separat beslut före drift av 482.",
+  "gren": "codex/qa-matning-1631",
+  "pr": null
+}
