@@ -30,6 +30,10 @@ select set_config('zeus.drift_ja', '534 Tobias ja i supabase/migrations/DRIFT_JA
 | Advisors före → efter | 49/0/180/1 → 49/0/180/1 |
 | Ja på drift_migration i beslutskön | inget |
 
+## Grenprov före installationen
+
+Grönt i en tillfällig Supabase-kopia, som är borttagen: installation, återställning, ominstallation, beteendeprov, rättigheter och advisors. Redovisat i [#1540](https://github.com/Carneteg/Project-Zeus/issues/1540#issuecomment-8248781739).
+
 ## Väntande larm efter körningen
 
 - ärende d8382be1 merge_vakt (1 gånger): Merge utan leveranskvitto: PR #1901
