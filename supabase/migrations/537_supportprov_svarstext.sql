@@ -5,8 +5,9 @@
 -- Regeln är riktig och ska vara kvar. Därför är släppet inte längre beroende av vad chefen svarar.
 --
 -- 1. zeus_support_prov_svar_531 lämnar ut frigor_hamtning när supportagenten har valt exakt den koden, klassen är fraga eller
---    onskemal, tillståndet gäller och chefens granskning är avslutad, oavsett utfall. Appen kontrollerar själv, i sin databas,
---    att tiden har gått ut och att samma lag står på hämtningen. En stoppad svarstext lämnas aldrig ut.
+--    onskemal, tillståndet gäller och chefens granskning är avslutad, oavsett utfall. Ett avbrutet uppdrag räknas inte, och
+--    nödstoppet håller släppet. Appen kontrollerar själv, i sin databas, att tiden har gått ut och att samma lag står på
+--    hämtningen. Bara en svarstext som chefen har godkänt eller ändrat lämnas ut.
 -- 2. zeus_support_prov_regel_531 säger det öppet till chefen, som fortfarande ser den interna åtgärden.
 -- Det som försvinner: en andra modell kan inte längre stoppa åtgärden. Det gäller bara provets ärenden (högst 10, i 14 dagar).
 --
@@ -64,14 +65,17 @@ begin
   v_kod := case when s.klass in ('fraga', 'onskemal')
                 then substring(btrim(s.intern_atgard, E' \t\r\n') from '^ATGARD:(frigor_hamtning|ingen)$') end;
   -- 537: släppet avgörs av koden och tillståndet, aldrig av supportchefens utlåtande. Chefen granskar svarstexten, och släppet
-  -- väntar bara tills den granskningen är avslutad. Appen kontrollerar själv att hämtningen är missad innan den släpper.
-  v_slapp := coalesce(v_kod = 'frigor_hamtning' and s.chef_task is not null and s.status in ('klar', 'hinder'), false);
+  -- väntar bara tills den granskningen är avslutad. Ett avbrutet uppdrag är inte avslutat, och nödstoppet håller släppet.
+  -- Appen kontrollerar själv att hämtningen är missad innan den släpper.
+  v_slapp := coalesce(v_kod = 'frigor_hamtning' and s.status in ('klar', 'hinder')
+    and exists (select 1 from agent_tasks t where t.id = s.chef_task and t.status in ('completed', 'failed')), false);
   if not v_slapp and (s.klass in ('fraga', 'onskemal') and s.utlatande in ('GODKANN', 'ANDRA')) is not true then
     v_kod := 'ingen';
   end if;
   -- Ett hinder som svepet i 417 tar om (samma villkor och tidsgräns) pågår fortfarande. Alla andra hinder är slutliga,
   -- även STOPPA: rådslaget nekar ett pausat projekt.
   v_lage := case
+    when v_slapp and coalesce((zeus_installning('nodstopp') #>> '{}') = 'true', true) then 'pagar'
     when v_slapp then 'klar'
     when s.status = 'klar' and v_kod is not null then 'klar'
     when s.status in ('ny', 'klassas', 'granskas', 'radslag') then 'pagar'
@@ -80,7 +84,8 @@ begin
            or (s.klass in ('fraga', 'bugg', 'onskemal') and s.chef_task is null and s.utlatande is null)) then 'pagar'
     else 'hinder' end;
   return jsonb_build_object(
-    'lage', v_lage, 'atgard', case when v_lage = 'klar' then v_kod end, 'svar', case when s.status = 'klar' and v_lage = 'klar' then s.slutligt_svar end);
+    'lage', v_lage, 'atgard', case when v_lage = 'klar' then v_kod end,
+    'svar', case when v_lage = 'klar' and s.status = 'klar' and s.utlatande in ('GODKANN', 'ANDRA') then s.slutligt_svar end);
 end $fn$;
 
 -- Samma rättigheter som i 531, upprepade: svaret läses bara av Edge-funktionen, och regeltexten av ingen roll i API:t.
@@ -93,7 +98,7 @@ begin
   if md5(pg_get_functiondef('public.zeus_support_prov_regel_531(uuid,text,jsonb)'::regprocedure)) <> '75195fb7974829ae71f8f27580ae000d' then
     raise exception '537: fick inte den väntade versionen av zeus_support_prov_regel_531';
   end if;
-  if md5(pg_get_functiondef('public.zeus_support_prov_svar_531(uuid,text,uuid)'::regprocedure)) <> 'd151448eff3dbdafd6b07024fae38621' then
+  if md5(pg_get_functiondef('public.zeus_support_prov_svar_531(uuid,text,uuid)'::regprocedure)) <> '8c0768456159b7d2a1f72cb30eeada20' then
     raise exception '537: fick inte den väntade versionen av zeus_support_prov_svar_531';
   end if;
 end $efter537$;

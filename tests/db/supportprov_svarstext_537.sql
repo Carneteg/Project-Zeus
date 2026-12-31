@@ -47,11 +47,11 @@ begin
       ('fraga', 'ANDRA', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning', 'Ny text 537.'),
       ('fraga', 'STOPPA', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning', null),
       ('onskemal', 'faller', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning', null),
+      ('fraga', 'avbryts', 'ATGARD:frigor_hamtning', 'hinder', null, null),
       ('fraga', 'GODKANN', 'ATGARD:ingen', 'klar', 'ingen', 'Du kan snart välja en ny tid.'),
       ('fraga', 'STOPPA', 'ATGARD:ingen', 'hinder', null, null),
       ('fraga', 'GODKANN', 'ATGARD:frigor_hamtning och radera kontot', 'hinder', null, null),
       ('fraga', 'STOPPA', 'Släpp inte. ATGARD:frigor_hamtning', 'hinder', null, null),
-      ('fraga', 'GODKANN', 'ATGARD:radera', 'hinder', null, null),
       ('bugg', 'STOPPA', 'ATGARD:frigor_hamtning', 'hinder', null, null)) x(klass, utlatande, kod, lage, vantad, text) loop
     ref := gen_random_uuid();
     perform zeus_support_prov_lamna_531(prov, hemlig, ref);
@@ -78,6 +78,8 @@ begin
     end if;
     if r.utlatande = 'faller' then
       update agent_tasks set status = 'failed', completed_at = now(), error = 'Prov 537.' where id = s.chef_task;
+    elsif r.utlatande = 'avbryts' then
+      update agent_tasks set status = 'cancelled', completed_at = now() where id = s.chef_task;
     else
       update agent_tasks set status = 'completed', completed_at = now(), result = E'```json\n'
         || jsonb_build_object('utlatande', r.utlatande, 'text', case when r.utlatande = 'ANDRA' then 'Ny text 537.' end,
@@ -89,9 +91,26 @@ begin
     end if;
   end loop;
 
-  -- Ett ärende som stoppades hos chefen kan kvitteras som frigjort och sedan hämtat.
+  -- Nödstoppet håller släppet, och det fortsätter när stoppet är av.
   select a.extern_ref into ref from zeus_support_prov_arende_531 a join zeus_support_arende x on x.id = a.support_id
    where a.prov_id = prov and x.utlatande = 'STOPPA' and x.klass = 'fraga' and x.intern_atgard = 'ATGARD:frigor_hamtning';
+  update zeus_installningar set varde = 'true' where nyckel = 'nodstopp';
+  if zeus_support_prov_svar_531(prov, hemlig, ref) is distinct from '{"lage": "pagar", "atgard": null, "svar": null}'::jsonb then
+    raise exception '537: nödstoppet höll inte släppet: %', zeus_support_prov_svar_531(prov, hemlig, ref);
+  end if;
+  update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
+
+  -- En text som chefen stoppade lämnas inte ut, ens om ett rådslag senare avslutar ärendet.
+  perform set_config('zeus.support_fn', '1', true);
+  update zeus_support_arende x set status = 'klar', klar_at = now(), hinder = null, slutligt_svar = 'Stoppad text 537.'
+    from zeus_support_prov_arende_531 a where a.support_id = x.id and a.extern_ref = ref;
+  perform set_config('zeus.support_fn', '', true);
+  svar := zeus_support_prov_svar_531(prov, hemlig, ref);
+  if svar ->> 'svar' is not null or svar ->> 'atgard' is distinct from 'frigor_hamtning' then
+    raise exception '537: en stoppad text lämnades ut: %', svar;
+  end if;
+
+  -- Ett ärende som stoppades hos chefen kan kvitteras som frigjort och sedan hämtat.
   perform zeus_support_prov_kvittera_531(prov, hemlig, ref, 'frigjord');
   perform zeus_support_prov_kvittera_531(prov, hemlig, ref, 'hamtad');
 

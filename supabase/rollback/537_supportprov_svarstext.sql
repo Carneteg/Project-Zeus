@@ -9,7 +9,7 @@ begin
   if md5(pg_get_functiondef('public.zeus_support_prov_regel_531(uuid,text,jsonb)'::regprocedure)) <> '75195fb7974829ae71f8f27580ae000d' then
     raise exception '537: oväntad version av zeus_support_prov_regel_531';
   end if;
-  if md5(pg_get_functiondef('public.zeus_support_prov_svar_531(uuid,text,uuid)'::regprocedure)) <> 'd151448eff3dbdafd6b07024fae38621' then
+  if md5(pg_get_functiondef('public.zeus_support_prov_svar_531(uuid,text,uuid)'::regprocedure)) <> '8c0768456159b7d2a1f72cb30eeada20' then
     raise exception '537: oväntad version av zeus_support_prov_svar_531';
   end if;
 end $sparr537$;

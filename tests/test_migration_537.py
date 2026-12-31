@@ -16,7 +16,7 @@ ATER = (ROOT / 'supabase/rollback' / NAMN).read_text(encoding='utf-8')
 KALLA_531 = (ROOT / 'supabase/migrations/531_support_privat_prov.sql').read_text(encoding='utf-8')
 KALLA = (ROOT / 'supabase/migrations/536_supportprov_godkannande.sql').read_text(encoding='utf-8')
 REGEL = ('5c0659403d94bf99a990f4d552d6aea9', '75195fb7974829ae71f8f27580ae000d')
-SVAR = ('d44df4e6c544266c35b45a03f67f507b', 'd151448eff3dbdafd6b07024fae38621')
+SVAR = ('d44df4e6c544266c35b45a03f67f507b', '8c0768456159b7d2a1f72cb30eeada20')
 
 RATT = ('revoke all on function public.zeus_support_prov_regel_531(uuid, text, jsonb) from public, anon, authenticated, service_role;',
         'revoke all on function public.zeus_support_prov_svar_531(uuid, text, uuid) from public, anon, authenticated;',
