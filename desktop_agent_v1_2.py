@@ -2522,7 +2522,7 @@ def _run_agent(
     }
     if board_truncation_retry or compact_role_output:
         task_state["compact_role_output"] = True
-        if idea_board_output:
+        if idea_board_output and model_client is not None:
             task_state["idea_board_output"] = True
 
     def refresh_external_evidence():
