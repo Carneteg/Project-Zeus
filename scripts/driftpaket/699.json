@@ -124,6 +124,20 @@
       "antal": {
         "zeus_selftest_sandlada_492": 4
       }
+    },
+    "536": {
+      "sql_sha256": "1b38afd0611311476e7c8ea4a28facc5dec4019e593b99a64345f80799523956",
+      "kraver": [
+        "531"
+      ],
+      "testfil": "scripts/driftpaket/supportprov_536.sql",
+      "test_sha256": "dba12d301734f28d5821565ee82d6a1fe19e043482f4839de49ca391decbc3da",
+      "sjalvtester": [
+        "zeus_selftest_supportprov_godkannande_536"
+      ],
+      "antal": {
+        "zeus_selftest_supportprov_godkannande_536": 4
+      }
     }
   }
 }

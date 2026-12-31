@@ -11,6 +11,6 @@
   "klart": "Avgränsade regressioner gröna och oberoende granskning.",
   "beroenden": [],
   "kraver_tobias": "Tobias mergar driftposten.",
-  "lage": "Ej installerad. Privat protokoll #57 mergat.",
+  "lage": "Ej installerad. Omgjord 2026-12-31 av Claude som reserv: filen ändrades i #1904, så posten har nya summor och Tobias merge är det nya beslutet.",
   "gren": "codex/drift-ja-530"
 }
