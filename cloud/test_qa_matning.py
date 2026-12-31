@@ -44,6 +44,13 @@ class QAMatning(unittest.TestCase):
         self.assertIs(got["qa_k2"], True)
 
 
+
+    def test_numeric_prices_are_left_for_existing_400_fact(self):
+        rows = [{"id": "K1", "text": "Priser / 24 [QA priser >= 24]"}]
+        got = qa_matning.mat(rows, 200, "<p>24 kr</p>")
+        self.assertNotIn("qa_orsak_k1", got)
+        self.assertNotIn("qa_k1", got)
+
     def test_data_attributes_are_not_metadata(self):
         rows = [{"id": "K1", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k1 = true]"}]
         got = qa_matning.mat(rows, 200, "<meta data-name='description' data-content='Fabrik'>")

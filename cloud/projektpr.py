@@ -932,6 +932,14 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
               file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
+    # 1631: after 482 is installed, read the same K1-K5 underlag that the QA
+    # gate will later validate. The 400 fallback remains for older databases.
+    try:
+        qa_underlag = db.rpc('zeus_qa_underlag_415', {'p_order': order['order_id']})
+        if isinstance(qa_underlag, dict) and isinstance(qa_underlag.get('krav'), list) and qa_underlag['krav']:
+            krav = qa_underlag['krav']
+    except Exception:
+        pass
 
     def ett_prov():
         if krav is None:

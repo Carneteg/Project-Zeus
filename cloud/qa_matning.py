@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 _RULE = re.compile(
-    r"\[QA (?P<path>fakta\.(?:webbprov\.qa_k[1-5]|http_status|priser)) "
+    r"\[QA (?P<path>(?:priser|fakta\.(?:webbprov\.qa_k[1-5]|http_status|priser))) "
     r"(?P<op>>=|<=|=|<|>) "
     r"(?P<value>-?[0-9]+(?:\.[0-9]+)?|true|false)\]$"
 )
@@ -92,10 +92,10 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
         if kind is None:
             result[f"qa_orsak_k{position}"] = "kravet har ingen stödd sidmätning"
             continue
-        if path in ("fakta.http_status", "fakta.priser"):
+        if path in ("priser", "fakta.http_status", "fakta.priser"):
             # 400 already preserves these numeric facts at the fixed top level.
             if ((path == "fakta.http_status" and kind[0] == "http")
-                    or (path == "fakta.priser" and kind[0] == "priser")) and type(expected) is int:
+                    or (path in ("priser", "fakta.priser") and kind[0] == "priser")) and type(expected) is int:
                 continue
             result[f"qa_orsak_k{position}"] = "befintligt numeriskt fält har fel mätformat"
             continue
