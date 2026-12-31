@@ -32,6 +32,17 @@ class QAMatning(unittest.TestCase):
         self.assertIn("qa_orsak_k1", got)
         self.assertNotIn("qa_k1", got)
 
+
+    def test_ids_drive_mapping_and_meta_attribute_order(self):
+        rows = [
+            {"id": "K2", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k2 = true]"},
+            {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = 200]"},
+        ]
+        body = "<meta content='Fabrik' name='description'><p>Zeus</p>"
+        got = qa_matning.mat(rows, 200, body)
+        self.assertIs(got["qa_k1"], 200)
+        self.assertIs(got["qa_k2"], True)
+
     def test_scripts_are_not_counted_as_visible_text(self):
         got = qa_matning.mat([{"id": "K1", "text": "HTML-text / | saknas [QA fakta.webbprov.qa_k1 = true]"}], 200, self.body)
         self.assertEqual(got["qa_k1"], False)
