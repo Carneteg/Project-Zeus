@@ -950,6 +950,19 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
             fakta = {k: resultat[k] for k in FAKTA_NYCKLAR if k in resultat}
             fakta['gick'] = gick
             fakta['exempel'] = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
+            # 1631: 400 bevarar fasta webbprov och markörer. Förklara mätbortfall
+            # genom den befintliga markörvägen, så QA-lagret kan skilja saknat
+            # värde från ett faktiskt falskt mätutfall.
+            orsaker = {k: v for k, v in (fakta.get('webbprov') or {}).items()
+                       if isinstance(k, str) and k.startswith('qa_orsak_')
+                       and isinstance(v, str)}
+            if orsaker:
+                markorer = dict(fakta.get('markorer') or {})
+                for key, value in orsaker.items():
+                    if len(markorer) >= 20:
+                        break
+                    markorer[key.replace('_', '-')[:40]] = value[:80]
+                fakta['markorer'] = markorer
             from cloud import flodesprov as fpm  # 437 (lokal import: krockar inte med 435:s importrad)
             if gick and fpm.floden(krav):  # 437: flödesproven, bara när databasen gav flöden (spärren på)
                 fakta.update(fpm.kor(url, krav, binar=bv.chrome(), ua=WEBBLASARE_UA))

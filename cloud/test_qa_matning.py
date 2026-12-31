@@ -10,13 +10,13 @@ class QAMatning(unittest.TestCase):
             {"id": "K2", "text": "HTML-text / | Zeus [QA fakta.webbprov.qa_k2 = true]"},
             {"id": "K3", "text": "HTML-titel / | Zeus [QA fakta.webbprov.qa_k3 = true]"},
             {"id": "K4", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k4 = true]"},
-            {"id": "K5", "text": "HTML-text / | saknas [QA fakta.webbprov.qa_k5 = false]"},
+            {"id": "K5", "text": "HTML-text / | saknas [QA fakta.webbprov.qa_k5 = true]"},
         ]
         self.body = "<html><head><title>Zeus</title><meta name='description' content='Fabrik'></head><body><p>Zeus</p><script>saknas</script></body></html>"
 
     def test_all_supported_values_are_typed_and_bounded(self):
         got = qa_matning.mat(self.rows, 200, self.body)
-        self.assertEqual(got["qa_k1"], 200)
+        self.assertIs(got["qa_k1"], True)
         self.assertIs(got["qa_k2"], True)
         self.assertIs(got["qa_k3"], True)
         self.assertIs(got["qa_k4"], True)
@@ -40,7 +40,7 @@ class QAMatning(unittest.TestCase):
         ]
         body = "<meta content='Fabrik' name='description'><p>Zeus</p>"
         got = qa_matning.mat(rows, 200, body)
-        self.assertIs(got["qa_k1"], 200)
+        self.assertIs(got["qa_k1"], True)
         self.assertIs(got["qa_k2"], True)
 
     def test_scripts_are_not_counted_as_visible_text(self):
@@ -48,7 +48,7 @@ class QAMatning(unittest.TestCase):
         self.assertEqual(got["qa_k1"], False)
 
     def test_fixture_is_json_serializable(self):
-        self.assertEqual(qa_matning.fixture()["s"]["krav"][0]["varde"], 200)
+        self.assertIs(qa_matning.fixture()["s"]["krav"][0]["varde"], True)
 
 
 if __name__ == "__main__":

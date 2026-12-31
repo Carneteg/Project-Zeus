@@ -7,8 +7,7 @@ Denna version lägger till en strikt producent i cloud/qa_matning.py och kopplar
 den till det befintliga webbläsarprovet. Bara krav med suffixet
 [QA fakta.webbprov.qa_kN operator värde] där N motsvarar K-numret mäts.
 HTTP-status, synlig text, HTML-titel och HTML-beskrivning stöds för startsidan.
-Mätningen använder den redan hämtade kroppen och skapar inte nya nätanrop.
-Okända krav får qa_orsak_kN utan påhittat värde.
+Mätningen använder den redan hämtade kroppen och skapar inte nya nätanrop. De fasta qa_kN-fälten är booleska och kan därför bevaras av 400:s befintliga webbprovfilter. Ett saknat eller osäkert K får qa_orsak_kN, som kopieras till 400:s befintliga markörfält utan fabricerat värde.
 
 Tester i cloud/test_qa_matning.py täcker typning, falskt utfall, skriptfilter,
 felaktigt K-nummer och JSON-fixtur. tests/db/qa_producent_1631.sh provar

@@ -77,6 +77,7 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
             continue
         match = _RULE.search(text_value)
         if not match:
+            result[f"qa_orsak_k{position}"] = "kravet saknar QA-mätning"
             continue
         key = f"qa_k{position}"
         if match.group("path") != f"fakta.webbprov.{key}":
@@ -113,13 +114,20 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
         if type(actual) is bool and match.group("op") != "=":
             result[f"qa_orsak_k{position}"] = "booleskt QA-värde kräver ="
             continue
-        result[key] = actual
+        op = match.group("op")
+        result[key] = {
+            "=": actual == expected,
+            ">=": actual >= expected,
+            "<=": actual <= expected,
+            ">": actual > expected,
+            "<": actual < expected,
+        }[op]
     return result
 
 
 def fixture(drop: str | None = None) -> dict[str, Any]:
     rows = [
-        {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = 200]"},
+        {"id": "K1", "text": "HTTP-status / status [QA fakta.webbprov.qa_k1 = true]"},
         {"id": "K2", "text": "HTML-text / | Zeus [QA fakta.webbprov.qa_k2 = true]"},
         {"id": "K3", "text": "HTML-titel / | Zeus [QA fakta.webbprov.qa_k3 = true]"},
         {"id": "K4", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k4 = true]"},
