@@ -42,3 +42,17 @@ class BoardResume(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.resume()
             row[field] = old
+
+    def test_decision_is_checked_even_after_the_error_class_changes(self):
+        self.db.rows["zeus_ide_bedomningar"] = [dict(ide_id="i1")]
+        self.db.rows["agent_events"] = [dict(task_id="b1", event_type="felko_kor_igen")]
+        for reason in ("ovrigt", "verifiering", None):
+            with self.subTest(reason=reason), self.assertRaises(ValueError):
+                self.task["felklass"] = reason
+                self.resume()
+
+    def test_other_tasks_retry_does_not_change_fresh_board(self):
+        self.task["felklass"] = None
+        self.db.rows["agent_events"] = [dict(task_id="other", event_type="felko_kor_igen")]
+        self.db.rows["agent_tasks"][1]["status"] = "failed"
+        self.assertIn("DOMARENS", self.resume())

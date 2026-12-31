@@ -12,8 +12,8 @@ with ko as (
   from public.agent_tasks t where t.i_felko
 ), sorterad as (
   select k.id,k.kedja,k.felko_at,
-    case when k.felklass in ('verifiering','max_tokens') then k.felklass
-         when k.felklass is not null then 'annan klass'
+    case when k.felklass in ('verifiering','max_tokens','styrflagga','ingen_modell') then k.felklass
+         when k.felklass is not null and k.felklass<>'ovrigt' then 'annan klass'
          else coalesce((select case e.event_type
            when 'agent_verification_exhausted' then 'verifiering'
            when 'agent_max_tokens' then 'max_tokens'
@@ -29,7 +29,7 @@ with ko as (
               'agent_terminal_tool_failure','agent_verification_unavailable','agent_no_action',
               'moln_hangd','repo_lasning_ej_bunden')
           order by e.created_at desc,e.id desc limit 1),'orsak saknas') end orsak,
-    case when k.felklass is null then 'händelse eller okänd' else 'felklass' end as grund,
+    case when k.felklass is null or k.felklass='ovrigt' then 'händelse eller okänd' else 'felklass' end as grund,
     case when k.status='cancelled' then 'avbruten i felkö'
          when exists(select from public.zeus_byggorder b join public.zeus_byggplaner l on l.id=b.plan_id
             where b.task_id=k.id and b.status='planerad' and l.status='godkand') then 'planerad order'

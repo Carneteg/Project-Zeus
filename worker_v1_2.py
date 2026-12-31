@@ -2909,7 +2909,7 @@ def rad_utlatande_for_schema(client, schedule_id, now=None):
 
 
 def _check_board_resume(client, task, rad, experts, judges):
-    """Validate retained work on a token-limited retry before invoking the model."""
+    """Validate retained work on an idea board retry before invoking the model."""
     workspace = task.get("workspace_id")
     idea = _rad_one(client, "zeus_ideer", "id", rad["ide_id"], "id,status,workspace_id")
     if (not workspace or workspace != rad.get("workspace_id") or workspace != idea.get("workspace_id")
@@ -2968,9 +2968,14 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
     if task.get("rad_roll") == "board":
         rows = (client.table("agent_tasks").select("id,status,result,error,workspace_id")
                 .eq("rad_id", task["rad_id"]).eq("rad_roll", "domare").execute()).data or []
-        if (not panel and rad.get("ide_id") and task.get("felklass") == "max_tokens"
-                and task.get("rad_skill") == "the-board"):
-            _check_board_resume(client, task, rad, experts, rows)
+        if not panel and rad.get("ide_id") and task.get("rad_skill") == "the-board":
+            # 472 preserves the previous error class until a new rejection
+            # reclassifies it. Older retries may only have a queue event.
+            retry = task.get("felklass") is not None or (client.table("agent_events")
+                     .select("id").eq("task_id", task["id"]).eq("event_type", "felko_kor_igen")
+                     .limit(1).execute().data != [])
+            if retry:
+                _check_board_resume(client, task, rad, experts, rows)
         domare = rows[0] if rows else None
     lage = rad_lage(snapshot) if rad.get("schedule_id") and snapshot else None
     root = root or Path(__file__).resolve().parent

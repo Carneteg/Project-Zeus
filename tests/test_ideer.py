@@ -161,6 +161,24 @@ class IdeaScouting(unittest.TestCase):
         self.assertTrue(evidence["ideas"][0]["required_fields_present"]["problem"])
         self.assertEqual(evidence["ideas"][0]["demand_evidence"][0]["signal"], "kundproblem")
 
+    def test_only_completed_internal_receipts_for_this_task_count(self):
+        db = FakeDB()
+        good = dict(nyckel="r1", task_id="t1", typ="spaning_intern", status="klar",
+                    resultat={"kandidat": {"titel": "Prov"}})
+        db.rows["zeus_sidoeffekter"] = [
+            good, dict(good, nyckel="r2", status="påbörjad"),
+            dict(good, nyckel="r3", task_id="t2"),
+            dict(good, nyckel="r4", typ="annat"), dict(good, nyckel="r5", resultat=None)]
+        self.assertEqual(worker._internal_findings(db, "t1"), {"r1": {"titel": "Prov"}})
+
+    def test_internal_scout_requires_license_before_saving(self):
+        db = FakeDB()
+        daily = worker.make_idea_ops(db, "t1", github_required=True)["idea_submit"]
+        card = dict(titel="Prov", problem="Kö", risker="Licens", anvandning="zeus_formaga",
+                    github=dict(repo="https://github.com/example/example", trend="nytt", licens="  "))
+        self.assertFalse(daily(card)["success"])
+        self.assertFalse(db.rows.get("zeus_sidoeffekter"))
+
     def test_internal_scout_reads_back_separate_candidate(self):
         worker.idempotent = self.saved
         db = FakeDB()

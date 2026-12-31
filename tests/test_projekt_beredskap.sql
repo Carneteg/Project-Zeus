@@ -17,3 +17,31 @@ begin
  if exists(select from beredskap where passerar_364 or farsk) then raise exception 'fel förmåga'; end if;
 end $$;
 rollback;
+
+-- Prova beslutsordningen med isolerade indata i samma fråga.
+-- Ersätt bara förfrågans indata och nödstopp, behåll villkoren ordagrant.
+\set villkor `sed -n '/^ case when status/,/end as kontroll/p' scripts/projekt_beredskap.sql | sed "s/public.zeus_installning('nodstopp')/nodstopp/"`
+begin;
+create temporary table utfall as
+select nr,
+:villkor
+from (values
+ (1,true, 'true'::jsonb,false,0),
+ (2,false,null,         false,0),
+ (3,false,'false',      false,0),
+ (4,false,'false',      true, 0),
+ (5,false,'false',      true, 1)
+) a(nr,paus,nodstopp,har_mandat,kvar)
+cross join (select 'aktiv' as status,false as waiting_on_owner,'marknad' as typ,
+ false as sales_paused,'klar' as bygge,true as publicerad,true as tillatet,
+ false as upptaget,1 as veckotak,0 as senaste_veckan,1 as uppdragstak,
+ true as passerar_364,true as farsk,true as arbetsyta_aktiv) k;
+do $$
+begin
+ if (select array_agg(kontroll order by nr) from utfall) is distinct from
+ array['paus eller ägargrind','kontrollera nödstopp','mandat saknas','kontrollera budget',
+       'verifiera behov, arbetsytans tilldelning och leverans'] then
+   raise exception 'Fel villkor eller prioritet';
+ end if;
+end $$;
+rollback;
