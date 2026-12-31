@@ -10,7 +10,7 @@
   "klart": "Gröna prov och GODKÄNN på exakt head, sedan merge i sin tur i kön.",
   "beroenden": "Inga kvar. #1717 och #1899 är mergade och intagna; mallversionen är 5.",
   "kraver_tobias": "Nej. Ingen migration, ingen drift, ingen styrfil.",
-  "lage": "Klar: mergad i #1905 (b44a7e7f) 2026-12-31. Byggd, väntar på granskning och plats i kön.",
+  "lage": "Klar: mergad i #1905 (b44a7e7f) 2026-12-31. Att veta: regel 11 når byggaren men varken planeraren eller granskaren (cloud/projektpr.py), och en skiss i docs/skiss/ måste vara HTML eller text eftersom byggaren bara läser textfiler.",
   "gren": "claude/project-thread-sjksd4",
   "pr": 1905
 }
