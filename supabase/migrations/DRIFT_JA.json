@@ -1568,6 +1568,20 @@
       "sql_sha256": "a81a83809280e9aca502c94c8f32deaad4247fccb6e149fd2d49057f589b50ef",
       "rollback_sha256": "928851679799b8b26274dce2d51aa4a4499c93f9e90740600736e6f2ff2d132a"
     },
+    "531": {
+      "datum": "2026-12-29",
+      "citat": "Ja, Pant förblir pausat",
+      "kalla": "Tobias kortsvar 2026-12-29 17:01 svensk tid på frågan om provkopplingen ska byggas medan projektet är pausat. Svaret gäller bygget; kortet sa att installationen kräver ett eget ja. Beslutet om drift av 531 och bindningen till filen ger Tobias genom att själv merga den här posten. 531 ger en smal, tidsbegränsad ingång till supporten för ett pausat provprojekt, högst 14 dagar och 10 ärenden. Inget tillstånd utfärdas vid installationen, så inget börjar köra av den. Projektets paus ändras inte. PR #1882, head 52791e9f282545c2a28395c30aeafb39f24b5407, squash-merge a7fc87af1726d0aa0dbe533587c4c31267dd8ec7, fristående GODKÄNN 8228861642 på exakt head, grön obligatorisk CI med databaskedjan (körning 52801620773). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "47c8c3bfea13704a6f31510ce03ded05d7594ff91f8c25a60bc6ec6ae24147db",
+      "rollback_sha256": "80eebeb6b7a1772ae8b015c063910101f45c6c8beab81e3642c08b4fbd614c5d"
+    },
+    "532": {
+      "datum": "2026-12-29",
+      "citat": "Ja, bygg båda",
+      "kalla": "Tobias kortsvar 2026-12-29 17:42 svensk tid på frågan om de två rättningarna i ärende 1720 ska byggas (ägarprotokollet Carneteg/Zeus-private#50, #51 och #53). Svaret gäller bygge och granskning, inte drift, och nämner varken numret eller SQL-filens sha256. Beslutet om drift av 532 och bindningen till filen ger Tobias genom att själv merga den här posten. 532 stänger en överlämningsfråga när ändringen är inlagd eller stängd, ger planeraren bara ägarens kommentar till den senaste planen (eller till den före om Zeus själv drog tillbaka den) och beställer ingen ny plan för en färdigbyggd produkt förrän ägaren ber om den. Inga tabeller, rättigheter eller cron-jobb ändras. PR #1886, head 39fd43c836f7df90c360d4b896bde1cf74a4f5f7, squash-merge 59e7e9564534440cac378d7e5b3b8c8c6838d0ab, fristående GODKÄNN 8232649011 på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "ba5102f9b4b5fcdb7bfc60ff4e33d063cdd653239c9d3010f75ef5f29ae0bdbf",
+      "rollback_sha256": "e9e0de6f74d9375a0c4545a2cc762e8a872d7a700201cba6dfb5ee6df20bd519"
+    },
     "533": {
       "datum": "2026-12-29",
       "citat": "Nej, granskat räcker",
