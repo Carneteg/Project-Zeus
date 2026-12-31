@@ -20,10 +20,11 @@ SQL = ROOT / "docs/reviews/nightly-isolation-2026-11-15"
 
 def rejected_pass(label, run):
     """Only the runner's explicit rejection counts, never a timeout or a previous pass."""
-    match = re.search(r"nightly_not_passed: pass ([0-9a-f-]{36}), status catalog_changed,", run.stderr)
+    stderr = run.stderr or ""
+    match = re.search(r"nightly_not_passed: pass ([0-9a-f-]{36}), status catalog_changed,", stderr)
     if run.returncode != 0 and match:
         return uuid.UUID(match.group(1))
-    raise AssertionError(f"{label} drift: expected catalog_changed; rc={run.returncode}: {run.stderr[-800:]}")
+    raise AssertionError(f"{label} drift: expected catalog_changed; rc={run.returncode}: {stderr[-800:]}")
 
 
 def main():
@@ -92,6 +93,7 @@ def main():
             perform set_config('request.jwt.claims','untrusted',true);
             return query select 'write'::text,true,'ok'::text;
           end $$;
+          revoke execute on function public.zeus_selftest_01_write() from public;
           create function public.zeus_selftest_02_role() returns table(test text,ok bool,detalj text)
           language plpgsql as $$begin
             set local role authenticated; reset role;
@@ -174,24 +176,32 @@ def main():
 
         # The short timeout above belongs to the timeout fixture. Use the actual
         # runner command for catalogue drift, still one message with all 512 steps.
-        for label, change in (
-            ("ACL", "GRANT EXECUTE ON FUNCTION public.zeus_selftest_01_write() TO anon;"),
-            ("source", "CREATE OR REPLACE FUNCTION public.zeus_selftest_01_write() "
+        marker = "SELECT zeus_natt.start(); COMMIT;"
+        if original_command.count(marker) != 1:
+            raise AssertionError("expected one committed start before drift")
+        fixture = "public.zeus_selftest_01_write()"
+        definition = value(f"select pg_get_functiondef('{fixture}'::regprocedure)")
+        catalogue = value("select zeus_natt.catalog()")
+        for label, change, restore in (
+            ("ACL", f"GRANT EXECUTE ON FUNCTION {fixture} TO anon;",
+             f"REVOKE EXECUTE ON FUNCTION {fixture} FROM anon;"),
+            ("source", f"CREATE OR REPLACE FUNCTION {fixture} "
                        "RETURNS TABLE(test text,ok bool,detalj text) LANGUAGE sql "
-                       "AS $$select 'changed',true,'changed'$$;"),
+                       "AS $$select 'changed',true,'changed'$$;", definition),
         ):
-            marker = "SELECT zeus_natt.start(); COMMIT;"
-            if original_command.count(marker) != 1:
-                raise AssertionError("expected one committed start before drift")
-            run = query(original_command.replace(marker, marker + " " + change), ok=False)
-            run_id = rejected_pass(label, run)
-            check(label + " drift stops pass", value(
-                f"select status from zeus_natt.pass where id='{run_id}' and finished_at is not null"
-            ) == "catalog_changed")
-            check(label + " drift rejected before suite invocation", value(
-                f"select status||':'||ok||'/'||totalt from zeus_natt.result where pass_id='{run_id}' "
-                "and funktion='zeus_selftest_01_write' and ordinal=0"
-            ) == "catalog_changed:0/1")
+            try:
+                drift_result = query(original_command.replace(marker, marker + " " + change), ok=False)
+                run_id = rejected_pass(label, drift_result)
+                check(label + " drift stops pass", value(
+                    f"select status from zeus_natt.pass where id='{run_id}' and finished_at is not null"
+                ) == "catalog_changed")
+                check(label + " drift rejected before suite invocation", value(
+                    f"select status||':'||ok||'/'||totalt from zeus_natt.result where pass_id='{run_id}' "
+                    "and funktion='zeus_selftest_01_write' and ordinal=0"
+                ) == "catalog_changed:0/1")
+            finally:
+                query(restore)
+                check(label + " fixture restored", value("select zeus_natt.catalog()") == catalogue)
         query("""
           create table public.context_case(mode text);
           insert into context_case values('context');
@@ -294,7 +304,9 @@ def main():
         report["passed"] = True
     finally:
         run(["docker", "rm", "-f", name])
-        report["container_removed"] = name not in run(["docker", "ps", "-a", "--format", "{{.Names}}"]).stdout.splitlines()
+        listing = run(["docker", "ps", "-a", "--format", "{{.Names}}"])
+        report["container_removed"] = listing.returncode == 0 and name not in listing.stdout.splitlines()
+        report["passed"] = report.get("passed", False) and report["container_removed"]
         if args.evidence:
             args.evidence.write_text(json.dumps(report, indent=2) + "\n")
         print(json.dumps(report, indent=2))

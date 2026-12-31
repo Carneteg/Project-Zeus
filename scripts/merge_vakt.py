@@ -34,6 +34,19 @@ GRON = {"success", "neutral", "skipped"}
 BETRODDA = {"OWNER", "MEMBER", "COLLABORATOR"}
 # Högst tre blanksteg först: fyra blanksteg eller en tabb är ett indraget kodblock i Markdown och räknas inte.
 ACK_RAD = re.compile(r"^ {0,3}Oberoende granskning:[ \t]*(ACK|NACK)[ \t]+([0-9a-f]{40})[ \t]*$", re.M)
+# Utlåtandet från den fristående granskaren (Tobias 2026-12-29: "Nej, granskat räcker"). Ett ja läses smalt, ett nej brett.
+# Ett ja är en rad som börjar med GODKÄNN, med högst "Granskningsrunda 2/3 (…):" eller "Fristående granskning:" före och
+# hela sha:n direkt efter, eller samma rad utan sha som rubrik och sha:n därefter. All annan text är inget ja.
+JA_RAD = re.compile(r"[ #*_`]{0,8}(?:Granskningsrunda \d{1,2}(?:/\d{1,2})?(?: \([^()]{1,160}\))? ?[:.,·]? ?|Bekräftelse av skillnaden: |Fristående (?:delta|kod)?granskning(?:, runda \d{1,2})?[:.] ?)?"
+                    r"[*_`]{0,3}GODKÄNN[*_`.]{0,4}(?: (?:på|för))?(?: exakt)?(?: head)?:? ?[*_`]{0,3}(?:([0-9a-f]{40})(?![0-9a-f])|$)")
+# Granskaren måste själv skriva att inget förbehåll finns. Utan raden är det inget ja, så inget förbehåll behöver kännas igen.
+FORBEHALL = re.compile(r"^[ *_`-]{0,8}Förbehåll:[*_` ]{0,4}inga[.*_` ]{0,4}$", re.M)
+HEL_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])")
+KORT_SHA = re.compile(r"(?<![0-9a-f])[0-9a-f]{7,40}(?![0-9a-f])")
+NEJ = re.compile(r"(?i:underkän|(?:inte|ej|inget|utan) godkän|godkän\w*[*_` ]{1,5}efter rättning|gäller inte|under förutsättning|förutsatt att|återkalla|dra[rs]? tillbaka"
+                 r"|\bmerga\w*\b[^.\n]{0,40}\b(?:inte|ej|först)\b|\b(?:inte|ej)\b[^.\n]{0,20}\bmerga|\bvillkor\w*[*_` ]{0,4}:"
+                 r"|\b(?:ett|två|tre|kvarstående) blockerande\b|blockerande[^.\n]{0,20}\bkvar"
+                 r"|\bnack\b|\båtgärda\b)|\bÄNDRA\b|^[ #*_`]{0,8}Ändra\b", re.M)
 HIGH = re.compile(r"(?:/(?:high|critical)-priority\.svg|\[P[01]\]|severity\s*[:=]\s*(?:high|critical))", re.I)
 MAX_SIDOR = 30
 
@@ -170,7 +183,8 @@ EGEN_KOD_MAPPAR = (".github/",)
 EGEN_KOD_FILER = ("scripts/merge_vakt.py", "supabase/migrations/217_larm_utanfor_flodet.sql",
                   "supabase/migrations/246_mergevakt_bk_a.sql", "scripts/kvalitet.py",
                   "scripts/cockpit_atgarder.py", "supabase/migrations/274_riskbaserad_kvalitet.sql",
-                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py", "scripts/ci_databas_behovs.py")
+                  "docs/zeus/KVALITET.md", "cloud/intern_verifiering.py", "scripts/ci_databas_behovs.py",
+                  "supabase/migrations/533_granskat_racker.sql")
 KODBLOCK = re.compile(r"^[ \t]*(```|~~~).*?(^[ \t]*\1[^\n]*$|\Z)", re.M | re.S)
 # HTML-kommentarer syns inte i den renderade kommentaren; en ACK-rad där räknas inte (en oavslutad till slutet).
 HTML_KOMMENTAR = re.compile(r"<!--.*?(-->|\Z)", re.S)
@@ -666,6 +680,8 @@ def ci_lage(runs, statusar):
 ACTIONS_APP = 15368
 DATABASPROV = kvalitet.REQUIRED[3]
 KEDJA = "Databaskedjan, "
+# Jobb -> concurrency-grupp i .github/workflows/zeus-g0-repokvitto.yml.
+ERSATTS_AV_SIG_SJALVA = {"G0 till X6 och planeringsclaim på PG16": "zeus-g0-repokvitto-%d"}
 # Lägesrapporter som mergen själv startar på PR:ens head (pull_request_target closed). De prövar ingen kod.
 MERGEHANDELSER = {"rapportera", "registrera", "vakt"}
 
@@ -719,11 +735,69 @@ def _avbruten(svit, nr, annotationer):
     return bevisat or (vantade and not tyst)
 
 
-def undantagna(runs, head, merged_at, nr, annotationer):
+def _ersatt_svit(svit, senare, grupp, merged_at, annotationer):
+    """True när varje icke-grönt jobb i sviten avbröts av en nyare körning i samma grupp, och den nyaste sviten med
+    samma jobb var helt klar och grön före mergen. Ersättaren måste ha startat när det avbrutna jobbet var slut, eftersom
+    gruppen aldrig kör två samtidigt. Allt annat (provfel, tidsgräns, okänd orsak, saknad tid) ger False."""
+    ersattes = "Canceling since a higher priority waiting request for %s exists" % grupp
+    klara = [r for r in senare if r.get("status") == "completed" and r.get("conclusion") in GRON
+             and "" < (r.get("completed_at") or "") < merged_at]
+    if len(klara) != len(senare) or not {r.get("name") for r in svit} <= {r.get("name") for r in klara}:
+        return False
+    avbrutna = [r for r in svit if r.get("conclusion") not in GRON]
+    for r in avbrutna:
+        if r.get("status") != "completed" or r.get("conclusion") != "cancelled":
+            return False
+        nya = [n for n in klara if n.get("name") == r.get("name")]
+        if any(n["conclusion"] != "success" for n in nya) or not _efter(nya, [r]):
+            return False
+        texter = {a.get("message") for a in annotationer(r["id"]) if a.get("annotation_level") == "failure"}
+        if ersattes not in texter or not texter <= {ersattes, "The operation was canceled."}:
+            return False
+    return bool(avbrutna)
+
+
+def _efter(nya, gamla):
+    """True när varje nytt jobb startade tidigast när vart och ett av de gamla var slut. Högre id är ingen tidsordning."""
+    start, slut = [n.get("started_at") or "" for n in nya], [g.get("completed_at") or "" for g in gamla]
+    return bool(start and slut and all(slut)) and min(start) >= max(slut)
+
+
+def _samma_pr(gh, head, nr, pr):
+    """Ger f(sviter): True när alla körningar i sviterna bevisligen hör till PR nr. Flera PR:er kan ha haft samma head.
+
+    En check run säger inte vilken PR den kom från, och pull_requests visar bara PR:er som är öppna nu. Därför krävs att
+    varje svit kördes på PR:ens egen gren, och att ingen annan PR på samma gren var öppen under körningarna. Saknas en
+    uppgift, eller går den inte att läsa, blir svaret False, så att körningen räknas."""
+    last = {}
+
+    def f(sviter):
+        try:
+            gren = (pr.get("head") or {}).get("ref")
+            if not gren or ((pr["head"].get("repo") or {}).get("full_name") or "").lower() != REPO.lower():
+                return False  # en fork kan ha en gren med samma namn
+            if not last:
+                grenar = {x.get("id"): x.get("head_branch") for x in gh.alla("/commits/%s/check-suites" % head, "check_suites")}
+                andra = [p for p in gh.alla("/pulls?state=all&head=%s" % urllib.parse.quote(
+                    "%s:%s" % (REPO.split("/")[0], gren), safe="")) if p.get("number") != nr]
+                last.update(grenar=grenar, andra=andra)
+            jobb = [r for svit in sviter for r in svit]
+            tider = [r.get(k) or "" for r in jobb for k in ("started_at", "completed_at")]
+            if not all(tider) or any(last["grenar"].get(_svit(r)) != gren for r in jobb):
+                return False
+            return not any((p.get("created_at") or "") <= max(tider) and (p.get("closed_at") or "9") >= min(tider)
+                           for p in last["andra"])
+        except (RuntimeError, AttributeError):
+            return False
+    return f
+
+
+def undantagna(runs, head, merged_at, nr, annotationer, samma_pr):
     """K4: {id: orsak} för check runs som inte säger något om headen vid mergen. Vid tvekan behålls körningen.
 
-    ersatt: en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
+    ersatt: en G0-svit enligt _ersatt_svit, eller en Kontrakt-svit som ersattes eller väntade på etiketten (_avbruten), när den senaste sviten på samma head hade alla obligatoriska prov gröna före
     mergen. efter merge: lägesrapporterna i MERGEHANDELSER som startade efter mergen.
+    I båda fallen måste ersättaren ha startat efteråt (_efter) och höra till samma PR (samma_pr, se _samma_pr).
     """
     if not merged_at:
         return {}
@@ -731,15 +805,24 @@ def undantagna(runs, head, merged_at, nr, annotationer):
             and type(r.get("id")) is int]
     ut = {r["id"]: "efter merge" for r in egna
           if r.get("name") in MERGEHANDELSER and (r.get("started_at") or "") > merged_at}
+    # Samma prövning för övriga workflows som avbryter sin egen äldre körning på PR:en (#1746, #1850).
+    for namn, grupp in ERSATTS_AV_SIG_SJALVA.items():
+        ider = {_svit(r) for r in egna if r.get("name") == namn} - {None}
+        andra = sorted(([r for r in egna if _svit(r) == sid] for sid in ider), key=lambda s: max(r["id"] for r in s))
+        for svit in andra[:-1]:
+            if _ersatt_svit(svit, andra[-1], grupp % nr, merged_at, annotationer) and samma_pr([svit, andra[-1]]):
+                ut.update((r["id"], "ersatt") for r in svit)
     kontrakt = {_svit(r) for r in egna if r.get("name") in kvalitet.REQUIRED} - {None}
     sviter = sorted(([r for r in egna if _svit(r) == sid] for sid in kontrakt), key=lambda s: max(r["id"] for r in s))
-    if len(sviter) < 2:
-        return ut
-    grona = {r.get("name") for r in sviter[-1] if r.get("status") == "completed" and r.get("conclusion") == "success"
-             and r.get("completed_at") and r["completed_at"] <= merged_at}
-    if set(kvalitet.REQUIRED) <= grona and all(r.get("conclusion") in GRON for r in sviter[-1]):
-        ut.update((r["id"], "ersatt") for svit in sviter[:-1]
-                  if any(r.get("conclusion") not in GRON for r in svit) and _avbruten(svit, nr, annotationer) for r in svit)
+    nyast = sviter[-1] if sviter else []
+    grona = {r.get("name") for r in nyast if r.get("status") == "completed" and r.get("conclusion") == "success"
+             and r.get("completed_at") and r["completed_at"] < merged_at}
+    if set(kvalitet.REQUIRED) <= grona and all(r.get("conclusion") in GRON for r in nyast):
+        nya = [r for r in nyast if r.get("name") in kvalitet.REQUIRED]
+        for svit in sviter[:-1]:
+            roda = [r for r in svit if r.get("conclusion") not in GRON]
+            if roda and _avbruten(svit, nr, annotationer) and _efter(nya, roda) and samma_pr([svit, nyast]):
+                ut.update((r["id"], "ersatt") for r in svit)
     return ut
 
 
@@ -778,6 +861,57 @@ def ack(kommentarer, head, merged_at=None):
     if not acks:
         return None, "ingen rad 'Oberoende granskning: ACK %s' från en betrodd författare före mergen" % head[:7]
     return acks[-1], None
+
+
+def _utlatande(k, head):
+    """"ja" för ett fristående GODKÄNN på exakt head, "nej" när kommentaren innehåller ett nej av något slag, annars None."""
+    text = KODBLOCK.sub("", HTML_KOMMENTAR.sub("", (k.get("body") or "").replace("\r\n", "\n")))
+    rader = [r.strip() for r in text.split("\n") if r.strip() and not r.lstrip().startswith(">")]
+    lage = (k.get("state") or "").upper()
+    if lage == "CHANGES_REQUESTED" or NEJ.search("\n".join(rader)):
+        return "nej"
+    if lage == "DISMISSED" or "fristående" not in text.lower() \
+            or not FORBEHALL.search("\n".join(rader)):
+        return None
+    for i, rad in enumerate(rader):
+        m = JA_RAD.match(rad)
+        if m:
+            # Rubriken gäller bara överst i kommentaren.
+            sha = m.group(1) or (i < 3 and next(iter(HEL_SHA.findall("\n".join(rader[i + 1:]))), None))
+            return "ja" if sha == head else None
+    return None
+
+
+def fristaende(kommentarer, head, merged_at):
+    """Det senaste fristående GODKÄNN för exakt den mergade headen, eller None när det inte är styrkt.
+
+    Kommentaren ska ha en betrodd författare och vara skriven och senast ändrad före mergen. Jaet måste vara det sista
+    betrodda ordet före mergen: varje senare kommentar som inte själv är ett ja upphäver det, hur den än är skriven.
+    Ett nej upphäver också efter mergen, och ett nej som nämner headen står kvar även om någon annan sedan säger ja."""
+    ja, upphaver = [], []
+    for k in kommentarer:
+        if not isinstance(k, dict) or (k.get("author_association") or "").upper() not in BETRODDA:
+            continue
+        dom, senast = _utlatande(k, head), max(_tid(k), k.get("updated_at") or "")
+        if dom == "ja" and _fore(k, merged_at):
+            ja.append(k)
+        elif dom == "nej" and (
+                k.get("commit_id") == head or any(head.startswith(x) for x in KORT_SHA.findall(k.get("body") or ""))):
+            return None
+        elif dom == "nej" or not senast or not merged_at or _tid(k) < merged_at:
+            upphaver.append(senast)
+    if not ja:
+        return None
+    senaste = max(ja, key=_tid)
+    if any(not tid or tid >= _tid(senaste) for tid in upphaver):
+        return None
+    return {"utfall": "godkand", "head_sha": head, "url": senaste.get("html_url"), "skriven_at": _tid(senaste)}
+
+
+def obligatoriska_grona(runs, merged_at):
+    """De fyra obligatoriska proven gick igenom på headen före mergen, efter att undantagna körningar tagits bort."""
+    return all(any(r.get("name") == namn and r.get("status") == "completed" and r.get("conclusion") == "success"
+                   and "" < (r.get("completed_at") or "") <= merged_at for r in runs) for namn in kvalitet.REQUIRED)
 
 
 def merge_identity(pr, nr, sha):
@@ -860,7 +994,9 @@ def bedom(gh, sha, nr, pr):
         skal.append(str(e))
     try:
         filer = gh.alla("/pulls/%d/files" % nr)
+        alla_filer = True
         if pr.get("changed_files") is not None and len(filer) != int(pr["changed_files"]):
+            alla_filer = False
             skal.append("alla ändrade filer kunde inte läsas (%d av %s)" % (len(filer), pr["changed_files"]))
         # Också filerna i själva merge-commiten (det som kom in på main), om de skiljer sig från PR:ens.
         if isinstance(commit, dict):
@@ -882,7 +1018,8 @@ def bedom(gh, sha, nr, pr):
         for s in statusar:
             senaste.setdefault(s.get("context"), s)
         ut["ci_antal"] = len(runs) + len(senaste)
-        undantag = undantagna(runs, head, pr.get("merged_at"), nr, lambda i: _annotationer(gh, i))
+        undantag = undantagna(runs, head, pr.get("merged_at"), nr, lambda i: _annotationer(gh, i),
+                              _samma_pr(gh, head, nr, pr))
         if undantag:
             # Råläget och de undantagna körningarnas id följer med i rapporten, så att bedömningen går att pröva om.
             ut["ci_ra"] = ci_lage(runs, list(senaste.values()))
@@ -915,6 +1052,10 @@ def bedom(gh, sha, nr, pr):
             skal.append(orsak if orsak and orsak.startswith('NACK') else 'Blockerande granskningsfynd')
         if k is not None:
             ut['ack_sha'], ut['ack_av'], ut['ack_url'] = head, (k.get('user') or {}).get('login'), k.get('html_url')
+        # Tobias 2026-12-29: granskat och gröna prov räcker, även för filer i C-listan. Databasen (533) avgör; auto rörs inte.
+        granskad = fristaende(kommentarer, head, pr["merged_at"])
+        ut['granskning'] = dict(granskad, obligatoriska=obligatoriska_grona(runs, pr["merged_at"])) \
+            if granskad and alla_filer else None
         ut['kvalitet'] = kvalitet.fran_ci(filer, runs, head, protected=ut['c_lista'],
                                          ci_gron=ut['ci'] == 'gron', blockerande_fynd=blockerare)
         if not kvalitet.giltig(ut['kvalitet'], head):

@@ -23,7 +23,7 @@ class DriftEvidence(unittest.TestCase):
         message = f'ERROR: nightly_not_passed: pass {uid}, status catalog_changed, completed 1/10'
         result = subprocess.CompletedProcess
         self.assertEqual(str(reject('ACL', result([], 1, stderr=message))), uid)
-        for code, error in [(0, message), (1, 'statement timeout'), (1, 'nightly_already_running'),
+        for code, error in [(1, None), (0, message), (1, 'statement timeout'), (1, 'nightly_already_running'),
                             (1, message.replace('catalog_changed', 'failed'))]:
             with self.subTest(error=error), self.assertRaises(AssertionError):
                 reject('ACL', result([], code, stderr=error))
@@ -47,6 +47,10 @@ class NightlyIsolation(unittest.TestCase):
 
     def test_runner_and_mutation_scenarios(self):
         report = self.probe(ROOT / 'tests/db/nightly_isolation_probe.py')
+        for label in ('ACL', 'source'):
+            for evidence in ('drift stops pass', 'drift rejected before suite invocation',
+                             'fixture restored'):
+                self.assertIn(f'{label} {evidence}', report['checks'])
         self.assertGreaterEqual(len(report['mutations']), 15)
         self.assertTrue(all(case['detected'] for case in report['mutations']))
 
