@@ -424,6 +424,8 @@ def main():
             if number == 520:
                 # The daily budget pots from 363 and 428 are absent here. Covered by X7 (tests/db/planering_fable_520.sql).
                 continue
+            if number == 522:
+                continue  # X7 budgetvakt_522.sql
             if number == 516:
                 # The planning checks from 506 and the bank from 510 are absent here. Covered by X7.
                 continue
