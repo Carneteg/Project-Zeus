@@ -1,0 +1,16 @@
+{
+  "pr": null,
+  "id": "codex-provbudget-1229",
+  "vad": "BoardOS självtest med beviljat tillägg",
+  "kedjesteg": "undantag (pengar, rött i drift)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head. Separat beslut om merge.",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/528_provbudget.sql, supabase/rollback/528_provbudget.sql, supabase/migrations/vantar/528.json, docs/zeus/reservationer/migrationer/528.json, tests/db/selftest.sh, tests/db/provbudget_528.sql, docs/zeus/reservationer/uppdrag/codex-provbudget-1229.json, docs/zeus/overlamning/codex-provbudget-1229.md",
+  "klart": "Avgränsade regressioner gröna och oberoende granskning.",
+  "beroenden": [],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Förslag. Ingen drift.",
+  "gren": "codex/provbudget-1229"
+}
