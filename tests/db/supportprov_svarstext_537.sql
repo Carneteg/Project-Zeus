@@ -1,4 +1,4 @@
--- 537: supportchefen granskar bara svarstexten i provet. Kräver 531 och 536 i basen. Allt rullas tillbaka.
+-- 537: koden avgör släppet i supportprovet, och supportchefen granskar svarstexten. Kräver 531 och 536 i basen. Allt rullas tillbaka.
 \set ON_ERROR_STOP on
 begin;
 create temp table fore537 on commit drop as
@@ -12,12 +12,12 @@ declare
   hemlig constant text := 'prov-537-prov-537-prov-537-prov-537';
   r record; pid uuid; prov uuid; ref uuid; s zeus_support_arende; mal text; v text; n int := 0; svar jsonb;
 begin
-  -- Bara regeltexten och chefens väckning är bytta, och rättigheterna är oförändrade.
+  -- Bara regeltexten och svaret är bytta, och rättigheterna är oförändrade.
   select string_agg(x.fn, ',' order by x.fn) into v from (
     select p.oid::regprocedure::text as fn, md5(pg_get_functiondef(p.oid)) as h, coalesce(p.proacl::text, '') as acl
       from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f'
     except select fn, h, acl from fore537) x;
-  if v is distinct from 'zeus_support_chef_vack_417(uuid),zeus_support_prov_regel_531(uuid,text,jsonb)' then raise exception '537: ändrade %', v; end if;
+  if v is distinct from 'zeus_support_prov_regel_531(uuid,text,jsonb),zeus_support_prov_svar_531(uuid,text,uuid)' then raise exception '537: ändrade %', v; end if;
   if exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) x(roll)
               where has_function_privilege(x.roll, 'public.zeus_support_prov_regel_531(uuid,text,jsonb)', 'execute')) then
     raise exception '537: regeltexten kan köras utifrån';
@@ -38,12 +38,21 @@ begin
   values ('Prov 537', 'Fixtur för prov 537. Rullas tillbaka.', 'aktiv', 'Validering', 'Prov.', 'prov-537-' || left(md5(random()::text), 6), 'prov')
   returning id into pid;
   update board_projects set status = 'pausad' where id = pid;
-  prov := zeus_support_prov_skapa_531(pid, encode(sha256(convert_to(hemlig, 'UTF8')), 'hex'), 13, 7);
+  prov := zeus_support_prov_skapa_531(pid, encode(sha256(convert_to(hemlig, 'UTF8')), 'hex'), 13, 10);
   perform set_config('request.jwt.claims', '', true);
 
-  for r in select * from (values ('GODKANN', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning'), ('STOPPA', 'ATGARD:frigor_hamtning', 'hinder', null),
-      ('GODKANN', 'ATGARD:ingen', 'klar', 'ingen'), ('GODKANN', 'ATGARD:frigor_hamtning och radera kontot', 'hinder', null),
-      ('GODKANN', 'ATGARD:radera', 'hinder', null)) x(utlatande, kod, lage, vantad) loop
+  -- Släppet följer koden, aldrig chefens utlåtande. Ett svar som inte är godkänt lämnas aldrig ut.
+  for r in select * from (values
+      ('fraga', 'GODKANN', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning', 'Du kan snart välja en ny tid.'),
+      ('fraga', 'ANDRA', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning', 'Ny text 537.'),
+      ('fraga', 'STOPPA', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning', null),
+      ('onskemal', 'faller', 'ATGARD:frigor_hamtning', 'klar', 'frigor_hamtning', null),
+      ('fraga', 'GODKANN', 'ATGARD:ingen', 'klar', 'ingen', 'Du kan snart välja en ny tid.'),
+      ('fraga', 'STOPPA', 'ATGARD:ingen', 'hinder', null, null),
+      ('fraga', 'GODKANN', 'ATGARD:frigor_hamtning och radera kontot', 'hinder', null, null),
+      ('fraga', 'STOPPA', 'Släpp inte. ATGARD:frigor_hamtning', 'hinder', null, null),
+      ('fraga', 'GODKANN', 'ATGARD:radera', 'hinder', null, null),
+      ('bugg', 'STOPPA', 'ATGARD:frigor_hamtning', 'hinder', null, null)) x(klass, utlatande, kod, lage, vantad, text) loop
     ref := gen_random_uuid();
     perform zeus_support_prov_lamna_531(prov, hemlig, ref);
     select x.* into s from zeus_support_arende x join zeus_support_prov_arende_531 a on a.support_id = x.id where a.extern_ref = ref;
@@ -53,38 +62,38 @@ begin
       raise exception '537: agentens uppdrag är fel: %', right(mal, 1200);
     end if;
     update agent_tasks set status = 'completed', completed_at = now(), result =
-      E'```json\n' || jsonb_build_object('klass', 'fraga', 'svar', 'Du kan snart välja en ny tid.', 'intern_atgard', r.kod,
+      E'```json\n' || jsonb_build_object('klass', r.klass, 'svar', 'Du kan snart välja en ny tid.', 'intern_atgard', r.kod,
         'eskalering', 'ingen')::text || E'\n```' where id = s.agent_task;
     select * into s from zeus_support_arende where id = s.id;
     select goal into mal from agent_tasks where id = s.chef_task;
-    -- Chefen får svarstexten men varken åtgärden eller något påstående om att den är godkänd. Att koden prövar släppet står öppet.
-    if mal is null or mal not like '%Utkast till kunden: Du kan snart välja en ny tid.%'
-       or mal like '%Intern åtgärd:%' or mal like '%ATGARD:%' or mal like '%har godkänt åtgärden%'
-       or mal not like '%Koden prövar släppet för sig%' or mal not like '%ditt utlåtande är inget godkännande av det%'
-       or mal not like '%Skriv STOPPA om svaret är osant%' then
-      raise exception '537: chefens uppdrag är fel: %', right(mal, 1200);
+    -- Chefen ser både svaret och åtgärden, och uppdraget säger att koden släpper oavsett utlåtandet.
+    if mal is null or mal not like '%Utkast till kunden: Du kan snart välja en ny tid.%' or strpos(mal, 'Intern åtgärd: ' || r.kod) = 0
+       or mal like '%har godkänt åtgärden%' or mal not like '%oavsett vad du svarar%'
+       or mal not like '%Kod, inte ditt utlåtande, avgör den%' or mal not like '%Skriv STOPPA om svaret är osant, säger emot den interna åtgärden%' then
+      raise exception '537: chefens uppdrag är fel: %', right(mal, 1500);
     end if;
-    update agent_tasks set status = 'completed', completed_at = now(), result = E'```json\n'
-      || jsonb_build_object('utlatande', r.utlatande, 'motivering', 'Prov 537.')::text || E'\n```' where id = s.chef_task;
+    -- Inget släpps innan granskningen är avslutad, och kvittensen nekas.
+    if zeus_support_prov_svar_531(prov, hemlig, ref) is distinct from '{"lage": "pagar", "atgard": null, "svar": null}'::jsonb then
+      raise exception '537: släppt före granskningen: %', zeus_support_prov_svar_531(prov, hemlig, ref);
+    end if;
+    if r.utlatande = 'faller' then
+      update agent_tasks set status = 'failed', completed_at = now(), error = 'Prov 537.' where id = s.chef_task;
+    else
+      update agent_tasks set status = 'completed', completed_at = now(), result = E'```json\n'
+        || jsonb_build_object('utlatande', r.utlatande, 'text', case when r.utlatande = 'ANDRA' then 'Ny text 537.' end,
+                              'motivering', 'Prov 537.')::text || E'\n```' where id = s.chef_task;
+    end if;
     svar := zeus_support_prov_svar_531(prov, hemlig, ref);
-    if svar ->> 'lage' is distinct from r.lage or svar ->> 'atgard' is distinct from r.vantad then
-      raise exception '537: % med % gav %', r.utlatande, r.kod, svar;
+    if svar ->> 'lage' is distinct from r.lage or svar ->> 'atgard' is distinct from r.vantad or svar ->> 'svar' is distinct from r.text then
+      raise exception '537: % % med % gav %', r.klass, r.utlatande, r.kod, svar;
     end if;
   end loop;
 
-  -- Ett vanligt supportärende, utanför provet, visar fortfarande den interna åtgärden för chefen.
-  perform set_config('request.jwt.claims', agare, true);
-  update board_projects set status = 'aktiv' where id = pid;
-  perform set_config('request.jwt.claims', '', true);
-  perform zeus_support_ta_emot(pid, 'test-537', 'Varför saknas priset i dag?', true);
-  select * into s from zeus_support_arende where project_id = pid and kund_ref = 'test-537';
-  update agent_tasks set status = 'completed', completed_at = now(), result =
-    E'```json\n{"klass":"fraga","svar":"Priset kommer senare i dag.","intern_atgard":"Kontrollera källan","eskalering":"ingen"}\n```' where id = s.agent_task;
-  select goal into mal from agent_tasks where id = (select chef_task from zeus_support_arende where id = s.id);
-  if mal is null or strpos(mal, E'\nIntern åtgärd: Kontrollera källan\n') = 0 or mal like '%Det här provet%' then
-    raise exception '537: ett vanligt ärende fick fel uppdrag: %', right(mal, 1200);
-  end if;
-  select x.* into s from zeus_support_arende x join zeus_support_prov_arende_531 a on a.support_id = x.id where a.prov_id = prov limit 1;
+  -- Ett ärende som stoppades hos chefen kan kvitteras som frigjort och sedan hämtat.
+  select a.extern_ref into ref from zeus_support_prov_arende_531 a join zeus_support_arende x on x.id = a.support_id
+   where a.prov_id = prov and x.utlatande = 'STOPPA' and x.klass = 'fraga' and x.intern_atgard = 'ATGARD:frigor_hamtning';
+  perform zeus_support_prov_kvittera_531(prov, hemlig, ref, 'frigjord');
+  perform zeus_support_prov_kvittera_531(prov, hemlig, ref, 'hamtad');
 
   -- Utan ett giltigt tillstånd finns ingen provtext.
   if zeus_support_prov_regel_531(pid, 'supportchef', jsonb_build_object('support_id', gen_random_uuid())) <> '' then

@@ -8,9 +8,9 @@ declare
 begin
   select * into strict f from pg_proc where oid = 'public.zeus_support_prov_regel_531(uuid,text,jsonb)'::regprocedure;
   return query select '1. Exakta funktioner efter 537',
-    md5(pg_get_functiondef(f.oid)) = '391c0f7c87820096acc460d95371372e'
-    and md5(pg_get_functiondef('public.zeus_support_chef_vack_417(uuid)'::regprocedure)) = '799f08178a63c79db94e1bdbe5061656',
-    md5(pg_get_functiondef(f.oid)) || ' ' || md5(pg_get_functiondef('public.zeus_support_chef_vack_417(uuid)'::regprocedure));
+    md5(pg_get_functiondef(f.oid)) = '75195fb7974829ae71f8f27580ae000d'
+    and md5(pg_get_functiondef('public.zeus_support_prov_svar_531(uuid,text,uuid)'::regprocedure)) = 'd151448eff3dbdafd6b07024fae38621',
+    md5(pg_get_functiondef(f.oid)) || ' ' || md5(pg_get_functiondef('public.zeus_support_prov_svar_531(uuid,text,uuid)'::regprocedure));
   return query select '2. Utan ett giltigt provärende finns ingen provtext',
     coalesce(public.zeus_support_prov_regel_531(gen_random_uuid(), 'supportchef',
       jsonb_build_object('support_id', gen_random_uuid())) = '', false), 'Tom text för ett okänt ärende';
