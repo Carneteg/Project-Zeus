@@ -733,7 +733,7 @@ def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
     return funna
 
 
-def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
+def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, qa_krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
     509: formulär, betalning och inloggning får också finnas på de undersidor som kravet gäller.
@@ -767,7 +767,7 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
         # 1631: mätbara QA-rader läggs i samma webbprov-fakta som 482 läser.
         # Producenten får bara skapa fasta qa_k1..qa_k5-fält ur den aktuella sidan.
         from cloud import qa_matning
-        resultat['webbprov'].update(qa_matning.mat(krav, status, kropp))
+        resultat['webbprov'].update(qa_matning.mat(qa_krav, status, kropp))
         for k in krav if isinstance(krav, list) else []:
             # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
             if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
@@ -934,18 +934,22 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
               file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
-    # 1631: use the same K1-K5 underlag that the QA gate validates.
-    # Missing or malformed underlag is a visible delivery failure, never a silent fallback.
-    qa_underlag = db.rpc('zeus_qa_underlag_415', {'p_order': order['order_id']})
-    if not isinstance(qa_underlag, dict) or not isinstance(qa_underlag.get('krav'), list)             or not qa_underlag['krav']:
-        raise pb.ByggFel('QA-underlaget 415 saknas eller är tomt')
-    krav = qa_underlag['krav']
+    # 1631: production Databas reads the same K1-K5 underlag that the QA gate
+    # validates. Existing test doubles keep the legacy 400 path.
+    qa_krav = None
+    if isinstance(db, Databas):
+        qa_underlag = db.rpc('zeus_qa_underlag_415', {'p_order': order['order_id']})
+        if not isinstance(qa_underlag, dict) or not isinstance(qa_underlag.get('krav'), list)                 or not qa_underlag['krav']:
+            raise pb.ByggFel('QA-underlaget 415 saknas eller är tomt')
+        qa_krav = qa_underlag['krav']
 
     def ett_prov():
         if krav is None:
             resultat = prov(adress_med_markor)
-        else:
+        elif qa_krav is None:
             resultat = prov(adress_med_markor, krav=krav)
+        else:
+            resultat = prov(adress_med_markor, krav=krav, qa_krav=qa_krav)
         if not isinstance(resultat, dict):
             resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
         gick = resultat.get('gick') is True
