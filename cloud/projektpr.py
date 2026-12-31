@@ -939,6 +939,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
     qa_underlag = db.rpc('zeus_qa_underlag_415', {'p_order': order['order_id']})
     if not isinstance(qa_underlag, dict) or not isinstance(qa_underlag.get('krav'), list)             or not qa_underlag['krav']:
         raise pb.ByggFel('QA-underlaget 415 saknas eller är tomt')
+    krav = qa_underlag['krav']
 
     def ett_prov():
         if krav is None:
