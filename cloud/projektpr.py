@@ -761,7 +761,11 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
     resultat = {'gick': True, **fakta, 'svarade_inte': vardar,
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
-        status, _ = hamta(bas.rstrip('/') + '/')
+        status, kropp = hamta(bas.rstrip('/') + '/')
+        # 1631: mätbara QA-rader läggs i samma webbprov-fakta som 482 läser.
+        # Producenten får bara skapa fasta qa_k1..qa_k5-fält ur den aktuella sidan.
+        from cloud import qa_matning
+        resultat['webbprov'].update(qa_matning.mat(krav, status, kropp))
         for k in krav if isinstance(krav, list) else []:
             # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
             if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
