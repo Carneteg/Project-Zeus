@@ -168,7 +168,8 @@ class IdeaScouting(unittest.TestCase):
         db.rows["zeus_sidoeffekter"] = [
             good, dict(good, nyckel="r2", status="påbörjad"),
             dict(good, nyckel="r3", task_id="t2"),
-            dict(good, nyckel="r4", typ="annat"), dict(good, nyckel="r5", resultat=None)]
+            dict(good, nyckel="r4", typ="annat"), dict(good, nyckel="r5", resultat=None),
+            dict(good, nyckel="r6", resultat="fel"), dict(good, nyckel="r7", resultat=[1])]
         self.assertEqual(worker._internal_findings(db, "t1"), {"r1": {"titel": "Prov"}})
 
     def test_internal_scout_requires_license_before_saving(self):
@@ -238,6 +239,23 @@ class IdeaScouting(unittest.TestCase):
         self.assertEqual(calls[0]["p_kort"]["github"],
                          {"repo": "https://github.com/a/b", "licens": "MIT", "trend": "Trending idag"})
         self.assertNotIn("github", calls[1]["p_kort"])
+
+    def test_only_a_complete_search_page_marks_the_exact_url_as_read(self):
+        url = "https://api.github.com/search/repositories?q=created:%3E2026-12-01&per_page=30"
+        scan = dict(url=url, antal=1, urval=[dict(repo="sample/demo")])
+        for item, ready in ((scan, True), (dict(scan, hinder="timeout"), False),
+                            (dict(scan, urval=[]), False), (None, False)):
+            with self.subTest(item=item), mock.patch.object(agent, "FETCHED_URLS", {}):
+                state = {"external_verification_evidence": {"github_search": item}}
+                agent._remember_scout_search(state)
+                self.assertEqual(agent._normalize_url(url) in agent.FETCHED_URLS, ready)
+                self.assertNotIn(agent._normalize_url(url + "&page=2"), agent.FETCHED_URLS)
+                if ready:
+                    with mock.patch.object(agent.nathamtning, "urlopen") as network:
+                        result = agent.execute_tool("fetch_url", {"url": url}, None)
+                    network.assert_not_called()
+                    self.assertFalse(result["success"])
+                    self.assertIn("github_search.urval", result["message"])
 
     def test_the_daily_github_schedule_uses_the_same_marker(self):
         sql = (REPO / "supabase" / "migrations" / "075_github_bevakning.sql").read_text(encoding="utf-8")

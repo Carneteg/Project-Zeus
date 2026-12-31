@@ -1233,6 +1233,23 @@ def _record_note(text):
 _TRACKING_PARAMS = {"fbclid", "gclid", "msclkid", "mc_cid", "mc_eid"}
 
 
+def _remember_scout_search(task_state):
+    # Only the worker's bounded API reader supplies this record. Keep the
+    # parsed sample in evidence instead of fetching the same raw JSON again.
+    evidence = task_state.get("external_verification_evidence")
+    scan = evidence.get("github_search") if isinstance(evidence, dict) else None
+    if not isinstance(scan, dict) or "hinder" in scan:
+        return
+    url = scan.get("url")
+    total = scan.get("antal")
+    sample = scan.get("urval")
+    if (isinstance(url, str) and url.startswith("https://api.github.com/search/repositories?")
+            and type(total) is int and total >= 0 and isinstance(sample, list)
+            and len(sample) == min(total, 30)):
+        FETCHED_URLS[_normalize_url(url)] = 0
+        task_state["urls_already_read"] = sorted(FETCHED_URLS)
+
+
 def _normalize_url(url):
     """Canonical one-shot key for the exact resource that was read.
 
@@ -1395,6 +1412,10 @@ def execute_tool(name, args, approval_handler):
         key = _normalize_url(url)
         if key in FETCHED_URLS:
             first_step = FETCHED_URLS[key]
+            if first_step == 0:
+                return {"success": False, "url": url,
+                        "message": "Use the existing github_search.urval in task evidence. "
+                                   "Record each relevant candidate separately. Do not fetch this search again."}
             return {
                 "success": False,
                 "url": url,
@@ -2521,6 +2542,7 @@ def _run_agent(
     refresh_external_evidence()
     NOTES.clear()
     FETCHED_URLS.clear()
+    _remember_scout_search(task_state)
     TASK_STATE_REF["state"] = task_state
 
     print()

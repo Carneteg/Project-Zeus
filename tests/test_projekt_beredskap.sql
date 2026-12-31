@@ -30,9 +30,15 @@ from (values
  (2,false,null,         false,0),
  (3,false,'false',      false,0),
  (4,false,'false',      true, 0),
- (5,false,'false',      true, 1)
+ (5,false,'false',      true, 1),
+ (6,false,'false',      true, 1),
+ (7,false,'false',      true, 1),
+ (8,false,'false',      true, 1),
+ (9,false,'false',      true, 1)
 ) a(nr,paus,nodstopp,har_mandat,kvar)
-cross join (select 'aktiv' as status,false as waiting_on_owner,'marknad' as typ,
+cross join lateral (select nr in (6,7) as importerad, case when nr in (8,9) then 1 else 0 end as tillagg,
+ case when nr in (7,9) then 'komponent' else 'marknad' end as typ) v
+cross join (select 'aktiv' as status,false as waiting_on_owner,
  false as sales_paused,'klar' as bygge,true as publicerad,true as tillatet,
  false as upptaget,1 as veckotak,0 as senaste_veckan,1 as uppdragstak,
  true as passerar_364,true as farsk,true as arbetsyta_aktiv) k;
@@ -40,7 +46,9 @@ do $$
 begin
  if (select array_agg(kontroll order by nr) from utfall) is distinct from
  array['paus eller ägargrind','kontrollera nödstopp','mandat saknas','kontrollera budget',
-       'verifiera behov, arbetsytans tilldelning och leverans'] then
+       'verifiera behov, arbetsytans tilldelning och leverans',
+       'importerat projekt går via byggorder','importerat projekt går via byggorder',
+       'kontrollera tillägg före marknad','verifiera behov, arbetsytans tilldelning och leverans'] then
    raise exception 'Fel villkor eller prioritet';
  end if;
 end $$;

@@ -698,7 +698,7 @@ def _internal_findings(client, task_id):
             .eq("task_id", task_id).eq("typ", "spaning_intern").eq("status", "klar")
             .execute().data or [])
     return {r["nyckel"]: r["resultat"]["kandidat"] for r in rows
-            if isinstance((r.get("resultat") or {}).get("kandidat"), dict)}
+            if isinstance(r.get("resultat"), dict) and isinstance(r["resultat"].get("kandidat"), dict)}
 
 
 def _internal_scout(client, task_id, args):
@@ -2916,7 +2916,7 @@ def _check_board_resume(client, task, rad, experts, judges):
             or idea.get("status") != "analys" or not rad.get("skills")):
         raise ValueError("Styrelseomtag saknar aktuell idé eller matchande arbetsyta")
     decisions = (client.table("zeus_ide_bedomningar").select("id")
-                 .eq("ide_id", idea["id"]).limit(1).execute().data)
+                 .eq("rad_id", rad["id"]).limit(1).execute().data)
     councils = (client.table("zeus_rad").select("id,created_at").eq("ide_id", idea["id"]).execute().data)
     boards = (client.table("agent_tasks").select("id").eq("rad_id", rad["id"])
               .eq("rad_roll", "board").execute().data)
@@ -4682,6 +4682,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             from cloud.github_bevakning import malblock, sokunderlag
             github_scan = sokunderlag()
             run_goal += malblock(github_scan)
+            if "urval" in github_scan and "hinder" not in github_scan:
+                run_goal += (
+                    "Sökningen är redan gjord. Använd github_search.urval för den hämtade sidan. "
+                    "Hämta inte samma URL igen. Avgränsa urvalet, redovisa bortval och läs båda "
+                    "trendsidorna. Spara en separat anteckning per relevant repo med källa, "
+                    "klass, belägg eller lucka och beslut. Ett urval är inte hela träfflistan."
+                )
         try:
             with (lev.inside() if lev else contextlib.nullcontext()):
                 outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {

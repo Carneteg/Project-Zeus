@@ -1,6 +1,6 @@
 -- Läs inför ett enskilt ägarbeslut. Resultatet startar ingenting.
 select t.id,t.created_at,t.felklass,
-  case when i.status<>'analys' or exists(select from public.zeus_ide_bedomningar d where d.ide_id=i.id)
+  case when i.status<>'analys' or exists(select from public.zeus_ide_bedomningar d where d.rad_id=r.id)
        then 'befintligt utfall eller avslutad idé'
        when exists(select from public.zeus_rad n where n.ide_id=i.id and n.id<>r.id and n.created_at>=r.created_at)
        then 'senare råd'

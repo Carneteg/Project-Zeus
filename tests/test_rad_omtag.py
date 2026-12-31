@@ -24,8 +24,16 @@ class BoardResume(unittest.TestCase):
         self.assertIn("pröva priset", goal)
         self.assertEqual(len(self.db.rows["agent_tasks"]), 3)
 
+    def test_previous_round_does_not_block_current_undecided_round(self):
+        self.db.rows["zeus_rad"].append(dict(id="r0", ide_id="i1", created_at="0"))
+        self.db.rows["zeus_ide_bedomningar"] = [dict(ide_id="i1", rad_id="r0", utlatande_kod="ÄNDRA")]
+        self.assertIn("köpare finns", self.resume())
+        self.db.rows["zeus_ide_bedomningar"].append(dict(ide_id="i1", rad_id="r1"))
+        with self.assertRaises(ValueError):
+            self.resume()
+
     def test_decided(self):
-        self.db.rows["zeus_ide_bedomningar"] = [dict(ide_id="i1")]
+        self.db.rows["zeus_ide_bedomningar"] = [dict(ide_id="i1", rad_id="r1")]
         with self.assertRaises(ValueError):
             self.resume()
 
@@ -44,7 +52,7 @@ class BoardResume(unittest.TestCase):
             row[field] = old
 
     def test_decision_is_checked_even_after_the_error_class_changes(self):
-        self.db.rows["zeus_ide_bedomningar"] = [dict(ide_id="i1")]
+        self.db.rows["zeus_ide_bedomningar"] = [dict(ide_id="i1", rad_id="r1")]
         self.db.rows["agent_events"] = [dict(task_id="b1", event_type="felko_kor_igen")]
         for reason in ("ovrigt", "verifiering", None):
             with self.subTest(reason=reason), self.assertRaises(ValueError):

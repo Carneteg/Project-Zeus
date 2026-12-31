@@ -35,9 +35,9 @@ with agent_tasks(id, felko_at, status, felklass, rad_roll, rad_id, schedule_id,
         (3,1,11,'agent_no_action'),(4,2,6,'agent_no_action'),(5,4,3,'agent_no_action')
 ), zeus_byggorder as (select 1 plan_id,1 task_id,'planerad' status where false),
 zeus_byggplaner as (select 1 id,'godkand' status where false),
-zeus_rad as (select '' id,1 ide_id where false),
+zeus_rad as (select '' id,1 ide_id,1 created_at where false),
 zeus_ideer as (select 1 id,'analys' status,1 bevakning_task_id where false),
-zeus_ide_bedomningar as (select 1 ide_id where false),
+zeus_ide_bedomningar as (select '' rad_id where false),
 utfall as (
 SQL
 sed -e 's/public\.//g' -e '$s/;[[:space:]]*$//' scripts/felko_avstamning.sql

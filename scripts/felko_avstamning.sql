@@ -34,8 +34,11 @@ with ko as (
          when exists(select from public.zeus_byggorder b join public.zeus_byggplaner l on l.id=b.plan_id
             where b.task_id=k.id and b.status='planerad' and l.status='godkand') then 'planerad order'
          when exists(select from public.zeus_rad r join public.zeus_ideer i on i.id=r.ide_id
-            where r.id=k.rad_id and i.status='analys' and not exists(
-              select from public.zeus_ide_bedomningar d where d.ide_id=i.id)) then 'öppen idéanalys'
+            where r.id=k.rad_id and i.status='analys'
+              and not exists(select from public.zeus_rad ny where ny.ide_id=i.id
+                  and ny.id<>r.id and ny.created_at>=r.created_at)
+              and not exists(
+              select from public.zeus_ide_bedomningar d where d.rad_id=r.id)) then 'öppen idéanalys'
          when exists(select from public.zeus_ideer i where i.bevakning_task_id=k.id) then 'redan sparat kort'
          when exists(select from public.agent_tasks n where n.workspace_id=k.workspace_id
              and n.schedule_id=k.schedule_id and n.created_at>k.created_at and n.status='completed')

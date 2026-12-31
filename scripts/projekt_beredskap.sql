@@ -4,6 +4,8 @@
 with kandidater as (
  select b.slug, v.typ, b.status, b.sales_paused, b.waiting_on_owner,
    g.status as bygge, g.publicerad_at is not null as publicerad,
+   exists(select from public.zeus_projekt_infra i where i.project_id=b.id and i.importerad) as importerad,
+   public.zeus_projekt_tillagg_vantar(b.id) as tillagg,
    exists(select from public.zeus_projekt_paus p where p.project_id=b.id and p.lage<>'aktiv') as paus,
    exists(select from public.zeus_projektmandat m where m.project_id=b.id) as har_mandat,
    public.zeus_projekt_mandat_tillater(b.id,v.krav) as tillatet,
@@ -32,6 +34,8 @@ select k.slug,k.typ,k.bygge,k.publicerad,k.tillatet,k.senaste_veckan,k.veckotak,
       when public.zeus_installning('nodstopp') is distinct from 'false'::jsonb then 'kontrollera nödstopp'
       when bygge is null or bygge='vantar' or (typ='marknad' and (bygge<>'klar' or not publicerad))
         then 'bygg- eller publiceringsvillkor saknas'
+      when importerad then 'importerat projekt går via byggorder'
+      when typ='marknad' and tillagg is distinct from 0 then 'kontrollera tillägg före marknad'
       when not har_mandat or tillatet is not true then 'mandat saknas'
       when upptaget then 'projektuppdrag pågår'
       when veckotak is null or senaste_veckan>=veckotak then 'kontrollera veckotak'
