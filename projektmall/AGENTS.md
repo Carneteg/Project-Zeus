@@ -23,6 +23,6 @@ Gäller Claude Code, Codex, Gemini och Zeus byggare. Zeus läser reglerna från 
     som kriterierna nämner och ska svara 200 med JSON. En rad `WEBBPROV: id | text | <text>` eller
     `WEBBPROV: id | tal | <enhet>` i orderns klart-när prövas mot den synliga sidan. Mallens egen startsida räknas
     aldrig som levererad.
-11. Publika sidor talar till kunden. Visa där aldrig interna anteckningar, antaganden, intäktskalkyler eller interna
-    provresultat; de hör hemma i byggjournalen. Om ägarens godkända skiss finns i `docs/skiss/` ska sidan följa den.
-    Kräver ordern uttryckligen något annat gäller ordern.
+11. Publika sidor talar till kunden. Visa där aldrig interna anteckningar, interna antaganden, intäktskalkyler eller
+    interna provresultat; de hör hemma i byggjournalen. Förutsättningar som kunden behöver ska däremot synas. Om
+    ägarens godkända skiss finns i `docs/skiss/` ska sidan följa den. Kräver ordern uttryckligen något annat gäller ordern.
