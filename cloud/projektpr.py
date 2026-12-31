@@ -109,6 +109,8 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
        # 400: kraven ur projektets kriterier, webbläsarprovets fakta och ärendet för ett kvitto som förblir ofullständigt.
        'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400',
+       # 415/482: K1-K5 underlag read by the producer and QA gate.
+       'zeus_qa_underlag_415',
        # 419: det blockerade försökets krav (den lästa revisionen och filerna som saknades i den).
        'zeus_felko_krav_spara_419',
        # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
@@ -932,14 +934,11 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
               file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
-    # 1631: after 482 is installed, read the same K1-K5 underlag that the QA
-    # gate will later validate. The 400 fallback remains for older databases.
-    try:
-        qa_underlag = db.rpc('zeus_qa_underlag_415', {'p_order': order['order_id']})
-        if isinstance(qa_underlag, dict) and isinstance(qa_underlag.get('krav'), list) and qa_underlag['krav']:
-            krav = qa_underlag['krav']
-    except Exception:
-        pass
+    # 1631: use the same K1-K5 underlag that the QA gate validates.
+    # Missing or malformed underlag is a visible delivery failure, never a silent fallback.
+    qa_underlag = db.rpc('zeus_qa_underlag_415', {'p_order': order['order_id']})
+    if not isinstance(qa_underlag, dict) or not isinstance(qa_underlag.get('krav'), list)             or not qa_underlag['krav']:
+        raise pb.ByggFel('QA-underlaget 415 saknas eller är tomt')
 
     def ett_prov():
         if krav is None:
