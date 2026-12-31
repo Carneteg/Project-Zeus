@@ -1,6 +1,6 @@
 # Driftbeslut för 534
 
-Codex, reserv Claude. Endast 534 enligt #1243/8244825738. Tobias mergade
+PR #1903. Codex, reserv Claude. Endast 534 enligt #1243/8244825738. Tobias mergade
 Zeus-private #61 på a7a1da0850367fcce6029f5cc9e117acabfd9c27. Båda
 kontrollsummorna är kontrollerade mot protokollet och Project-Zeus #1901.
 Ingen SQL ändrad. Behåll andra poster vid synk, särskilt #1895.
