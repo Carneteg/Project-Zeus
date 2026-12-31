@@ -40,6 +40,18 @@ begin
  if exists(select from cron.job) or to_regprocedure('public.zeus_qa_avstam_530()') is not null
     or to_regprocedure('public.zeus_selftest_qa_530()') is not null then raise exception '530: ofullständig återställning'; end if;
 end $$;
+-- Först upprepad återställning. Sedan avbruten installation med ett jobb och till sist noll jobb.
+\ir ../../supabase/rollback/530_qa.sql
+\ir ../../supabase/migrations/530_qa.sql
+delete from cron.job where jobname='zeus-qa-530-05';
+\ir ../../supabase/rollback/530_qa.sql
+do $$
+begin
+ if exists(select from cron.job) then raise exception '530: ett jobb kvar'; end if;
+end $$;
+\ir ../../supabase/migrations/530_qa.sql
+delete from cron.job;
+\ir ../../supabase/rollback/530_qa.sql
 \ir ../../supabase/migrations/530_qa.sql
 do $$
 begin
