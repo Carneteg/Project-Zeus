@@ -1,0 +1,16 @@
+{
+  "id": "claude-supportprov-svarstext-20261231",
+  "vad": "537: supportchefen granskar bara svarstexten i det privata supportprovet, och koden prövar åtgärden.",
+  "kedjesteg": "8 Support",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/537_supportprov_svarstext.sql, supabase/rollback/537_supportprov_svarstext.sql, supabase/migrations/vantar/537.json, tests/db/supportprov_svarstext_537.sql, tests/test_migration_537.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, scripts/driftpaket/supportprov_537.sql, scripts/driftpaket/699.json, tests/test_drift_package_699.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och supportprovet genomfört till kvitterad hämtning.",
+  "beroenden": "531 och 536 i drift.",
+  "kraver_tobias": "Ja till att koden, utan AI-granskning av själva åtgärden, prövar släppet i provet, och till drift.",
+  "gren": "claude/project-thread-kuy9b9",
+  "lage": "Byggs som utkast 2026-12-31. Mergas inte före Tobias svar.",
+  "pr": null
+}

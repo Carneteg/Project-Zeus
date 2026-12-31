@@ -138,6 +138,21 @@
       "antal": {
         "zeus_selftest_supportprov_godkannande_536": 4
       }
+    },
+    "537": {
+      "sql_sha256": "e3ee6d14c54aff2dcd05a5fdd452cf5510c90d1028e0a54ee6168238795dbe76",
+      "kraver": [
+        "531",
+        "536"
+      ],
+      "testfil": "scripts/driftpaket/supportprov_537.sql",
+      "test_sha256": "37f14d40ca55aa15ce0b5d5bb8d81fbe7fe52aceb2547419f024072c387d98ec",
+      "sjalvtester": [
+        "zeus_selftest_supportprov_svarstext_537"
+      ],
+      "antal": {
+        "zeus_selftest_supportprov_svarstext_537": 4
+      }
     }
   }
 }
