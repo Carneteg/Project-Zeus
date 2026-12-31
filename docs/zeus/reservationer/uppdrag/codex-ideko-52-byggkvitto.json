@@ -4,7 +4,7 @@
   "vad": "Idékö 52 (#1540), följ planeringsråd till första byggaranropet.",
   "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
   "byggare": "codex",
-  "granskare": "Fristående OpenAI-underagent på exakt head; granskaren mergar enligt kanon",
+  "granskare": "Fristående OpenAI-underagent på exakt head",
   "reserv": "claude",
   "status": "pågår",
   "skrivomrade": "supabase/migrations/535_byggkvitto.sql, supabase/rollback/535_byggkvitto.sql, supabase/migrations/vantar/535.json, tests/db/byggkvitto_535.sql, cloud/byggkvitto_535.py, cloud/test_byggkvitto_535.py, docs/zeus/reservationer/migrationer/535.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-byggkvitto.json, docs/zeus/overlamning/codex-ideko-52-byggkvitto.md",
@@ -16,6 +16,6 @@
     "518"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "Egen gren från fc139b3. Koppling till projektpr.py förbereds utanför repot i väntan på samordning i #1243.",
+  "lage": "Utkast mot 437584fe enligt #1243/8253773008. Koppling till projektpr.py väntar på #1908.",
   "gren": "codex/ideko-52-byggkvitto-535"
 }

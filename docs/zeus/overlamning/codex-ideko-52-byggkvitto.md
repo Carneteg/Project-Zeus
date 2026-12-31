@@ -1,6 +1,6 @@
 # Idékö 52 · Byggkvitto 535
 
-Bas fc139b3. Se #1540 och samordningen #1243 kommentar 8212975086.
+Förarbete från fc139b3, utkast mot 437584fe. Se #1540 och #1243/8253773008.
 Egen gren codex/ideko-52-byggkvitto-535. Håll ändringen separat från 534.
 
 ## Vad ett kvitto styrker
@@ -39,7 +39,12 @@ fortfarande är giltigt eller att modellen följde rådet. A/B återstår.
   genom kor_korning, bygg, Vaxel och 535. Två råd i planeringen, ett i rätt
   plandel och mål, ett enbart i historiken. Exakt ett kvitto.
 
-## Kvar före PR
+## Kvar före slutgranskning
+
+535 är låst vid dfdf03d7d602934612e712ee5016acd333fbbeaa.
+Klartecknet gäller bara utkast med SQL och egna filer utan etikett.
+Delade provfiler väntar på #1904 och #1907, projektpr.py och kedjan
+på #1908. Kontrollera separata klartecken i #1243 före respektive steg.
 
 Stäm av cloud/projektpr.py i #1243 och reservera filen före ändring.
 Kopplingen ligger utanför repot i byggarens arbetsyta som koppling-535.patch.
