@@ -57,7 +57,8 @@ begin
     if mal is null or strpos(mal, 'ägaren, en människa, i provtillståndet ' || prov || ' från '
          || to_char(now() at time zone 'Europe/Stockholm', 'YYYY-MM-DD') || '. Det gäller till '
          || to_char((now() + interval '13 days') at time zone 'Europe/Stockholm', 'YYYY-MM-DD') || ', för högst 7 ärenden') = 0
-       or mal not like '%Du godkänner alltså inte åtgärden.%' or mal like '%godkänner också åtgärden%' then
+       or mal not like '%Du godkänner alltså inte åtgärden.%' or mal like '%godkänner också åtgärden%'
+       or mal not like '%Skriv STOPPA om åtgärden är fel, saknas eller säger emot svaret till kunden.%' then
       raise exception '536: chefens uppdrag är fel: %', right(mal, 1200);
     end if;
     update agent_tasks set status = 'completed', completed_at = now(), result = E'```json\n'
