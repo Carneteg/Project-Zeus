@@ -19,7 +19,8 @@ _TEXT = re.compile(r"(?is)<(script|style|noscript)\b.*?</\1\s*>")
 _TAG = re.compile(r"(?s)<[^>]*>")
 _TITLE = re.compile(r"(?is)<title\b[^>]*>(.*?)</title\s*>")
 _META_DESCRIPTION = re.compile(
-    r"(?is)<meta\b[^>]*\bname\s*=\s*['\"]description['\"][^>]*\bcontent\s*=\s*['\"]([^'\"]*)"
+    r"(?is)<meta\b(?=[^>]*\bname\s*=\s*['\"]description['\"])[^>]*"
+    r"\bcontent\s*=\s*['\"]([^'\"]*)"
 )
 
 
@@ -45,9 +46,11 @@ def _measurement_kind(text_value: str) -> tuple[str, str] | None:
     if prefix.startswith("HTTP-status /"):
         return "http", prefix[len("HTTP-status /"):].strip()
     for label in ("HTML-text", "HTML-titel", "HTML-beskrivning"):
-        marker = label + " / | "
+        marker = label + " /"
         if prefix.startswith(marker):
-            return label, prefix[len(marker):]
+            rest = prefix[len(marker):].strip()
+            if rest.startswith("|"):
+                return label, rest[1:].strip()
     return None
 
 
@@ -57,9 +60,17 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
     rows = krav if isinstance(krav, list) else []
     visible = _visible(kropp)
     source = kropp.decode("utf-8", "replace") if isinstance(kropp, bytes) else str(kropp)
-    for position, row in enumerate(rows[:5], 1):
+    seen: set[int] = set()
+    for row in rows:
         if not isinstance(row, dict):
             continue
+        row_id = row.get("id")
+        if not isinstance(row_id, str) or not re.fullmatch(r"K[1-5]", row_id):
+            continue
+        position = int(row_id[1:])
+        if position in seen:
+            continue
+        seen.add(position)
         text_value = row.get("text")
         if not isinstance(text_value, str):
             result[f"qa_orsak_k{position}"] = "kravet saknar text"
