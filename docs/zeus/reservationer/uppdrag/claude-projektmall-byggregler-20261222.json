@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent på exakt head, och Codex",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "projektmall/AGENTS.md, projektmallar/supabase-app/AGENTS.md, projektmallar/vercel-api/AGENTS.md, .zeus/mall.json i de tre mallarna, projektmallar/mallar.json, docs/zeus/MCP.md, docs/zeus/overlamning/claude-projektmall-byggregler-20261222.md, docs/zeus/reservationer/uppdrag/claude-projektmall-byggregler-20261222.json",
   "klart": "Gröna prov och GODKÄNN på exakt head. Mergas tidigast efter mätningen av kravprov.aktiv 2026-12-26 08.15 svensk tid, eftersom mallens AGENTS.md ingår i byggarens instruktion.",
   "beroenden": "Mätveckan för kravprov.aktiv 19–26/12.",
   "kraver_tobias": "Nej. Ingen migration, ingen drift, ingen styrfil.",
-  "lage": "Byggd och granskad 2026-12-22. Mätveckan slutade 26/12. Synkad 2026-12-31, alla tre mallversioner är 4 eftersom #1843 hade höjt två av dem till 3.",
+  "lage": "Klar: mergad i #1717 (0280122b) 2026-12-31. Byggd och granskad 2026-12-22. Mätveckan slutade 26/12. Synkad 2026-12-31, alla tre mallversioner är 4 eftersom #1843 hade höjt två av dem till 3.",
   "gren": "claude/projektmall-byggregler",
   "pr": 1717
 }
