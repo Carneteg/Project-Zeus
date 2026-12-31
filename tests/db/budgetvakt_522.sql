@@ -2,6 +2,14 @@
 begin;
 create temp table fore522 as select prosrc,proacl from pg_proc where oid='public.dispatch_due_schedules()'::regprocedure;
 \ir ../../supabase/migrations/522_budgetvakt.sql
+\ir ../../scripts/driftpaket/budgetvakt_522.sql
+do $$
+begin
+  if (select count(*)=4 and count(*) filter(where ok)=4
+      from public.zeus_selftest_budgetvakt_522()) is not true then
+    raise exception 'Fel i driftprov för budgetvakt_522';
+  end if;
+end $$;
 -- Deterministisk måndag efter alla tre schematider. Allt rullas tillbaka.
 create temp table efter522 as select pg_get_functiondef('public.dispatch_due_schedules()'::regprocedure) as def;
 do $$

@@ -1,4 +1,37 @@
 begin;
+-- Använd bara X7:s lokala stubb. Pröva avinstallation och installation.
+do $$
+begin
+  if to_regclass('cron.job') is not null or exists(select from pg_extension where extname='pg_cron') then
+    raise exception '529: kräver kastbar bas med stubb';
+  end if;
+end $$;
+\ir ../../supabase/rollback/529_utfallsvakt.sql
+create table cron.job(jobname text primary key, schedule text, command text,
+  active boolean default true, database text default current_database());
+create or replace function cron.schedule(a text,b text,c text) returns bigint language sql as $$
+ insert into cron.job(jobname,schedule,command) values(a,b,c) returning 1::bigint
+$$;
+create function cron.unschedule(text) returns boolean language sql as $$
+ delete from cron.job where jobname=$1 returning true
+$$;
+\ir ../../supabase/migrations/529_utfallsvakt.sql
+\ir ../../scripts/driftpaket/utfallsvakt_529.sql
+do $$
+begin
+  if (select count(*)=3 and count(*) filter(where ok)=3
+      from public.zeus_selftest_utfallsvakt_529()) is not true then
+    raise exception 'Fel i driftprov för utfallsvakt_529';
+  end if;
+end $$;
+do $$
+begin
+  update cron.job set active=false where jobname='zeus-utfall-529';
+  if not exists(select from public.zeus_selftest_utfallsvakt_529() where ok is false) then
+    raise exception '529: inaktivt jobb gav grönt';
+  end if;
+  update cron.job set active=true where jobname='zeus-utfall-529';
+end $$;
 update agent_schedules set enabled=false;
 insert into agent_schedules(name,goal,run_at,workspace_id)
   select 'Prov 529','[TEXTLÄGE] Prov 529',time '08:00',id from zeus_workspaces where slug='zeus';
@@ -29,5 +62,14 @@ begin
   perform zeus_utfallsvakt_529();
   if n is null or n<>(select max(id) from agent_events where event_type='utfall_529') then raise exception '529: dubbellarm'; end if;
   if has_function_privilege('service_role','zeus_utfallsvakt_529()','execute') then raise exception '529: API-roll'; end if;
+end $$;
+\ir ../../supabase/rollback/529_utfallsvakt.sql
+do $$
+begin
+  if exists(select from cron.job) or to_regprocedure('public.zeus_utfallsvakt_529()') is not null
+     or to_regprocedure('public.zeus_utfall_529(timestamptz)') is not null
+     or to_regclass('public.zeus_utfall_529_idx') is not null then
+    raise exception '529: ofullständig återställning';
+  end if;
 end $$;
 rollback;

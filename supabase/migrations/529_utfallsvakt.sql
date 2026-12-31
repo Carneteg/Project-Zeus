@@ -35,8 +35,10 @@ union all
 select 'idé',i.id,'styrelsens beslut saknas','Zeus','Bevara expert- och domarunderlag. Granska endast styrelsesteget'
 from public.zeus_ideer i where i.status='analys'
   and exists(select from public.zeus_rad r join public.agent_tasks t on t.rad_id=r.id
-    where r.ide_id=i.id and t.rad_roll='board' and t.status='failed' and t.i_felko)
-  and not exists(select from public.zeus_ide_bedomningar d where d.ide_id=i.id)
+    where r.ide_id=i.id and t.rad_roll='board' and t.status='failed' and t.i_felko
+      and not exists(select from public.zeus_ide_bedomningar d where d.rad_id=r.id)
+      and not exists(select from public.zeus_rad ny where ny.ide_id=i.id
+        and ny.id<>r.id and ny.created_at>=r.created_at))
 union all
 select 'byggorder',b.id,'planerad med avslutat fel','Zeus','Pröva aktuell plan, föregående del och ersättningsorder före omtag'
 from public.zeus_byggorder b join public.zeus_byggplaner l on l.id=b.plan_id and l.project_id=b.project_id
