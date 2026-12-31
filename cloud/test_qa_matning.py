@@ -43,6 +43,12 @@ class QAMatning(unittest.TestCase):
         self.assertIs(got["qa_k1"], True)
         self.assertIs(got["qa_k2"], True)
 
+
+    def test_data_attributes_are_not_metadata(self):
+        rows = [{"id": "K1", "text": "HTML-beskrivning / | Fabrik [QA fakta.webbprov.qa_k1 = true]"}]
+        got = qa_matning.mat(rows, 200, "<meta data-name='description' data-content='Fabrik'>")
+        self.assertIs(got["qa_k1"], False)
+
     def test_scripts_are_not_counted_as_visible_text(self):
         got = qa_matning.mat([{"id": "K1", "text": "HTML-text / | saknas [QA fakta.webbprov.qa_k1 = true]"}], 200, self.body)
         self.assertEqual(got["qa_k1"], False)

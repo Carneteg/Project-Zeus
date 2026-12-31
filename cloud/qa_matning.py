@@ -19,8 +19,8 @@ _TEXT = re.compile(r"(?is)<(script|style|noscript)\b.*?</\1\s*>")
 _TAG = re.compile(r"(?s)<[^>]*>")
 _TITLE = re.compile(r"(?is)<title\b[^>]*>(.*?)</title\s*>")
 _META_DESCRIPTION = re.compile(
-    r"(?is)<meta\b(?=[^>]*\bname\s*=\s*['\"]description['\"])[^>]*"
-    r"\bcontent\s*=\s*['\"]([^'\"]*)"
+    r"(?is)<meta\b(?=[^>]*\sname\s*=\s*['\"]description['\"])[^>]*"
+    r"\scontent\s*=\s*['\"]([^'\"]*)"
 )
 
 
