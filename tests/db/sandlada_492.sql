@@ -3,6 +3,8 @@ begin;
 do $$begin
   if current_database() !~ '^zeus_selftest' then raise exception '492 kräver testdatabas'; end if;
 end$$;
+-- 497 ändrar vägen till ägaren och provas för sig; här provas källan före 497.
+\ir ../../supabase/rollback/497_tekniskt_hos_zeus.sql
 \ir ../../supabase/rollback/492_sandlada.sql
 create temp table fore492 as
   select pg_get_functiondef(oid) def, proowner, proacl from pg_proc

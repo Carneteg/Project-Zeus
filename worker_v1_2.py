@@ -200,7 +200,7 @@ def log_db_event(client, event_type, data=None, task_id=None, worker_id=None):
             "worker_id": worker_id,
         }).execute()
     except Exception as e:
-        print(f"[warn] failed to log event '{event_type}': {e}")
+        print(f"[warn] failed to log event '{event_type}': {safety_v2.fel_for_stdout(e)}")
 
 
 def register_worker(client, name):
@@ -255,9 +255,9 @@ def register_worker(client, name):
                 {"version": version}
             ).eq("id", row["id"]).execute()
             print(f"Worker code version: {version}")
-            print(f"[warn] could not report capabilities: {e}")
+            print(f"[warn] could not report capabilities: {safety_v2.fel_for_stdout(e)}")
         except Exception as e2:
-            print(f"[warn] failed to report version: {e2}")
+            print(f"[warn] failed to report version: {safety_v2.fel_for_stdout(e2)}")
 
     return row
 
@@ -551,7 +551,7 @@ def make_nudge_reader(client, task_id):
                 .order("created_at").execute()
             ).data or []
         except Exception as e:
-            print(f"[warn] could not read steering: {e}")
+            print(f"[warn] could not read steering: {safety_v2.fel_for_stdout(e)}")
             return []
         texts = []
         for row in rows:
@@ -566,7 +566,7 @@ def make_nudge_reader(client, task_id):
             except Exception as e:
                 # Leaving it unconsumed would repeat the nudge every step,
                 # so drop it from this batch rather than risk a loop.
-                print(f"[warn] could not mark steering consumed: {e}")
+                print(f"[warn] could not mark steering consumed: {safety_v2.fel_for_stdout(e)}")
                 texts.pop()
         return texts
     return read_nudges
@@ -1817,7 +1817,7 @@ def eskalera(client, task_id, kod, fraga):
         return (client.rpc("zeus_eskalera", {"p_task_id": task_id, "p_kod": kod,
                                              "p_fraga": fraga[:500]}).execute()).data
     except Exception as e:
-        print(f"[warn] could not escalate {kod}: {e}")
+        print(f"[warn] could not escalate {kod}: {safety_v2.fel_for_stdout(e)}")
         return None
 
 
@@ -1833,7 +1833,7 @@ def spara_agentsteg(steg, lev, agent_in, summary):
     try:
         commit = lev.commit()
     except Exception as e:
-        print(f"[warn] agentens arbete kunde inte committas som ett steg: {e}")
+        print(f"[warn] agentens arbete kunde inte committas som ett steg: {safety_v2.fel_for_stdout(e)}")
         return
     if commit is not None:
         steg.spara("agent", agent_in, {"sha": commit[0], "base": lev.base, "main": lev.main,
@@ -1890,7 +1890,7 @@ def leverera_bygge(client, task_id, lev, granskare=None, steg=None):
             gr = granskare(lev, sha, files, tester)
         except Exception as e:
             gr_fel = str(e)[:200]
-            print(f"[warn] granskningen kunde inte göras: {gr_fel}")
+            print(f"[warn] granskningen kunde inte göras: {safety_v2.fel_for_stdout(e)}")
     mut = tester.get("mutationer") or {}
     if tester["ok"] and gr is None and mut.get("krav") == "blockera" and (mut.get("overlevande") or mut.get("fel")):
         # 119: utan en granskning som binder resultatet stoppar en överlevande mutant leveransen här.
@@ -2015,7 +2015,7 @@ def make_granskare(client, task, vaxel, typ, projektkontext=""):
         try:
             redan = (client.rpc("zeus_granskning_for", {"p_task": task["id"], "p_commit": sha}).execute()).data
         except Exception as e:
-            print(f"[warn] en tidigare granskning kunde inte läsas: {e}")
+            print(f"[warn] en tidigare granskning kunde inte läsas: {safety_v2.fel_for_stdout(e)}")
             redan = None
         if isinstance(redan, dict) and redan.get("granskning_id"):
             return redan
@@ -2096,7 +2096,7 @@ def _komponent_utfall(client, task_id, ok, rad, commit):
         client.rpc("zeus_komponent_resultat", {"p_task": task_id, "p_ok": ok, "p_tester": {"leverans": rad[:1000]},
                                                "p_commit": commit, "p_blockerare": None if ok else rad[:1000]}).execute()
     except Exception as e:
-        print(f"[warn] komponentens utfall kunde inte sparas: {e}")
+        print(f"[warn] komponentens utfall kunde inte sparas: {safety_v2.fel_for_stdout(e)}")
 
 
 def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id=None, leverans=None):
@@ -2113,7 +2113,7 @@ def _leverera_projekt(client, task_id, lev, granskare=None, steg=None, worker_id
         try:
             (Path(lev.mapp) / efterkontroll.VERSIONSFIL).write_text(efterkontroll.versionsinnehall(task_id), encoding="utf-8")
         except OSError as e:
-            print(f"[warn] versionsfilen kunde inte skrivas: {e}")
+            print(f"[warn] versionsfilen kunde inte skrivas: {safety_v2.fel_for_stdout(e)}")
     # 091: besöksräknaren i varje sida (före röktestet, som då prövar den också).
     if hasattr(lev, "lagg_in_besoksraknare"):
         lev.lagg_in_besoksraknare(os.environ.get("SUPABASE_URL", "").strip())
@@ -2261,7 +2261,7 @@ def registrera_utfall(client, task_id, steg, utfall, kategori=None, orsak=None, 
             "p_belagg": safety_v2.maskera(belagg or {}), "p_kodversion": kodversion(),
             "p_modell": modell, "p_varaktighet_s": varaktighet_s}).execute()
     except Exception as e:
-        print(f"[warn] utfallet {steg} kunde inte registreras: {e}")
+        print(f"[warn] utfallet {steg} kunde inte registreras: {safety_v2.fel_for_stdout(e)}")
 
 
 def larande_aterkoppling(client):
@@ -2272,7 +2272,7 @@ def larande_aterkoppling(client):
         client.rpc("zeus_larande_sammanstall", {}).execute()
     except Exception as e:
         if not saknad_funktion(e, "zeus_larande_sammanstall"):
-            print(f"[warn] lärandets sammanställning gick inte: {e}")
+            print(f"[warn] lärandets sammanställning gick inte: {safety_v2.fel_for_stdout(e)}")
 
 
 def utfall_for_fel(fel):
@@ -2405,7 +2405,7 @@ def leveranssteg_verifiera_vantande(client, task_id=None):
     try:
         return client.rpc("zeus_leveranssteg_verifiera_vantande", {"p_task": task_id}).execute().data
     except Exception as e:
-        print(f"[warn] leveransstegen kunde inte verifieras nu, försöker igen senare: {e}")
+        print(f"[warn] leveransstegen kunde inte verifieras nu, försöker igen senare: {safety_v2.fel_for_stdout(e)}")
         return None
 
 
@@ -2712,7 +2712,7 @@ def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
             spdx = komponent.github_licens(ok["repo"], ok["commit"])
         except Exception as e:
             spdx = None
-            print(f"[warn] licensen gick inte att läsa hos GitHub: {e}")
+            print(f"[warn] licensen gick inte att läsa hos GitHub: {safety_v2.fel_for_stdout(e)}")
         score = komponent.scorecard(ok["repo"])
         res = komponent.hamta(ok["repo"], ok["commit"], args.get("filer"), mal, int(ok.get("max_kb") or 1000), spdx, score)
         if not res["ok"]:
@@ -2749,11 +2749,13 @@ def make_projekt_ops(client, task_id, lev=None, worker_id=None, klar=None):
             "projekt_annons": idempotent(client, task_id, "projekt_annons", projekt_annons)}
 
 
-def make_rad_tool_policy(root, mapp, *, memo=None):
+def make_rad_tool_policy(root, mapp, *, report=None):
     """Text only, and writes only into the council's folder. The write is
     done here (Markdown, size-capped), so the owner is not asked to approve
     each file; everything else that is allowed goes through the normal
-    safety gate."""
+    safety gate. report (board_memo.ReportReceipt) records the writes of the
+    report the task must deliver, so that the verifier can be given a
+    read-back of the file."""
     root = Path(root).resolve()
     folder = (root / mapp).resolve()
 
@@ -2781,20 +2783,28 @@ def make_rad_tool_policy(root, mapp, *, memo=None):
                     or any(m in low for m in RAD_READ_BLOCKLIST)):
                 return deny("Rådet läser bara under docs/, products/ och contracts/.")
             return None
-        if memo is not None and rel == memo.path:
-            memo.digest = None  # A failed rewrite cannot reuse the previous submission.
+        is_report = report is not None and rel == report.path
+        if is_report:
+            report.forget()
         content = args.get("content")
         if p.parent != folder or p.suffix != ".md":
             return deny(f"Rådet skriver bara .md-filer direkt i {mapp}/.")
         if not isinstance(content, str) or len(content) > RAD_WRITE_MAX_CHARS:
-            return deny("Texten saknas eller är för lång.")
+            return deny("Texten saknas eller är för lång."
+                        + (f" Skriv om {rel} före finish_task: den tidigare versionen räknas inte." if is_report else ""))
         folder.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")
         receipt = {"success": True, "path": rel, "bytes": len(content.encode("utf-8")),
                    "message": f"Wrote {len(content)} characters to {rel}"}
-        if memo is not None and rel == memo.path:
-            memo.written(rel, content)
-            proof = memo.evidence(excerpts=False)
+        if is_report:
+            report.written(rel, content)
+        if is_report and not isinstance(report, board_memo.BoardMemoReceipt):
+            proof = report.evidence()
+            receipt["report_readback"] = proof
+            if proof.get("error"):
+                receipt["message"] += f". {proof['error']}"
+        elif is_report:
+            proof = report.evidence(excerpts=False)
             receipt["board_memo_line_labels"] = proof
             if proof.get("error"):
                 receipt["message"] += f". {proof['error']}"
@@ -2898,12 +2908,20 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
             utfall["panel"] = True
     if not panel and agent_options is not None and rad.get("ide_id") and skill["roll"] == "expert":
         agent_options["council_signal_report"] = f"{rad['mapp']}/{skill['id']}.md"
-    memo = None
-    if panel_fil and agent_options is not None and board_memo.applies(rad, skill):
-        memo = board_memo.BoardMemoReceipt(root, f"{rad['mapp']}/the-board.md")
-        agent_options["board_memo_evidence"] = memo.evidence
+    report = None
+    if agent_options is not None and panel_fil and not agent_options.get("panel_expert"):
+        # The same file names as LEVERANS in build_rad_goal. The council has one verification attempt, so the
+        # worker reads the report back itself instead of requiring the model to do it. A panel expert writes no file.
+        path = f"{rad['mapp']}/" + {"expert": f"{skill['id']}.md", "domare": "utlatande.md",
+                                     "board": "the-board.md"}[skill["roll"]]
+        if board_memo.applies(rad, skill):
+            report = board_memo.BoardMemoReceipt(root, path)
+            agent_options["board_memo_evidence"] = report.evidence
+        else:
+            report = board_memo.ReportReceipt(root, path)
+            agent_options["report_readback"] = report.evidence
     return (build_rad_goal(rad, skill, experts, names, lage, domare, panel_fil=panel_fil),
-            make_rad_tool_policy(root, rad["mapp"], memo=memo))
+            make_rad_tool_policy(root, rad["mapp"], report=report))
 
 
 # Växeln (B3, ZEUS-UPPDRAG B6): the agent's model calls go through the
@@ -2965,13 +2983,13 @@ def kritisk_tillaten(client, workspace, byggplan=False):
         try:
             data = (client.rpc("zeus_kritisk_kvar_bygg", {"p_workspace": workspace}).execute()).data
         except Exception as e:
-            print(f"[warn] byggplanernas pott kunde inte läsas; looparnas pott läses: {e}")
+            print(f"[warn] byggplanernas pott kunde inte läsas; looparnas pott läses: {safety_v2.fel_for_stdout(e)}")
             data = None
     if data is None:
         try:
             data = (client.rpc("zeus_kritisk_kvar", {"p_workspace": workspace}).execute()).data
         except Exception as e:
-            print(f"[warn] dygnets kritiska tak kunde inte läsas; anropet går utan kritisk: {e}")
+            print(f"[warn] dygnets kritiska tak kunde inte läsas; anropet går utan kritisk: {safety_v2.fel_for_stdout(e)}")
             return False
     if isinstance(data, list) and len(data) == 1:
         data = data[0]
@@ -3225,7 +3243,7 @@ def ide_auto_rond(client, task_id):
     try:
         return client.rpc("zeus_ide_auto_rond", {"p_task": task_id}).execute().data
     except Exception as e:
-        print(f"[warn] nästa idérond kunde inte startas automatiskt: {e}")
+        print(f"[warn] nästa idérond kunde inte startas automatiskt: {safety_v2.fel_for_stdout(e)}")
         return None
 
 
@@ -3322,8 +3340,8 @@ def make_vaxel_client(client, task, exekverare=None):
         if projektledare is None or vaxel.projektledare_id is not None:
             byggplan = bool(BYGGPLAN_HUVUD.match(task["goal"]))
             vaxel.kritisk_kontroll = lambda: kritisk_tillaten(client, slug, byggplan)
-        # Prov 2026-12-12 (Växeln core.ts kritiskSkrivaProv): ett omförsök efter ett nekat eller stoppat planförslag
-        # (stycket "Omförsök (356): " som 356/409 lägger till i målet) räknas som ett underkänt försök, så att Växeln går direkt till toppklassen.
+        # Ett omförsök efter ett nekat eller stoppat planförslag (stycket "Omförsök (356): " som 356/409 lägger till i
+        # målet) räknas som ett underkänt försök. Växeln väljer samma modell ändå (core.ts PLANERINGSMODELL).
         if OMFORSOK_MARKOR in task["goal"] and not vaxel.underkannanden:
             vaxel.underkannanden = 1
     return vaxel
@@ -3340,7 +3358,7 @@ def uppdrag_underkannanden(client, task):
         n = (client.rpc("zeus_uppdrag_underkannanden", {"p_task": task["id"]}).execute()).data
         return max(0, min(int(n), 10)) if isinstance(n, int) else 0
     except Exception as e:
-        print(f"[warn] underkända försök kunde inte läsas; växeln börjar från början: {e}")
+        print(f"[warn] underkända försök kunde inte läsas; växeln börjar från början: {safety_v2.fel_for_stdout(e)}")
         return 0
 
 
@@ -3694,7 +3712,7 @@ def idempotent(client, task_id, name, fn, per_uppdrag=False):
             try:
                 client.rpc("zeus_sidoeffekt_klar", {"p_nyckel": key, "p_resultat": out}).execute()
             except Exception as e:
-                print(f"[warn] sidoeffekten utfördes men kunde inte markeras klar: {e}")
+                print(f"[warn] sidoeffekten utfördes men kunde inte markeras klar: {safety_v2.fel_for_stdout(e)}")
         else:
             _release_side_effect(client, key)  # nekad: inget hände, får göras om
         return out
@@ -3705,7 +3723,7 @@ def _release_side_effect(client, key):
     try:
         client.rpc("zeus_sidoeffekt_slapp", {"p_nyckel": key}).execute()
     except Exception as e:
-        print(f"[warn] kunde inte släppa sidoeffektens nyckel: {e}")
+        print(f"[warn] kunde inte släppa sidoeffektens nyckel: {safety_v2.fel_for_stdout(e)}")
 
 
 class ByggeParkerat(Exception):
@@ -3779,7 +3797,7 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds, rot=None)
                                                          "p_input": inp}).execute()).data or {}
             except Exception as e:
                 res = {}
-                print(f"[warn] mandatreglerna gick inte att fråga: {e}")
+                print(f"[warn] mandatreglerna gick inte att fråga: {safety_v2.fel_for_stdout(e)}")
             if res.get("tillat"):
                 log_db_event(client, "approval_by_rule", {"action": action, "regel_id": res.get("regel_id"),
                                                           "skal": res.get("skal")},
@@ -3796,7 +3814,7 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds, rot=None)
             # instead of quietly changing how approvals work.
             if not saknad_funktion(e, "zeus_godkannande_begar"):
                 raise RuntimeError(f"Godkännandet kunde inte begäras; uppdraget stoppas: {str(e)[:300]}") from None
-            print(f"[warn] beständiga godkännanden saknas ({e}); det gamla flödet används")
+            print(f"[warn] beständiga godkännanden saknas ({safety_v2.fel_for_stdout(e)}); det gamla flödet används")
             return _approval_legacy(client, worker_id, task_id, timeout_seconds, action, description, reason)
         approval_id, status = g["id"], g["status"]
         if status in ("approved", "rejected"):
@@ -3808,7 +3826,7 @@ def make_approval_handler(client, worker_id, task_id, timeout_seconds, rot=None)
         if g.get("ny"):
             log_db_event(client, "approval_requested", {"approval_id": approval_id, "action": action, "reason": reason},
                          task_id=task_id, worker_id=worker_id)
-        print(f"  WAITING FOR APPROVAL: {action} ({reason})")
+        print(f"  WAITING FOR APPROVAL: {action}")
         deadline = time.time() + vanta_s
         while time.time() < deadline:
             # A kill switch or cancel during the wait aborts the approval.
@@ -3843,7 +3861,7 @@ def _approval_legacy(client, worker_id, task_id, timeout_seconds, action, descri
     set_task_status(client, task_id, {"status": "waiting_approval"})
     log_db_event(client, "approval_requested", {"approval_id": approval_id, "action": action, "reason": reason},
                  task_id=task_id, worker_id=worker_id)
-    print(f"  WAITING FOR APPROVAL: {action} ({reason})")
+    print(f"  WAITING FOR APPROVAL: {action}")
     deadline = time.time() + timeout_seconds
     while time.time() < deadline:
         if not worker_enabled(client, worker_id) or read_task_status(client, task_id) == "cancelled":
@@ -3903,7 +3921,7 @@ def sync_reports(client, since_ts, task_id, worker_id):
                 }, on_conflict="path").execute()
                 synced += 1
             except Exception as e:
-                print(f"[warn] report sync failed for {p}: {e}")
+                print(f"[warn] report sync failed: {safety_v2.fel_for_stdout(e)}")
     if synced:
         log_db_event(
             client, "reports_synced", {"count": synced},
@@ -4051,7 +4069,7 @@ def print_settings_banner():
             state = "PÅ" if os.environ.get(var, "").strip() else "av"
             print(f"{label}: {state}  ({var})")
     except Exception as e:
-        print(f"[warn] could not read gate settings: {e}")
+        print(f"[warn] could not read gate settings: {safety_v2.fel_for_stdout(e)}")
 
 
 # The 2026-10-10 purification removed the morning brief, the retro, the
@@ -4247,7 +4265,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         try:
             goal = goal + rad_utlatande_for_schema(client, task["schedule_id"])
         except Exception as e:
-            print(f"[warn] could not read the council before the board: {e}")
+            print(f"[warn] could not read the council before the board: {safety_v2.fel_for_stdout(e)}")
 
     # B7: a build runs only on a valid owner approval; every other run that
     # is not a council (which has its own, stricter policy) is text-only.
@@ -4410,9 +4428,15 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
 
     if (IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
             and not task.get("rad_id")):
-        extra["verification_evidence"] = (
-            lambda: idea_verification_evidence(client, task_id)
-        )
+        github_scan = None
+
+        def scout_evidence():
+            evidence = idea_verification_evidence(client, task_id)
+            if github_scan is not None:
+                evidence["github_search"] = github_scan
+            return evidence
+
+        extra["verification_evidence"] = scout_evidence
 
     extra["max_verify_attempts"] = 1  # 472: bara planering (382) och produktförslaget (433) får rätta efter verifieringen.
     forslag = vaxel is not None and not task.get("rad_id") and bool(FORSLAG_HUVUD.match(goal or ""))
@@ -4467,6 +4491,9 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             extra["max_verify_attempts"] = 3
         # 384: byggregel 7 prövas i kod före verifieraren; ett underkännande är ett av de tre försöken.
         extra["plan_regelkontroll"] = planregler.granska_plan
+        if str(goal).startswith("[TEXTLÄGE] [BYGGPLAN "):
+            # Inte omplaneringar: de tillämpas direkt av databasen, medan en byggplan alltid går till ägaren.
+            extra["plan_ur_svar"] = planregler.hel_plan
         try:
             repo_lasare, repo_block, kor_modell = forbered_repo_lasning(client, task_id, worker_id, utfall=repo_utfall)
         except Exception as e:
@@ -4485,6 +4512,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         if repo_lasare is not None:
             from cloud import repo_las
             repo_ops = repo_las.repo_ops(repo_lasare)
+        if goal.startswith("[TEXTLÄGE] [BYGGPLAN "):
+            # Inte vid [OMPLANERA: där nekar databasen en del som kostar mer än förut (250).
+            try:
+                repo_block += planregler.kostnad_block(planregler.kostnad_hamta(client))
+            except Exception as e:
+                # Kostnadsunderlaget är bara en hjälp: utan det planerar uppdraget som förut.
+                log_db_event(client, "plankostnad_fel", {"fel": type(e).__name__}, task_id=task_id, worker_id=worker_id)
 
     if utredning_underlag is not None:
         repo_ops = utredning_underlag.ops()
@@ -4561,6 +4595,14 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                 log_db_event(client, "task_resumed_from_step", {"steg": "agent", "commit": cp["sha"]},
                              task_id=task_id, worker_id=worker_id)
                 print(f"  Återupptas från ett verifierat steg: agentens arbete ({cp['sha'][:12]}).")
+        # Håll sökresultat utanför ursprungsmål och återupptagningsnyckel.
+        if (not resumed and avstamd is None and not lev and task.get("schedule_id")
+                and not task.get("rad_id") and not task.get("projekt_id")
+                and task.get("source") == "agent:idébevakning"
+                and routing_goal.startswith("[TEXTLÄGE] [IDÉBEVAKNING] [GITHUB] ")):
+            from cloud.github_bevakning import malblock, sokunderlag
+            github_scan = sokunderlag()
+            run_goal += malblock(github_scan)
         try:
             with (lev.inside() if lev else contextlib.nullcontext()):
                 outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {
@@ -4765,7 +4807,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             client, "task_failed", {"error": str(e)},
             task_id=task_id, worker_id=worker_id
         )
-        print("TASK FAILED:", e)
+        print("TASK FAILED:", safety_v2.fel_for_stdout(e), "(hela felet står i agent_tasks.error)")
 
     finally:
         if lev:
@@ -4780,7 +4822,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         try:
             sync_reports(client, task_start_ts, task_id, worker_id)
         except Exception as e:
-            print(f"[warn] report sync pass failed: {e}")
+            print(f"[warn] report sync pass failed: {safety_v2.fel_for_stdout(e)}")
 
 
 def disable_quickedit():
@@ -4917,7 +4959,7 @@ def drift_rapport(client, worker_id, onskad=None, faktisk=None, fel=None):
             "p_migrationer": status_migrationer(), "p_fel": fel}).execute()
     except Exception as e:
         if not saknad_funktion(e, "zeus_drift_rapportera"):
-            print(f"[warn] driftrapporten gick inte: {str(e)[:200]}")
+            print(f"[warn] driftrapporten gick inte: {safety_v2.fel_for_stdout(e)}")
 
 
 def _restart_for_update(root):
@@ -5062,7 +5104,7 @@ def handle_drift_commands(client, worker_id):
                 client.rpc("zeus_driftkommando_klar", {
                     "p_id": cmd["id"], "p_ok": ok, "p_resultat": resultat}).execute()
             except Exception as e:
-                print(f"[warn] driftkommandots svar kom inte fram: {e}")
+                print(f"[warn] driftkommandots svar kom inte fram: {safety_v2.fel_for_stdout(e)}")
 
         print(f"Driftkommando: {kommando}")
         try:
@@ -5115,7 +5157,7 @@ def main():
     try:
         recover_interrupted_tasks(client, worker_id)
     except Exception as e:
-        print(f"[warn] could not recover interrupted tasks: {e}")
+        print(f"[warn] could not recover interrupted tasks: {safety_v2.fel_for_stdout(e)}")
 
     start_heartbeat_thread(worker_id)
 
@@ -5125,7 +5167,7 @@ def main():
     try:
         sync_reports(client, 0, None, worker_id)
     except Exception as e:
-        print(f"[warn] startup report sync failed: {e}")
+        print(f"[warn] startup report sync failed: {safety_v2.fel_for_stdout(e)}")
 
     print()
     print("Project Zeus worker v1.2 (LIVE execution)")
@@ -5193,7 +5235,7 @@ def main():
             except Exception as e:
                 # En annan exekverare håller låset, eller nätet hickar: vänta
                 # och försök igen i stället för att krascha och startas om.
-                print(f"[warn] kunde inte hämta uppdrag: {e}")
+                print(f"[warn] kunde inte hämta uppdrag: {safety_v2.fel_for_stdout(e)}")
                 log_db_event(client, "claim_failed", {"fel": str(e)[:300]},
                              worker_id=worker_id)
                 time.sleep(HEARTBEAT_SECONDS)
@@ -5207,7 +5249,7 @@ def main():
                 try:
                     run_task(client, worker_id, task, timeout_seconds)
                 except Exception as e:
-                    print("TASK CRASHED THE RUN LOOP:", e)
+                    print("TASK CRASHED THE RUN LOOP:", safety_v2.fel_for_stdout(e))
                     try:
                         set_task_status(client, task["id"], {
                             "status": "failed", "completed_at": now_iso(),
@@ -5216,7 +5258,7 @@ def main():
                         log_db_event(client, "task_failed", {"error": str(e)},
                                      task_id=task["id"], worker_id=worker_id)
                     except Exception as e2:
-                        print(f"[warn] could not mark the task failed: {e2}")
+                        print(f"[warn] could not mark the task failed: {safety_v2.fel_for_stdout(e2)}")
                 continue
 
             time.sleep(random.uniform(POLL_MIN_SECONDS, POLL_MAX_SECONDS))

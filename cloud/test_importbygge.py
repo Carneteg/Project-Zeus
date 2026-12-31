@@ -178,6 +178,9 @@ class Flodet(unittest.TestCase):
                     forsta = byggare.anrop[0]['messages'][0]['content']
                     forsta = forsta if isinstance(forsta, str) else ''.join(b.get('text', '') for b in forsta if isinstance(b, dict))
                     self.assertIn('PROJEKTETS BASLINJE', forsta)
+                    # K1 körs aldrig på ett importerat repo, och adressen vore gissad.
+                    self.assertNotIn('https://zeus-', forsta)
+                    self.assertNotIn('data-avsandare', forsta)
 
     def test_orderkvittot_i_repot_saknar_malprofilen(self):
         (self.seed / 'docs/zeus/orders').mkdir(parents=True)

@@ -52,7 +52,7 @@ function pdInfraHtml(d){
 }
 async function vyProjektDrift(projekt){
  const vy=$('vy');
- if(!(typeof projekt==='string'&&PF_UUID.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
+ if(!(typeof projekt==='string'&&PF_UUID.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt under <a href="#projekt">Projekt</a>.</div>';return;}
  const gen=++pdGen,d=await lasProjektDrift(projekt);
  if(gen!==pdGen||aktuellRutt&&aktuellRutt.id!=='projekt/drift')return;
  vy.innerHTML=pdDriftHtml(d)+pcForsaljningHtml(d.forsaljning)+pdInfraHtml(d);

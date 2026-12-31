@@ -74,7 +74,7 @@ function byggarbeteProjekt(rader){
   const namn=esc(r.projekt||'Projekt utan namn');
   return '<li><div class="byggarbete-titel">'+(r.project_id?'<a href="#projekt/'+esc(encodeURIComponent(r.project_id))+'/arbetsrum">'+namn+'</a>':namn)
    +'<span class="chip '+esc(lageChip(r))+'">'+esc(status)+'</span></div><div class="byggarbete-meta"><span>'+esc(lageStationText(r))
-   +'</span><span>Ansvarig: '+esc(LAGE_VEM[r.vem]||'Okänd')+'</span><span>Läge sedan '+byggarbeteTid(r.sedan)+'</span></div>'
+   +'</span> · <span>Ansvarig: '+esc(LAGE_VEM[r.vem]||'Okänd')+'</span> · <span>Läge sedan '+byggarbeteTid(r.sedan)+'</span></div>'
    +(r.lage==='blockerad'?'<p><strong>Hinder:</strong> '+esc(r.varfor||'Okänd orsak')+'</p>':r.varfor?'<p>'+esc(r.varfor)+'</p>':'')
    +(vantande?.some(v=>v.kalla!=='nasta_steg')?'<p><strong>Väntar på dig:</strong> '+esc(vantande.filter(v=>v.kalla!=='nasta_steg').map(lageVantarText).join(' · '))+'</p>':'')
    +(vilande?'<p class="dampad">'+esc(vilande)+'</p>':'')

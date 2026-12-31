@@ -1,0 +1,16 @@
+{
+  "id": "claude-godkanda-loften-20261226",
+  "vad": "Ägaren kan godkänna exakta prisrader genom att merga en PR. Publiceringskontrollen läser radernas sha256 ur scripts/godkanda_loften.json. Första raderna gäller Pant.",
+  "kedjesteg": "rättning av fel som stoppar leveransen",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klart",
+  "skrivomrade": "scripts/publiceringsgrind.py, scripts/godkanda_loften.json, scripts/provkor_plan.py, cloud/projektpr.py, cloud/projektbygge.py, cloud/test_k1_del2.py, docs/zeus/overlamning/k1-projektmall.md, docs/LESSONS.md",
+  "klart": "Mergad av Tobias efter fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": "#1823 inlagd (d1fc76ab).",
+  "kraver_tobias": "Merge. Den är godkännandet av raderna.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1826,
+  "lage": "Klar: mergad i #1826 (avstämd mot main 2026-12-29: villkoret var bara merge). Byggd och provad mot Pants kod och publika sida."
+}

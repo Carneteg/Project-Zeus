@@ -80,19 +80,19 @@ function utvMedBeslut(rader,beslut){
  const ut=rader.map(r=>{
   const b=r.pr!=null&&r.lage!=='klar'?prFraga(r.pr):null;if(!b)return r;
   return b.status==='vantar'
-   ?{...r,lage:'vantar',ansvarig:'tobias',vantar_pa:'Ditt svar i beslutskön',nasta:'Om du säger ja: '+b.vid_ja,beslut:'vantar'}
+   ?{...r,lage:'vantar',ansvarig:'tobias',vantar_pa:'Ditt svar på Idag',nasta:'Om du säger ja: '+b.vid_ja,beslut:'vantar'}
    :{...r,lage:'vantar',ansvarig:'claude',vantar_pa:'Inget från dig: ditt ja verkställs',nasta:r.ci==='gron'?'Mergas nu':'Mergas när CI är grön',beslut:'ja'};
  });
  const prs=new Set(rader.filter(r=>r.pr!=null).map(r=>Number(r.pr)));
  oppna.filter(b=>b.status==='vantar'&&!(b.pr_nummer!=null&&prs.has(Number(b.pr_nummer)))).forEach(b=>ut.push({
   nyckel:'beslut-'+b.id,typ:'beslut',lage:'stoppad',sak:b.rubrik,omrade:UTV_BESLUT_TYP[b.typ]||'Beslut',ansvarig:'tobias',
-  vantar_pa:'Ditt svar i beslutskön',nasta:'Om du säger ja: '+b.vid_ja,ordning:-1,beslut:'vantar'}));
+  vantar_pa:'Ditt svar på Idag',nasta:'Om du säger ja: '+b.vid_ja,ordning:-1,beslut:'vantar'}));
  return ut;
 }
 function utvArbetslageSammanfattning(rader){
  const n=l=>rader.filter(r=>r.lage===l).length;
  const dig=rader.filter(r=>r.lage!=='klar'&&r.ansvarig==='tobias').length;
- return n('pagar')+' pågår, '+n('vantar')+' väntar och '+n('stoppad')+' är stoppade. Frågor till dig räknas separat ur beslutskön.';
+ return n('pagar')+' pågår, '+n('vantar')+' väntar och '+n('stoppad')+' är stoppade. Frågor till dig räknas för sig på Idag.';
 }
 function utvPoster(arbetslage,karna,felko){
  const ut=[];
@@ -136,7 +136,7 @@ function utvPostKort(p,prio){
  const ansvarig=p.ansvarig?'<span'+(p.ansvarig==='tobias'?' class="utv-du"':'')+'>'+esc(UTV_ANSVARIG[p.ansvarig]||p.ansvarig)+'</span>':p.utforare?'<span>'+esc(p.utforare)+'</span>':'';
  const ci=p.ci?'<span>'+esc(UTV_CI[p.ci]||p.ci)+'</span>':'';
  const datum=p.kolumn==='byggt'&&p.datum?'<span>'+esc(tid(p.datum))+'</span>':'';
- const beslut=p.beslut?'<a href="#beslut">'+(p.beslut==='vantar'?'Svara i beslutskön':'Ja · verkställs')+'</a>':'';
+ const beslut=p.beslut?'<a href="#idag">'+(p.beslut==='vantar'?'Svara på Idag':'Ja · verkställs')+'</a>':'';
  const rad=(etikett,v)=>v?'<span><span class="dampad">'+esc(etikett)+':</span> '+esc(v)+'</span>':'';
  return '<li><b>'+(prio?'<span class="dampad num">'+prio+'.</span> ':'')+esc(p.sak)+'</b><span class="dampad utv-meta">'+[esc(p.omrade),ansvarig,utvPrLank(p),ci,datum,beslut].filter(Boolean).join(' · ')+'</span>'+rad('Väntar på',p.vantar_pa)+rad(p.kolumn==='byggt'?'Utfall':'Nästa',p.nasta)+'</li>';
 }
@@ -179,8 +179,8 @@ function ritaBygglogg(d){
  const lev=utvLevererat(poster,Date.now(),UTV_LEV_DAGAR),levOkand=okanda.has('byggt');
  const levPost=p=>'<li><span class="num dampad">'+esc(tid(p.levererad))+'</span><span class="vad">'+(utvPrLank(p,false)?utvPrLank(p,false)+' ':'')+esc(p.sak)+'</span></li>';
  let h='<section class="kort utv-dig" id="utvDig"><h2>Väntar på dig · '+esc(utvTal(fragor.length,!!ko.fel))+'</h2>'
-  +'<p class="dampad">Samma beslutskö som Hem, för Zeus och alla projekt.</p>'
-  +(fragor.length?'<ul>'+fragor.slice(0,UTV_VISA).map(p=>'<li><b>'+esc(p.rubrik)+'</b> · <a href="#beslut">Svara i beslutskön</a></li>').join('')+'</ul>'
+  +'<p class="dampad">Samma beslut som på Idag, för Zeus och alla projekt.</p>'
+  +(fragor.length?'<ul>'+fragor.slice(0,UTV_VISA).map(p=>'<li><b>'+esc(p.rubrik)+'</b> · <a href="#idag">Svara på Idag</a></li>').join('')+'</ul>'
    :'<p class="dampad">'+(ko.fel?'Okänt: beslutskön kunde inte läsas.':'Inget väntar på dig just nu.')+'</p>')+'</section>';
  h+='<section class="kort" id="bygglogg"><h2>Bygglogg och arbetsläge</h2><p class="dampad" aria-live="polite">'+esc(notiser.join(' '))+'</p>'
   +'<section class="rutnat utv-tal" aria-label="Bygglogg i siffror">'+Object.keys(UTV_KOLUMNER).filter(k=>k!=='dig').map(k=>'<div class="siffra"><div class="etikett">'+esc(UTV_KOLUMNER[k])+'</div><div class="varde">'+esc(utvTal(n[k],okanda.has(k)))+'</div></div>').join('')+'</section>'
@@ -269,11 +269,10 @@ function ritaZeusUppdrag(d){
  const utf=d.utfall&&!d.utfall.fel&&Array.isArray(d.utfall.data)?new Map(d.utfall.data.map(u=>[u.task_id,u.utfall])):null;
  const omdome=t=>t.status!=='completed'?null:!utf?['Avslutat, omdöme okänt','']:UTV_UTFALL[utf.get(t.id)]||UTV_UTFALL.ej_bedomd;
  const godkanda=utf?n(t=>t.status==='completed'&&utf.get(t.id)==='godkand'):null;
- const rubrik=t=>{const g=String(t.goal||'Namnlöst uppdrag').trim(),a=Array.from(g);return a.length>120?a.slice(0,119).join('')+'…':g;};
  const chip=s=>s==='completed'||s==='done_test'?'projekt':s==='failed'?'fel':s==='waiting_approval'?'hog':UTV_AVBRYTBAR.includes(s)?'zeus':'';
  return '<section class="kort" id="zeusUppdrag"><h2>Zeus egna uppdrag</h2><p class="dampad">De 50 senaste uppdragen i Zeus arbetsyta: '+n(t=>['pending','claimed','running'].includes(t.status))+' pågår · '+n(t=>t.status==='waiting_approval')+' väntar på dig · '+n(t=>t.status==='completed')+' avslutade'+(utf?', varav '+godkanda+' godkända':' (omdömena kunde inte läsas)')+' · '+n(t=>t.status==='failed')+' misslyckade. Projektens uppdrag syns i projektets arbetsrum.</p>'
   +(r.length?tabell('Zeus egna uppdrag',['Uppdrag','Läge','Kostnad','Skapat',''],r.map(t=>[
-    '<b>'+esc(rubrik(t))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
+    '<b>'+esc(uppdragTitel(t.goal))+'</b><details><summary>Detaljer</summary><p class="utv-text"><span class="dampad">Instruktion:</span> '+esc(t.goal||'–')+'</p><p class="utv-text"><span class="dampad">'+(t.status==='failed'?'Fel':'Resultat')+':</span> '+esc(t.status==='failed'?t.error||t.result||'–':t.result||'–')+'</p><p class="dampad">Id <code>'+esc(t.id)+'</code>'+(t.i_felko?' · ligger i felkön (se Läge och drift)':'')+'</p></details>',
     '<span class="chip '+(omdome(t)?omdome(t)[1]:chip(t.status))+'">'+esc(omdome(t)?omdome(t)[0]:UTV_UPPDRAG_STATUS[t.status])+'</span>',
     '<span class="num">'+kr(t.cost_sek)+'</span>',
     '<span class="dampad">'+esc(tid(t.created_at))+'</span>',
@@ -438,7 +437,7 @@ async function avbrytZeusUppdrag(id){
  const t=utvData?.uppdrag?.data?.find(x=>x.id===id),meddela=s=>{const e=$('utvUppdragStatus');if(e)e.textContent=s;};
  if(!t||!UTV_AVBRYTBAR.includes(t.status)||utvUpptagen.has('avbryt:'+id))return false;
  const ws=await zeusWorkspaceId();if(!ws||t.workspace_id!==ws)return false;
- if(!confirm('Avbryta uppdraget "'+String(t.goal||id).slice(0,120)+'"? Det körs inte vidare.'))return false;
+ if(!confirm('Avbryta uppdraget "'+uppdragTitel(t.goal)+'"? Det körs inte vidare.'))return false;
  utvUpptagen.add('avbryt:'+id);meddela('Avbryter…');
  try{
   const {data,error}=await sb.from('agent_tasks').update({status:'cancelled',completed_at:new Date().toISOString()}).eq('id',id).eq('workspace_id',ws).in('status',UTV_AVBRYTBAR).select('id,status');

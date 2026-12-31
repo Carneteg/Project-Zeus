@@ -1,0 +1,16 @@
+{
+  "id": "claude-k1-egna-lankar-20261222",
+  "vad": "K1 godtar projektets egen sparade betallänk och datakällans länk (KALLANKAR plus datakallor.json), även vid projektslutet. Alla andra externa länkar prövas som förut.",
+  "kedjesteg": "Rättning av publiceringsgrinden (466); ingen migration, inget i G0, ingen ny grind",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "scripts/publiceringsgrind.py, cloud/projektpr.py, scripts/projektslut_verifierare.py, cloud/test_k1_del2.py, cloud/test_projektslut_verifierare.py, docs/zeus/overlamning/k1-projektmall.md, docs/zeus/reservationer/uppdrag/claude-k1-egna-lankar-20261222.json (ny), docs/zeus/overlamning/claude-k1-egna-lankar-20261222.md (ny), scripts/provkor_plan.py, docs/zeus/PROVKORNING.md",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI.",
+  "beroenden": "Merge efter #1729 och #1730.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-w0tf4p",
+  "lage": "PR #1737, mergas efter fristående GODKÄNN på exakt head och grön CI.",
+  "pr": 1737
+}

@@ -6,7 +6,7 @@ const LAGE={ok:['✓','Fungerar','projekt'],varning:['●','Varning','hog'],fel:
 function alder(t){if(!t)return '';const h=(Date.now()-Date.parse(t))/36e5;return !Number.isFinite(h)?'':h<1?'nyss':h<24?Math.round(h)+' tim sedan':Math.round(h/24)+' dygn sedan';}
 async function vyRoadmap(niva,projekt){
  const vy=$('vy');
- if(niva==='projekt'&&!projekt){vy.innerHTML='<div class="tom">Välj ett projekt i Portföljen.</div>';return;}
+ if(niva==='projekt'&&!projekt){vy.innerHTML='<div class="tom">Välj ett projekt under Projekt.</div>';return;}
  try{
   // Källorna valideras var för sig: ett auditfel ska inte dölja en läsbar plan.
   const [road,audit,arbete]=await Promise.all([las(lasRoadmap),las(lasAudit),niva==='zeus'?las(()=>lasVy('zeus_arbetslage',UTV_V3.arbetslage,q=>q.order('ordning').limit(200))):Promise.resolve(null)]);

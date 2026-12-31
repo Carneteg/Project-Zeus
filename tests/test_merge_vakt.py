@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import time
 import unittest
 import urllib.error
 from contextlib import redirect_stderr, redirect_stdout
@@ -206,7 +207,7 @@ def bk_a_svar(andra=None):
     svar = {
         ("GET", GH + "/commits/" + SHA + "/pulls"): (200, [pr(575)]),
         ("GET", GH + "/pulls/575"): (200, {"number": 575, "merged_by": {"login": "Carneteg"}, "merge_commit_sha": SHA,
-                                          "head": {"sha": HEAD}, "commits": 3, "changed_files": 2,
+                                          "head": {"sha": HEAD, "ref": "claude/x", "repo": {"full_name": v.REPO}}, "commits": 3, "changed_files": 2,
                                           "merged_at": "2026-11-06T15:00:00Z"}),
         ("GET", GH + "/commits/" + SHA): (200, {"sha": SHA, "parents": [{"sha": FORALDER}],
                                                "commit": {"message": "Cockpit: ny ruta (#575)\n\n* steg 1\n* steg 2"},
@@ -218,8 +219,13 @@ def bk_a_svar(andra=None):
             {"filename": "sites-admin/test-v3-cockpit.cjs", "patch": "@@ -1 +1 @@\n-a\n+b"}]),
         ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": [
             {"name": name, "id": i+1, "head_sha": HEAD, "app": {"id": 15368},
-             "status": "completed", "conclusion": "success"}
+             "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
             for i, name in enumerate((*v.kvalitet.REQUIRED, v.kvalitet.ANALYS))]}),
+        ("GET", GH + "/commits/" + HEAD + "/check-suites?per_page=100&page=1"): (200, {"check_suites": [
+            {"id": i, "head_branch": "claude/x"} for i in range(1, 30)]}),
+        ("GET", GH + "/pulls?state=all&head=Carneteg%3Aclaude%2Fx&per_page=100&page=1"): (200, [
+            {"number": 575, "head": {"sha": HEAD}}, {"number": 400, "head": {"sha": "c" * 40},
+             "created_at": "2026-11-01T09:00:00Z", "closed_at": "2026-11-02T09:00:00Z"}]),
         ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, [
             {"context": "vercel", "state": "success"}, {"context": "vercel", "state": "pending"}]),
         ("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [
@@ -372,6 +378,247 @@ class BkA(unittest.TestCase):
                     ("GET", GH + "/commits/" + HEAD + "/statuses?per_page=100&page=1"): (200, statusar)}), "CI på head")
                 self.assertEqual(a["ci"], lage)
 
+    @staticmethod
+    def svit(sid, start, utfall=None, tid="2026-11-06T14:00:00Z", **andra):
+        """En Kontrakt-svit; utfall ersätter success för enskilda namn, andra ersätter fält i varje körning."""
+        namn = (*v.kvalitet.REQUIRED, "Databaskedjan, snabbspår", "Databaskedjan, grund")
+        return [{"name": n, "id": start + i, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": sid},
+                 "status": "completed", "conclusion": (utfall or {}).get(n, "success"),
+                 "started_at": tid, "completed_at": tid, **andra} for i, n in enumerate(namn)]
+
+    ERSATTES = {"annotation_level": "failure", "message":
+                "Canceling since a higher priority waiting request for kontrakt-pr-575 exists"}
+    AVBROTS = {"annotation_level": "failure", "message": "The operation was canceled."}
+    VARNING = {"annotation_level": "warning", "message": "Node.js 20 is deprecated."}
+    VANTAR = {"annotation_level": "failure", "title": "Databaskedjan väntar på klar-for-merge", "message": "x"}
+    EXIT = {"annotation_level": "failure", "message": "Process completed with exit code 1."}
+
+    @classmethod
+    def lage(cls, runs, annot=None, andra=None):
+        """annot: {jobbnamn: annotationer} för den äldre sviten; annars GitHubs vanliga svar per utfall."""
+        svar = {}
+        for r in runs:
+            if r["conclusion"] in ("cancelled", "failure", "timed_out"):
+                vanlig = [cls.ERSATTES, cls.VARNING, cls.AVBROTS] if r["conclusion"] == "cancelled" else \
+                    [cls.EXIT, cls.VANTAR] if r["name"] == v.kvalitet.REQUIRED[3] else [cls.EXIT]
+                svar[("GET", GH + "/check-runs/%d/annotations?per_page=100&page=1" % r["id"])] = (
+                    200, (annot or {}).get(r["name"], vanlig))
+        analys = {"name": v.kvalitet.ANALYS, "id": 1, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 1},
+                  "status": "completed", "conclusion": "success", "started_at": "2026-11-06T13:00:00Z"}
+        svar[("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1")] = (
+            200, {"check_runs": [analys, *runs]})
+        _, http, _ = kor(bk_a_svar({**svar, **(andra or {})}))
+        return auto_av(http)
+
+    KONTRAKT, KLIENT, VAXEL, DATABAS = v.kvalitet.REQUIRED
+    # Så såg #1705 ut: etiketten sattes medan den första körningen pågick, och samlingsjobbet blev rött.
+    VANTADE = {KONTRAKT: "cancelled", KLIENT: "cancelled", DATABAS: "failure", "Databaskedjan, grund": "skipped"}
+
+    def test_ersatt_avbrott_ar_inte_rod_ci(self):
+        for namn, gammal in (("väntade på etiketten (#1705)", self.VANTADE),
+                             ("avbröts", {self.KONTRAKT: "cancelled", self.KLIENT: "cancelled"}),
+                             ("avbröts med kedjan", {self.DATABAS: "failure", "Databaskedjan, grund": "cancelled"})):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, gammal) + self.svit(11, 200))
+                self.assertTrue(a["auto"], a["skal"])
+                self.assertEqual((a["ci"], a["ci_ra"]), ("gron", "rod"))
+                self.assertEqual(a["ci_undantag"], {"ersatt": list(range(100, 106))})
+
+    def test_verkligt_provfel_doljs_aldrig_av_en_senare_gron_korning(self):
+        gron = self.svit(11, 200)
+        fall = {
+            "obligatoriskt prov föll": {**self.VANTADE, self.KONTRAKT: "failure"},
+            "tidsgräns": {**self.VANTADE, self.VAXEL: "timed_out"},
+            "grunden föll": {self.DATABAS: "failure", "Databaskedjan, grund": "failure"},
+        }
+        for namn, gammal in fall.items():
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, gammal) + gron)
+                self.assertEqual(a["ci"], "rod")
+                self.assertNotIn("ci_undantag", a)
+        fallen_del = {**self.svit(10, 100)[0], "id": 110, "name": "Databaskedjan, del bas", "conclusion": "failure"}
+        okand = {**fallen_del, "name": "Något annat jobb", "conclusion": "cancelled"}
+        with self.subTest("samlingsjobbet föll av annat skäl"):
+            rott = {**self.VANTAR, "title": "Databaskedjan"}
+            a = self.lage(self.svit(10, 100, {self.DATABAS: "failure"}) + gron, {self.DATABAS: [self.EXIT, rott]})
+            self.assertEqual(a["ci"], "rod")
+        for extra in (fallen_del, okand):
+            with self.subTest(extra["name"]):
+                self.assertEqual(self.lage(self.svit(10, 100, self.VANTADE) + [extra] + gron)["ci"], "rod")
+
+    def test_avbrottets_orsak_maste_vara_en_nyare_korning_pa_samma_pr(self):
+        # GitHub skriver cancelled också vid tidsgräns (granskningen av #1802, riktiga fall i #1729, #1692 och #1760).
+        grans = {"annotation_level": "failure", "message": "The job has exceeded the maximum execution time of 30m0s"}
+        annan_pr = {**self.ERSATTES, "message": self.ERSATTES["message"].replace("575", "576")}
+        gron = self.svit(11, 200)
+        for namn, annot in (("tidsgräns", [grans, self.AVBROTS]), ("ersattes efter tidsgräns", [self.ERSATTES, grans]),
+                            ("provet hann falla", [self.EXIT, self.ERSATTES, self.AVBROTS]),
+                            ("avbröts för hand", [self.AVBROTS]), ("annan PR", [annan_pr, self.AVBROTS]),
+                            ("utan annotation", [])):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, {self.KLIENT: "cancelled"}) + gron, {self.KLIENT: annot})
+                self.assertEqual(a["ci"], "rod")
+        with self.subTest("ett jobb utan bevis bredvid ett ersatt"):
+            a = self.lage(self.svit(10, 100, self.VANTADE) + gron, {self.KLIENT: [grans]})
+            self.assertEqual(a["ci"], "rod")
+        with self.subTest("jobb som aldrig startade saknar annotation"):
+            a = self.lage(self.svit(10, 100, {self.KLIENT: "cancelled", "Databaskedjan, grund": "cancelled"}) + gron,
+                          {"Databaskedjan, grund": []})
+            self.assertTrue(a["auto"], a["skal"])
+
+    def test_olasbar_annotation_ar_rod_ci(self):
+        runs = self.svit(10, 100, {self.KLIENT: "cancelled"}) + self.svit(11, 200)
+        self.assert_inte_auto(bk_a_svar({
+            ("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"): (200, {"check_runs": runs}),
+            ("GET", GH + "/check-runs/101/annotations?per_page=100&page=1"): (403, {})}), "CI på head är rod")
+
+    def test_ersatt_kedja_med_samlingsjobbet_avbrutet(self):
+        avbruten = {**self.VANTAR, "title": "Databaskedjan avbruten"}
+        gron = self.svit(11, 200)
+        for namn, grund, ci in (("ersattes", [self.ERSATTES, self.AVBROTS], "gron"), ("okänd orsak", [], "rod")):
+            with self.subTest(namn):
+                a = self.lage(self.svit(10, 100, {self.DATABAS: "failure", "Databaskedjan, grund": "cancelled"}) + gron,
+                              {self.DATABAS: [self.EXIT, avbruten], "Databaskedjan, grund": grund})
+                self.assertEqual(a["ci"], ci)
+
+    def test_helt_gron_aldre_korning_undantas_inte(self):
+        self.assertNotIn("ci_undantag", self.lage(self.svit(10, 100) + self.svit(11, 200)))
+
+    def test_avbrott_utan_full_gron_senare_korning_ar_rod_ci(self):
+        gammal = self.svit(10, 100, self.VANTADE)
+        ofullstandig = [r for r in self.svit(11, 200) if r["name"] != self.VAXEL]
+        fall = {
+            "ingen senare körning": [],
+            "den senare är röd": self.svit(11, 200, {self.KLIENT: "failure"}),
+            "den senare är avbruten": self.svit(11, 200, {self.KLIENT: "cancelled"}),
+            "den senare saknar ett prov": ofullstandig,
+            "den senare pågår": self.svit(11, 200, status="in_progress", conclusion=None),
+            "den senare blev klar efter mergen": self.svit(11, 200, completed_at="2026-11-06T15:00:01Z"),
+            "den senare gäller annan head": self.svit(11, 200, head_sha="c" * 40),
+            "den senare kommer från annan app": self.svit(11, 200, app={"id": 1}),
+            "den gröna är äldre": self.svit(11, 50),
+        }
+        for namn, senare in fall.items():
+            with self.subTest(namn):
+                self.assertEqual(self.lage(gammal + senare)["ci"], "rod")
+
+    G0 = "G0 till X6 och planeringsclaim på PG16"
+    G0_ERSATT = {"annotation_level": "failure", "message":
+                 "Canceling since a higher priority waiting request for zeus-g0-repokvitto-575 exists"}
+
+    @classmethod
+    def g0(cls, sid, start, utfall="success", **andra):
+        gemensamt = {"head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": sid}, "status": "completed",
+                     "started_at": "2026-11-06T14:00:00Z", "completed_at": "2026-11-06T14:01:00Z"}
+        if utfall == "cancelled":  # ersättaren startar först när det avbrutna jobbet är slut
+            gemensamt.update(started_at="2026-11-06T13:58:00Z", completed_at="2026-11-06T13:59:00Z")
+        return [{**gemensamt, "id": start, "name": cls.G0, "conclusion": utfall, **andra},
+                {**gemensamt, "id": start + 1, "name": "Vattensidans avläsning", "conclusion": "skipped"}]
+
+    def test_ersatt_g0_svit_ar_inte_rod_ci(self):
+        # #1850: G0-körningen avbröts av en nyare på samma head, som gick igenom.
+        bas, avbruten = self.svit(11, 200), self.g0(20, 300, "cancelled")
+        annot = {self.G0: [self.G0_ERSATT, self.VARNING, self.AVBROTS]}
+        a = self.lage(bas + avbruten + self.g0(21, 400), annot)
+        self.assertTrue(a["auto"], a["skal"])
+        self.assertEqual((a["ci"], a["ci_undantag"]), ("gron", {"ersatt": [300, 301]}))
+        grans = {"annotation_level": "failure", "message": "The job has exceeded the maximum execution time of 30m0s"}
+        annan = {**self.G0_ERSATT, "message": self.G0_ERSATT["message"].replace("575", "576")}
+        for namn, texter in (("tidsgräns", [grans, self.AVBROTS]), ("båda", [self.G0_ERSATT, grans]),
+                             ("för hand", [self.AVBROTS]), ("annan PR", [annan]), ("utan", []),
+                             ("provet föll", [self.G0_ERSATT, self.EXIT])):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(bas + avbruten + self.g0(21, 400), {self.G0: texter})["ci"], "rod")
+        for namn, senare in (("ingen senare", []), ("senare röd", self.g0(21, 400, "failure")),
+                             ("senare överhoppad", self.g0(21, 400, "skipped")),
+                             ("senare avbruten", self.g0(21, 400, "cancelled")),
+                             ("klar efter mergen", self.g0(21, 400, completed_at="2026-11-06T15:00:01Z")),
+                             ("klar samma sekund som mergen", self.g0(21, 400, completed_at="2026-11-06T15:00:00Z")),
+                             ("klar före den avbrutna startade, högre id", self.g0(
+                                 21, 400, started_at="2026-11-06T13:50:00Z", completed_at="2026-11-06T13:53:00Z")),
+                             ("startade innan den avbrutna var slut", self.g0(21, 400, started_at="2026-11-06T13:58:30Z")),
+                             ("saknar starttid", self.g0(21, 400, started_at=None)),
+                             ("annan head", self.g0(21, 400, head_sha="c" * 40)),
+                             ("den gröna är äldre", self.g0(19, 250))):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(bas + avbruten + senare, annot)["ci"], "rod")
+        with self.subTest("den avbrutna saknar sluttid"):
+            self.assertEqual(self.lage(bas + self.g0(20, 300, "cancelled", completed_at=None) + self.g0(21, 400), annot)["ci"], "rod")
+        with self.subTest("den avbrutna startade efter mergen"):
+            sen = self.g0(20, 300, "cancelled", started_at="2026-11-06T15:30:00Z", completed_at="2026-11-06T15:31:00Z")
+            self.assertEqual(self.lage(bas + sen + self.g0(21, 400), annot)["ci"], "rod")
+        with self.subTest("ett verkligt fel döljs inte"):
+            self.assertEqual(self.lage(bas + self.g0(20, 300, "failure") + self.g0(21, 400), annot)["ci"], "rod")
+
+    def test_annan_pr_med_samma_head_ger_inget_undantag(self):
+        # Codex 30/12: en grön körning för #576 får inte ersätta den avbrutna för #575 på samma head.
+        # Granskningen av #1896: PR:er byter head, och en stängd PR på en annan gren syns inte via commiten (#1736/#1738).
+        sviter = ("GET", GH + "/commits/" + HEAD + "/check-suites?per_page=100&page=1")
+        per_gren = ("GET", GH + "/pulls?state=all&head=Carneteg%3Aclaude%2Fx&per_page=100&page=1")
+
+        def pa_gren(skapad, stangd, sha=HEAD):
+            return {per_gren: (200, [{"number": 575, "head": {"sha": HEAD}, "created_at": "2026-11-06T13:00:00Z"},
+                                     {"number": 576, "head": {"sha": sha}, "created_at": skapad, "closed_at": stangd}])}
+
+        def grenar(**andra):
+            return {sviter: (200, {"check_suites": [{"id": i, "head_branch": andra.get("s%d" % i, "claude/x")}
+                                                    for i in range(1, 30) if andra.get("s%d" % i, "x")]})}
+        fork = json.loads(json.dumps(bk_a_svar()[("GET", GH + "/pulls/575")]))
+        fork[1]["head"]["repo"]["full_name"] = "annan/Project-Zeus"
+        g0 = self.svit(11, 200) + self.g0(20, 300, "cancelled") + self.g0(21, 400)
+        kontrakt = self.svit(10, 100, self.VANTADE) + self.svit(11, 200)
+        roda = (("ersättaren på annan gren", grenar(s21="claude/y", s11="claude/y")),
+                ("den avbrutna på annan gren", grenar(s20="claude/y", s10="claude/y")),
+                ("sviten saknas", grenar(s21=None, s11=None)),
+                ("sviterna oläsbara", {sviter: (403, {})}),
+                ("PR-listan oläsbar", {per_gren: (403, {})}),
+                ("annan PR öppen på grenen", pa_gren("2026-11-06T13:30:00Z", None)),
+                ("annan PR öppen, har bytt head", pa_gren("2026-11-06T13:30:00Z", None, "d" * 40)),
+                ("annan PR stängd under körningarna", pa_gren("2026-11-06T13:30:00Z", "2026-11-06T14:00:00Z")),
+                ("fork", {("GET", GH + "/pulls/575"): (200, fork[1])}))
+        # #1790: en senare PR på samma gren rör inte de gamla körningarna, och pull_requests visar bara öppna PR:er.
+        grona = (("ingen annan", {}), ("skapad efteråt", pa_gren("2026-11-07T08:00:00Z", None)),
+                 ("stängd innan", pa_gren("2026-11-05T08:00:00Z", "2026-11-06T09:00:00Z")))
+        for sort, runs, annot in (("G0", g0, {self.G0: [self.G0_ERSATT]}), ("Kontrakt", kontrakt, None)):
+            runs = [{**r, "pull_requests": [{"number": 577, "head": {"sha": "d" * 40}}]} for r in runs]
+            for ci, fall in (("rod", roda), ("gron", grona)):
+                for namn, andra in fall:
+                    with self.subTest(sort=sort, fall=namn):
+                        a = self.lage(runs, annot, andra)
+                        self.assertEqual((a["ci"], "ci_undantag" in a), (ci, ci == "gron"))
+
+    def test_kontrakt_som_ersatts_kraver_ratt_tidsordning(self):
+        gammal = self.svit(10, 100, self.VANTADE)
+        for namn, tider in (("klar före den avbrutna startade", ("2026-11-06T13:40:00Z", "2026-11-06T13:50:00Z")),
+                            ("startade innan den avbrutna var slut", ("2026-11-06T13:59:59Z", "2026-11-06T14:10:00Z")),
+                            ("saknar starttid", (None, "2026-11-06T14:10:00Z")),
+                            ("klar samma sekund som mergen", ("2026-11-06T14:01:00Z", "2026-11-06T15:00:00Z"))):
+            with self.subTest(namn):
+                ny = self.svit(11, 200, started_at=tider[0], completed_at=tider[1])
+                self.assertNotIn("ersatt", self.lage(gammal + ny).get("ci_undantag", {}))
+
+    def test_ersatta_jobbet_finns_i_ett_enda_workflow(self):
+        # Jobbet känns igen på namnet. Ett namnbyte, eller samma namn i ett annat workflow, ska märkas här.
+        texter = {f.name: f.read_text(encoding="utf-8") for f in (REPO / ".github" / "workflows").glob("*.y*ml")}
+        for namn, grupp in v.ERSATTS_AV_SIG_SJALVA.items():
+            filer = [f for f, t in texter.items() if re.search(r"name: *[\"']?" + re.escape(namn), t)]
+            self.assertEqual(len(filer), 1, (namn, filer))
+            self.assertIn("group: " + grupp.replace("%d", "${{ github.event.pull_request.number }}"), texter[filer[0]])
+
+    def test_lagesrapport_som_mergen_startade_ar_inte_vantande_ci(self):
+        efter = {"name": "vakt", "id": 300, "head_sha": HEAD, "app": {"id": 15368}, "check_suite": {"id": 12},
+                 "status": "in_progress", "conclusion": None, "started_at": "2026-11-06T15:00:05Z"}
+        a = self.lage(self.svit(11, 200) + [efter])
+        self.assertTrue(a["auto"], a["skal"])
+        self.assertEqual((a["ci"], a["ci_ra"], a["ci_undantag"]), ("gron", "vantar", {"efter merge": [300]}))
+        for namn, andrat in (("startade före mergen", {"started_at": "2026-11-06T14:59:59Z"}),
+                             ("saknar starttid", {"started_at": None}),
+                             ("obligatoriskt prov", {"name": self.KONTRAKT}),
+                             ("okänt jobb", {"name": "nytt prov"}),
+                             ("annan app", {"app": {"id": 1}})):
+            with self.subTest(namn):
+                self.assertEqual(self.lage(self.svit(11, 200) + [{**efter, **andrat}])["ci"], "vantar")
+
     def test_checks_utan_lasratt_ger_fraga(self):
         self.assert_inte_auto(bk_a_svar({("GET", GH + "/commits/" + HEAD + "/check-runs?per_page=100&page=1"):
                                            (403, {"message": "Resource not accessible by integration"})}), "HTTP 403")
@@ -455,6 +702,127 @@ class BkA(unittest.TestCase):
                                                 "user": {"login": "r"}, "submitted_at": "2026-11-06T14:00:00Z"}])}))
         self.assertIs(auto_av(http)["auto"], True, auto_av(http)["skal"])
         self.assertEqual(auto_av(http)["ack_av"], "r")
+
+    def granskning(self, *kommentarer):
+        """Bedömningens granskning med de givna kommentarerna."""
+        kod, http, logg = kor(bk_a_svar({("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, list(kommentarer))}))
+        self.assertEqual(kod, 0, logg)
+        return auto_av(http).get("granskning")
+
+    @staticmethod
+    def kommentar(body, tid="2026-11-06T14:00:00Z", assoc="OWNER", forbehall="\n\nFörbehåll: inga", **mer):
+        return {"body": body + forbehall, "author_association": assoc, "user": {"login": "x"}, "created_at": tid,
+                "html_url": "https://github.com/Carneteg/Project-Zeus/pull/575#issuecomment-1", **mer}
+
+    def test_fristaende_godkannande_pa_exakt_head_blir_bevis(self):
+        for body in ("Fristående granskning: **GODKÄNN** på exakt head `%s` mot main `adf78462`." % HEAD,
+                     "**GODKÄNN** på exakt head `%s`. Fristående, skrivskyddad granskare." % HEAD,
+                     "GODKÄNN\n\nRunda 2/3 · Fristående underagent\nHead `%s` mot bas `%s`" % (HEAD, "c" * 40),
+                     "## Granskningsrunda 3/3: GODKÄNN\n\n- **Sha:** `%s` (bas main `%s`)\n- Fristående läsare" % (HEAD, "c" * 40)):
+            with self.subTest(body=body):
+                self.assertEqual(self.granskning(self.kommentar(body)), {
+                    "utfall": "godkand", "head_sha": HEAD, "skriven_at": "2026-11-06T14:00:00Z", "obligatoriska": True,
+                    "url": "https://github.com/Carneteg/Project-Zeus/pull/575#issuecomment-1"})
+
+    def test_utan_raden_om_forbehall_ar_det_inget_ja(self):
+        ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
+        for rad in ("", "\n\nVänta med merge tills kedjan är grön.", "\n\nStoppa mergen.", "\n\nMåste rättas före merge.",
+                    "\n\nFörbehåll: rätta rad 3", "\n\nFörbehåll: inga utom rad 3", "\n\nFörbehåll: inga, men vänta",
+                    "\n\nInga förbehåll nämnda", "\n\n> Förbehåll: inga", "\n\n```\nFörbehåll: inga\n```",
+                    "\n\nSkriv raden Förbehåll: inga"):
+            with self.subTest(rad=rad):
+                self.assertIsNone(self.granskning(self.kommentar(ja, forbehall=rad)))
+        for rad in ("\n\n**Förbehåll:** inga.", "\n- Förbehåll: inga\n\nMer text."):
+            with self.subTest(rad=rad):
+                self.assertIsNotNone(self.granskning(self.kommentar(ja, forbehall=rad)))
+
+    def test_granskning_som_inte_ar_styrkt_ger_inget_bevis(self):
+        ja = "Fristående granskning: GODKÄNN på exakt head " + HEAD
+        fall = {
+            "ingen kommentar": [],
+            "annan head": [self.kommentar(ja.replace(HEAD, "d" * 40))],
+            "annan head först": [self.kommentar("Fristående: GODKÄNN på %s, tidigare %s" % ("d" * 40, HEAD))],
+            "kort sha": [self.kommentar(ja.replace(HEAD, HEAD[:8]))],
+            "inte fristående": [self.kommentar("GODKÄNN på exakt head " + HEAD)],
+            "obetrodd": [self.kommentar(ja, assoc="NONE")],
+            "vid mergen": [self.kommentar(ja, tid="2026-11-06T15:00:00Z")],
+            "ändrad efter mergen": [self.kommentar(ja, updated_at="2026-11-06T16:00:00Z")],
+            "utan tid": [self.kommentar(ja, tid=None)],
+            "efter rättning": [self.kommentar(ja.replace("GODKÄNN", "GODKÄNN EFTER RÄTTNING"))],
+            "saknas": [self.kommentar(ja.replace("GODKÄNN", "GODKÄNN saknas"))],
+            "inget godkännande": [self.kommentar(ja.replace("GODKÄNN", "inget GODKÄNN"))],
+            "nej först": [self.kommentar("Fristående: UNDERKÄNN, blir GODKÄNN senare. " + HEAD)],
+            "utan godkännande": [self.kommentar("Fristående granskning: runda 3/3 är slut utan GODKÄNN. Ny head " + HEAD)],
+            "utan, som rubrik": [self.kommentar("Fristående runda 3/3 är slut utan GODKÄNN.\n\n" + HEAD)],
+            "väntar": [self.kommentar("Väntar på fristående GODKÄNN på " + HEAD)],
+            "kan inte": [self.kommentar("Fristående granskare: kan inte ge GODKÄNN på " + HEAD)],
+            "uppräkning": [self.kommentar("Fristående: svara GODKÄNN, GODKÄNN EFTER RÄTTNING eller UNDERKÄNN på " + HEAD)],
+            "begäran": [self.kommentar("Begär fristående GODKÄNN på exakt head " + HEAD)],
+            "återstår": [self.kommentar("Fristående granskning återstår. Behövs: GODKÄNN på " + HEAD)],
+            "återkallat": [self.kommentar("Återkallar fristående GODKÄNN på " + HEAD)],
+            "gäller inte": [self.kommentar(ja + " gäller inte längre")],
+            "villkorat": [self.kommentar(ja + ", under förutsättning att CI blir grön")],
+            "förbehåll": [self.kommentar(ja + ", men merga inte än")],
+            "väntar på kön": [self.kommentar(ja + "\n\nMergas inte förrän platsen i kön är klar.")],
+            "villkor": [self.kommentar(ja + "\n\n**Villkor:** rätta X före merge")],
+            "kvarstående fynd": [self.kommentar(ja + "\n\nEtt blockerande fynd kvarstår.")],
+            "delat": [self.kommentar("Fristående: GODKÄNN på %s för skriptet, UNDERKÄNN för migrationen" % HEAD)],
+            "rubrik för annan head": [self.kommentar("GODKÄNN\n\nFristående. Head %s mot %s" % ("d" * 40, HEAD))],
+            "i kodblock": [self.kommentar("```\n" + ja + "\n```")],
+            "i citat": [self.kommentar("> " + ja)],
+            "dold": [self.kommentar("<!-- " + ja + " -->")],
+        }
+        for namn, kom in fall.items():
+            with self.subTest(namn):
+                self.assertIsNone(self.granskning(*kom))
+
+    def test_ett_nej_upphaver_godkannandet(self):
+        ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
+        for text in ("UNDERKÄNN " + HEAD, "ÄNDRA på " + HEAD[:8], "ÅTGÄRDA först", "GODKÄNN EFTER RÄTTNING " + HEAD, "Underkänd.",
+                     "UNDERKÄNN. Felet finns mot main adf7846", "UNDERKÄNN. CI-körning 42469358676, 20261229", "UNDERKÄNN 20261229", "NACK", "UNDERKÄNN: 373769de tappar spärren",
+                     "INTE GODKÄND på " + HEAD, "EJ GODKÄNT på 44718b9b", "**Inte godkänd.**", "**Ändra**", "Åtgärda", "underkänd",
+                     "Granskningen gäller inte längre", "Jag återkallar godkännandet"):
+            for tid in ("2026-11-06T14:00:00Z", "2026-11-06T14:30:00Z", "2026-11-06T18:00:00Z"):
+                with self.subTest(text=text, tid=tid):
+                    self.assertIsNone(self.granskning(ja, self.kommentar(text, tid=tid)))
+        # En äldre kommentar som senare ändras till ett nej räknas från ändringen.
+        self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid="2026-11-06T13:00:00Z", updated_at="2026-11-06T14:30:00Z")))
+        self.assertIsNone(self.granskning(ja, self.kommentar("UNDERKÄNN", tid=None)))
+        # Varje senare betrodd kommentar före mergen upphäver jaet, även utan ett känt nej (#1586, #1731). En utomståendes gör det inte.
+        for text in ("Koden är ren, men jag mergar den inte nu.", "Utlåtande: inte klar för merge. Ett blockerande fynd.", "Klart.", ""):
+            with self.subTest(text=text):
+                self.assertIsNone(self.granskning(ja, self.kommentar(text, tid="2026-11-06T14:30:00Z")))
+        self.assertIsNotNone(self.granskning(ja, self.kommentar("Förhandsvisning klar", tid="2026-11-06T14:30:00Z", assoc="NONE")))
+        self.assertIsNotNone(self.granskning(ja, self.kommentar("Mergad.", tid="2026-11-06T15:30:00Z")))
+        # Ett nej på samma version står kvar även när någon annan sedan säger ja.
+        self.assertIsNone(self.granskning(self.kommentar("UNDERKÄNN " + HEAD[:8], tid="2026-11-06T13:00:00Z"), ja))
+        nej = {"body": "Underkänd.", "state": "CHANGES_REQUESTED", "commit_id": HEAD, "author_association": "OWNER",
+               "submitted_at": "2026-11-06T13:00:00Z"}
+        self.assertIsNone(v.fristaende([nej, ja], HEAD, "2026-11-06T15:00:00Z"))
+        # Ett äldre nej på en annan version hindrar inte ett senare ja. Vilken version ett nytt nej nämner spelar ingen roll.
+        self.assertIsNotNone(self.granskning(self.kommentar("UNDERKÄNN " + "d" * 40, tid="2026-11-06T13:00:00Z"), ja))
+        self.assertIsNone(self.granskning(ja, self.kommentar("ÄNDRA på " + "d" * 40, tid="2026-11-06T14:30:00Z")))
+
+    def test_lang_kommentar_lases_snabbt(self):
+        for text in ("\n" * 65000, "`" * 65000, "fristående" + " \n" * 32000, "Granskningsrunda 1/3 (" * 2900, "godkänn" + " " * 64000, "villkor" * 9000):
+            start = time.monotonic()
+            self.assertIsNone(v._utlatande({"body": text}, HEAD))
+            self.assertLess(time.monotonic() - start, 2)
+
+    def test_granskning_kraver_alla_filer_och_obligatoriska_prov(self):
+        ja = self.kommentar("Fristående granskning: GODKÄNN på exakt head " + HEAD)
+        runs = [{"name": n, "status": "completed", "conclusion": "success", "completed_at": "2026-11-06T14:20:00Z"}
+                for n in v.kvalitet.REQUIRED]
+        merged = "2026-11-06T15:00:00Z"
+        self.assertTrue(v.obligatoriska_grona(runs, merged))
+        for i in range(len(runs)):
+            self.assertFalse(v.obligatoriska_grona(runs[:i] + runs[i + 1:], merged))
+            for andring in ({"conclusion": "failure"}, {"conclusion": "skipped"}, {"status": "in_progress", "conclusion": None},
+                            {"completed_at": "2026-11-06T15:00:01Z"}, {"completed_at": None}):
+                self.assertFalse(v.obligatoriska_grona(runs[:i] + [dict(runs[i], **andring)] + runs[i + 1:], merged))
+        svar = bk_a_svar({("GET", GH + "/issues/575/comments?per_page=100&page=1"): (200, [ja])})
+        svar[("GET", GH + "/pulls/575")][1]["changed_files"] = 99
+        self.assertIsNone(auto_av(kor(svar)[1])["granskning"])
 
     def test_inte_squash_ger_fraga(self):
         # Merge-commit med två föräldrar.

@@ -84,11 +84,32 @@ function ekMissionControl(celler,mb,veckor,logg){
  h+='</section></div></div>';
  return h;
 }
+// Nettot mot målet (board_ladder_status) och projektens budget fanns förut på Hem och i Portföljen (gömda 2026-12-24).
+function ekMalHtml(t){
+ const netto=t?.net_this_month==null?NaN:Number(t.net_this_month),steg=Number(t?.next_step),mal=Number(t?.next_threshold);
+ const belopp=[2,3,4].includes(steg)&&Number.isFinite(mal)&&mal>0,andel=belopp&&Number.isFinite(netto)?Math.max(0,Math.min(100,Math.round(100*netto/mal))):null;
+ const nasta=steg===1?'Nästa mål: första verifierade kronan.':belopp?'Nästa mål: '+krHel(mal)+' i månaden.':steg===5||Number(t?.step)>=5?'Styrelsen får föreslå kvartalsmål. Du godkänner.':'Nästa mål är okänt.';
+ return '<section class="kort" id="ekMal"><h2>Nettovinst den här månaden</h2><p><b class="num">'+(Number.isFinite(netto)?esc(kr(netto)):'okänt')+'</b></p>'
+  +(andel!==null?'<div class="stapel projekt" role="img" aria-label="'+andel+' procent av nästa mål"><span style="width:'+andel+'%"></span></div>':'')+'<p class="dampad">'+esc(nasta)+'</p></section>';
+}
+async function ekLasProjektbudget(){
+ const [projekt,forlopp,prognos]=await Promise.all([pfLasProjekt(),pfLasForlopp(),pfLasPrognos()]);
+ return {projekt,forlopp,prognos,intakt:projekt.data?await pfLasIntakt(projekt.data.map(p=>p.id)):{fel:'Projekten kunde inte läsas'}};
+}
+function ekProjektbudgetHtml(d){
+ const h='<section class="kort" id="ekProjektbudget"><h2>Projektens budget</h2>';
+ if(d.projekt.fel)return h+'<p role="alert">Projekten kunde inte läsas. Budgeten är okänd, inte noll.</p></section>';
+ const rader=pfSortera(d.projekt.data.filter(p=>pfHink(p)!=='dödad'&&p.id!==IDE_ROKPROV_PROJEKT),()=>null),radFor=pfRadFor(d);
+ const noter=[d.forlopp.fel&&'Budgeten kunde inte läsas och är okänd.',d.intakt.fel?'Intäkterna kunde inte läsas och är okända.':d.intakt.data.partiell&&'Intäkterna är minimivärden, eftersom alla rader inte kunde läsas.'].filter(Boolean);
+ return h+(noter.length?'<p role="status">'+esc(noter.join(' '))+'</p>':'')+(rader.length?'<div class="tabell-rull" tabindex="0" role="region" aria-label="Projektens budget"><table class="tabell"><thead><tr><th scope="col">Projekt</th><th scope="col" class="num">Bygge, använt av budget</th><th scope="col" class="num">Utfall mot prognos</th><th scope="col" class="num">Verifierad intäkt</th><th scope="col">Varning</th></tr></thead><tbody>'
+  +rader.map(p=>{const r=radFor(p.id),g=pfPrognos(d.prognos,p.id);return '<tr data-ek-projekt="'+esc(p.id)+'"><td><a href="'+pfHref(p.id)+'">'+esc(String(p.name||'Projekt').split(':')[0])+'</a></td><td class="num">'+esc(pfBudgetText(r,p))+'</td><td class="num" title="'+esc(g.titel)+'">'+esc(g.text)+'</td><td class="num">'+esc(pfIntaktText(d.intakt,p.id))+'</td><td>'+pfVarningarHtml(p,r)+'</td></tr>';}).join('')
+  +'</tbody></table></div>':'<p class="dampad">Inga aktiva eller pausade projekt.</p>')+'</section>';
+}
 async function vyEkonomi(){
  const vy=$('vy'),nr=sekvNy('ekonomi');
  try{
-  const [celler,handelser,kostnader,fordelning,mb,veckor,logg]=await Promise.all([lasCeller(),lasHandelser(30),ekKostnaderHtml(),ekFordelningHtml(),
-   lasVy('zeus_modell_budget_status',EK_MBUDGET,q=>q).then(d=>({data:d}),e=>({fel:String(e?.message||e)})),ekLasVeckor(),lasVaxelManad()]);
+  const [celler,handelser,kostnader,fordelning,mb,veckor,logg,trappa,projektbudget]=await Promise.all([lasCeller(),lasHandelser(30),ekKostnaderHtml(),ekFordelningHtml(),
+   lasVy('zeus_modell_budget_status',EK_MBUDGET,q=>q).then(d=>({data:d}),e=>({fel:String(e?.message||e)})),ekLasVeckor(),lasVaxelManad(),lasTrappan().catch(()=>null),ekLasProjektbudget()]);
   if(!sekvAktuell('ekonomi',nr))return;
   const tot=celler.find(c=>c.niva==='totalt')||{},kvar=Number(tot.budget_sek)-Number(tot.forbrukat_manad_sek);
   const ordning={projekt:0,zeus:1,gemensamt:2,totalt:3};
@@ -107,6 +128,7 @@ async function vyEkonomi(){
     +'</td><td class="num">'+kr(c.github_manad_sek)+'</td><td class="num">'+kr(c.forbrukat_totalt_sek)+'</td><td class="num">'+(c.niva==='zeus'||c.niva==='gemensamt'?'–':kr(c.intakt_verifierad_sek))+'</td><td class="num">'+kr(c.netto_sek)+'</td></tr>';
   }
   h+='</tbody></table></div><p class="dampad">Projektets stapel visar kostnad hittills mot byggbudgeten; Zeus och totalen visar månaden mot månadsbudgeten och taket.</p></section>';
+  h+=ekMalHtml(trappa)+ekProjektbudgetHtml(projektbudget);
   const medKostnad=handelser.filter(x=>x.kostnad_sek!=null).slice(0,12);
   h+='<section class="kort"><h2>Senaste händelser med kostnad</h2>'+(medKostnad.length?'<ul class="handelser">'+medKostnad.map(x=>'<li><span class="num dampad">'+esc(tid(x.tid))+'</span><span class="chip '+esc(x.niva)+'">'+(x.niva==='projekt'?'Projekt':'Zeus')+'</span><span class="vad">'+esc(x.rubrik)+'</span><span class="num">'+kr(x.kostnad_sek)+'</span></li>').join('')+'</ul>':'<p class="dampad">Inga händelser med kostnad ännu.</p>')+'</section>';
   h+=kostnader+fordelning;

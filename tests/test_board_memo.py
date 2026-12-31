@@ -62,6 +62,7 @@ class BoardMemo(unittest.TestCase):
                 self.assertIs(result["verified"], expected, result)
                 send = client.return_value.messages.create
                 send.assert_called_once()
+                self.assertIn("REPORT READ-BACK: board_memo_line_labels", send.call_args.kwargs["system"])
                 prompt = send.call_args.kwargs["messages"][0]["content"]
                 self.assertIn("AGENT SUMMARY:\n" + SUMMARY, prompt)
                 proof = json.loads(prompt.split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])["board_memo_line_labels"]

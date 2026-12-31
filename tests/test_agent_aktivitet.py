@@ -30,6 +30,10 @@ RPC_DRIFT = "https://zeus.example/rest/v1/rpc/zeus_drift_vantar_rapportera"
 RPC_KLAR = "https://zeus.example/rest/v1/rpc/zeus_agent_pr_rapport_klar"
 LAGRADE = ("https://zeus.example/rest/v1/zeus_agent_pr?select=pr_nummer&tillstand=in.(oppen,utkast)"
            "&order=pr_nummer&limit=1000")
+FRAGOR = ("https://zeus.example/rest/v1/zeus_agarbeslut?select=id,migration,status,svar,svar_av,fragat_av,detaljer"
+          "&typ=eq.drift_migration&order=skapad_at.desc&limit=500")
+FRAGA = "https://zeus.example/rest/v1/zeus_agarbeslut"
+VERKSTALL = "https://zeus.example/rest/v1/rpc/zeus_agarbeslut_verkstall"
 NU = dt.datetime(2026, 11, 5, 12, 0, tzinfo=dt.timezone.utc)
 
 
@@ -74,7 +78,8 @@ def pr(nr, gren, uppd="2026-11-05T11:00:00Z", state="open", draft=False, merged_
 
 def kor(svar, rot=None):
     # 304: de väntande installationerna rapporteras efter PR:erna; utan eget svar i provet godtar RPC:n listan.
-    svar = {("POST", RPC_DRIFT): (200, {"antal": 0}), ("GET", LAGRADE): (200, []),
+    svar = {("POST", RPC_DRIFT): (200, {"antal": 0}), ("GET", LAGRADE): (200, []), ("GET", FRAGOR): (200, []),
+            ("POST", FRAGA): (201, [{"status": "vantar"}]),
             ("POST", RPC): (200, {"nya": 0, "uppdaterade": 0}),
             ("POST", RPC_KLAR): (200, "2026-11-05T12:00:00+00:00"), **svar}
     http = FalskHttp(svar)
@@ -351,6 +356,126 @@ class Vantande(unittest.TestCase):
         self.assertEqual(kod, 1)
         self.assertIn("fler än 50", logg)
         self.assertFalse([a for a in http.anrop if a[1] == RPC_DRIFT])
+
+
+class Driftfragor(unittest.TestCase):
+    """Ja och Nej för databasändringar (Tobias 2026-12-25): frågan ställs per version och svaret styr listan."""
+
+    TEXT = {"sql_sha256": SHA303, "fraga": "Ska provet visa en fråga?", "varfor": "Provet behöver en fråga att visa.",
+            "ja": "Claude installerar ändringen.", "nej": "Inget ändras nu.", "rad": "Nej, inte nu."}
+
+    def _kor(self, fragor=(), text=None, ej=("303",), ja=None, svar=None):
+        with rot304(list(ej), ja or {}) as d:
+            if text is not False:
+                kat = Path(d) / "docs" / "zeus" / "driftfragor"
+                kat.mkdir(parents=True)
+                (kat / "303.json").write_text(json.dumps({**self.TEXT, **(text or {})}), encoding="utf-8")
+            kod, http, logg = kor({("GET", lista()): (200, []), ("GET", FRAGOR): (200, list(fragor)),
+                                   ("POST", FRAGA): (201, [{"status": "vantar"}]), ("POST", VERKSTALL): (200, None),
+                                   **(svar or {})}, rot=Path(d))
+        poster = {u: [a[3] for a in http.anrop if a[0] == "POST" and a[1] == u] for u in (RPC_DRIFT, FRAGA, VERKSTALL)}
+        self.assertNotIn(NYCKEL, logg)
+        return kod, logg, poster[RPC_DRIFT], poster[FRAGA], poster[VERKSTALL]
+
+    @staticmethod
+    def _fraga(status, svar=None, sha=SHA303, **x):
+        return {"id": "f1", "migration": "303", "status": status, "svar": svar, "svar_av": "agare" if svar else None,
+                "fragat_av": "driftfraga", "detaljer": "Text.\nSQL-filens sha256: " + sha, **x}
+
+    RAD = {"nummer": "303", "har_ja": False, "sql_sha256": None}
+
+    def test_fragan_stalls_en_gang_med_versionens_sha(self):
+        kod, logg, rapport, nya, slut = self._kor()
+        self.assertEqual(kod, 0, logg)
+        self.assertEqual(rapport, [{"p_rader": [self.RAD]}])
+        self.assertEqual(len(nya), 1)
+        self.assertEqual(nya[0]["rubrik"], "Ändring 303: ska provet visa en fråga?")
+        self.assertEqual((nya[0]["typ"], nya[0]["migration"], nya[0]["fragat_av"]), ("drift_migration", "303", "driftfraga"))
+        self.assertEqual(v.fragans_sha(nya[0]), SHA303)
+        self.assertFalse({"status", "svar", "svar_av"} & set(nya[0]), "skriptet svarar aldrig")
+        self.assertEqual(slut, [])
+        self.assertIn("1 nya driftfrågor", logg)
+        kod, logg, _, nya, slut = self._kor([self._fraga("vantar")])
+        self.assertEqual((kod, nya, slut), (0, [], []), logg)
+
+    def test_ingen_fraga_utan_forklaring_eller_for_en_annan_version(self):
+        for text in (False, {"sql_sha256": "a" * 64}):
+            with self.subTest(text=text):
+                kod, logg, rapport, nya, _ = self._kor(text=text)
+                self.assertEqual((kod, nya), (0, []), logg)
+                self.assertEqual(rapport, [{"p_rader": [self.RAD]}])
+
+    def test_ja_rapporteras_som_godkant_och_nej_tas_bort(self):
+        kod, logg, rapport, nya, slut = self._kor([self._fraga("ja", "ja")])
+        self.assertEqual((kod, nya, slut), (0, [], []), logg)
+        self.assertEqual(rapport, [{"p_rader": [{"nummer": "303", "har_ja": True, "sql_sha256": SHA303}]}])
+        kod, logg, rapport, nya, slut = self._kor([self._fraga("nej", "nej")])
+        self.assertEqual((kod, nya, slut), (0, [], []), logg)
+        self.assertEqual(rapport, [{"p_rader": []}])
+
+    def test_svar_som_inte_galler_versionen_eller_inte_ar_agarens_raknas_inte(self):
+        for f in (self._fraga("ja", "ja", "b" * 64), self._fraga("nej", "nej", "b" * 64),
+                  self._fraga("ja", "ja", svar_av=None), self._fraga("ja", "ja", fragat_av="annan"),
+                  self._fraga("inaktuell", "ja"), self._fraga("ja", "nej"), self._fraga("nej", "ja")):
+            with self.subTest(f=f):
+                kod, logg, rapport, _, _ = self._kor([f])
+                self.assertEqual(kod, 0, logg)
+                self.assertEqual(rapport, [{"p_rader": [self.RAD]}])
+
+    def test_ny_version_avslutar_den_gamla_fragan_och_staller_en_ny(self):
+        for f in (self._fraga("vantar", sha="b" * 64), self._fraga("ja", "ja", "b" * 64)):
+            with self.subTest(status=f["status"]):
+                kod, logg, _, nya, slut = self._kor([f])
+                self.assertEqual(kod, 0, logg)
+                self.assertEqual([(s["p_id"], s["p_status"]) for s in slut], [("f1", "inaktuell")])
+                self.assertEqual(len(nya), 1)
+
+    def test_ja_i_listan_stanger_vantande_fraga_och_installerad_verkstaller(self):
+        ja = {"303": {"datum": "2026-12-25", "citat": "ja", "sql_sha256": SHA303}}
+        kod, logg, _, nya, slut = self._kor([self._fraga("vantar")], ja=ja)
+        self.assertEqual((kod, nya, [s["p_status"] for s in slut]), (0, [], ["inaktuell"]), logg)
+        kod, logg, _, nya, slut = self._kor([self._fraga("ja", "ja", migration="221")], ej=())
+        self.assertEqual((kod, nya, [s["p_status"] for s in slut]), (0, [], ["verkstalld"]), logg)
+
+        kod, logg, _, nya, slut = self._kor([self._fraga("vantar", migration="221")], ej=())
+        self.assertEqual((kod, nya, [s["p_resultat"] for s in slut]), (0, [], ["Ändring 221 är redan installerad."]), logg)
+
+    def test_fragan_stalls_igen_nar_filen_gar_tillbaka_till_en_tidigare_version(self):
+        kod, logg, _, nya, slut = self._kor([self._fraga("inaktuell")])
+        self.assertEqual((kod, len(nya), slut), (0, 1, []), logg)
+
+    def test_oppen_fraga_fran_nagon_annan_dubbleras_inte(self):
+        kod, logg, _, nya, slut = self._kor([self._fraga("vantar", fragat_av="annan", detaljer=None)])
+        self.assertEqual((kod, nya, slut), (0, [], []), logg)
+
+    def test_olasta_fragor_ger_listan_men_rod_korning(self):
+        kod, logg, rapport, nya, slut = self._kor(svar={("GET", FRAGOR): (500, {"message": "fel"})})
+        self.assertEqual((kod, nya, slut), (1, [], []))
+        self.assertEqual(rapport, [{"p_rader": [self.RAD]}])
+        self.assertIn("HTTP 500", logg)
+        with mock.patch.object(v.Zeus, "driftfragor", side_effect=urllib.error.URLError("nätet")):
+            kod, logg, rapport, nya, slut = self._kor()
+        self.assertEqual((kod, nya, slut, rapport), (1, [], [], [{"p_rader": [self.RAD]}]), logg)
+
+    def test_fraga_som_inte_blev_vantande_ger_rod_korning(self):
+        for svar in ((201, []), (201, [{"status": "inaktuell"}]), (400, {"message": "zeus_spärr: x"})):
+            with self.subTest(svar=svar):
+                self.assertEqual(self._kor(svar={("POST", FRAGA): svar})[0], 1)
+
+    def test_fel_form_pa_forklaringen_ger_rod_korning(self):
+        for text in ({"rad": "kort"}, {"varfor": "x" * 1001}, {"extra": "nej"}):
+            with self.subTest(text=text):
+                kod, _, _, nya, _ = self._kor(text=text)
+                self.assertEqual((kod, nya), (1, []))
+
+    def test_repots_forklaringar_har_ratt_form(self):
+        for p in sorted((REPO / v.FRAGOR).glob("*.json")):
+            with self.subTest(p=p.name):
+                self.assertRegex(p.name, r"^\d{3}\.json$")
+                sha = json.loads(p.read_text(encoding="utf-8"))["sql_sha256"]
+                rad = v.fragans_rad(p.stem, sha, v.fragetext(p.stem, sha, REPO))
+                self.assertLessEqual(len(rad["rubrik"]), 200)
+                self.assertEqual(v.fragans_sha(rad), sha)
 
 
 class Arbetsflode(unittest.TestCase):

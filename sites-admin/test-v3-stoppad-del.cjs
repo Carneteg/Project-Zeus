@@ -18,9 +18,9 @@ const mal = { kalla: 'nasta_steg', id: null, rubrik: 'Sätt ett mätbart mål', 
 // Vart länken leder.
 assert.strictEqual(ctx.href(stopp, P), '#projekt/' + P + '/styrning');
 assert.strictEqual(ctx.href(mal, P), '#projekt/' + P + '/arbetsrum');
-assert.strictEqual(ctx.href(stopp, null), '#portfolj');
+assert.strictEqual(ctx.href(stopp, null), '#projekt');
 assert.strictEqual(ctx.href({ kalla: 'arende' }, P), '#cockpit');
-assert.strictEqual(ctx.href({ kalla: 'agarbeslut' }, P), '#beslut');
+assert.strictEqual(ctx.href({ kalla: 'agarbeslut' }, P), '#idag');
 // Just nu i Arbetsrummet (projektets läge blockerat hos ägaren med en stoppad del).
 const lr = { project_id: P, lage: 'blockerad', vem: 'tobias', station: 'bygg', vantar_pa_dig: [], nasta_steg: stopp.rubrik, sedan: null, motsagelser: [] };
 ctx.location.hash = '#projekt/' + P + '/arbetsrum';

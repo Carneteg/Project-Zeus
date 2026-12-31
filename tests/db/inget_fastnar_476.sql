@@ -1,4 +1,6 @@
 begin;
+-- 497 ändrar vägen till ägaren och provas för sig; här provas källan före 497.
+\ir ../../supabase/rollback/497_tekniskt_hos_zeus.sql
 do $$
 declare ref uuid; svar jsonb; i int; a zeus_arende;
 begin

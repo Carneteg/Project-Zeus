@@ -19,13 +19,14 @@ const styrVisasFor=pid=>(!aktuellRutt||aktuellRutt.id==='projekt/styrning')&&(!v
 const styrSteg=id=>styrData?.steg?.data?.find(s=>s.steg_id===id)||null;
 // Ett anrop utan bekräftelsefråga. Returnerar {data} när svaret är bekräftat, {sparr} vid databasens spärr.
 // Kastar när svaret inte kan bekräftas.
-async function styrAnrop(rpc,args,svar){
+async function styrAnrop(rpc,args,svar,nekad){
  const r=await sb.rpc(rpc,args);
  if(styrSparr(r.error))return {sparr:styrSparrText(r.error)};
+ if(r.error&&nekad){const t=nekad(r.error);if(t)return {sparr:t};}
  if(r.error||!svar(r.data))throw new Error('obekräftat');
  return {data:r.data};
 }
-async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart}){
+async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart,nekad}){
  const pid=styrVisat();
  if(!pid||!utvGiltig(argsSchema,args)||args.p_projekt!==undefined&&args.p_projekt!==pid)return false;
  if(!confirm(fraga))return false;
@@ -35,7 +36,7 @@ async function styrSkriv({rpc,args,argsSchema,svarSchema,kontroll,fraga,klart}){
  // bara som en toast; den vyn ritas om med sina egna data. Ett obekräftat svar låser ändå alla vyer.
  const besked=(t,ocksaToast)=>{if(styrVisasFor(pid)){styrMeddela(t);if(ocksaToast)toast(t);}else toast(t);};
  try{
-  const r=await styrAnrop(rpc,args,d=>schemaCheck(svarSchema,d)&&kontroll(d));
+  const r=await styrAnrop(rpc,args,d=>schemaCheck(svarSchema,d)&&kontroll(d),nekad);
   if(r.sparr){besked(r.sparr,false);return false;}
   besked(typeof klart==='function'?klart(r.data):klart,true);ok=true;return true;
  }catch{styrOsaker=true;besked(STYR_OBEKRAFTAT,false);if(!styrVisasFor(pid))styrMeddelande=STYR_OBEKRAFTAT;return false;}
@@ -128,6 +129,30 @@ async function styrTillagg(form){
   fraga:'Ge '+(styrData.projekt.data.name||'projektet')+' mandat att: '+namn+'?\nTillägget sparas som ett eget beslut och kan inte ändras eller tas bort. Basmandatet och budgeten ändras inte.'+(kommentar?'\nKommentar: '+kommentar:''),
   klart:'Mandatet är tillagt: '+namn+'.'});
 }
+// ---- mål och mätkontrakt (466, K1) ----
+// Ägarens knapp: sparar intäktsmodell, mått, mål och de sju mätpunkterna för det visade projektet med
+// zeus_matmal_466. Inget skickas utan bekräftelse. Funktionen svarar inget (void), så bara ett svar utan fel och
+// utan data räknas. Databasens nej börjar med "466:" och visas som det är, utan att låsa vyn.
+const STYR_MATMAL_SVAR={type:'null'};
+const styrMatmalNekad=e=>{const d=String(e?.message||'').split('466:');const t=d.slice(1).join('466:').trim().slice(0,300);return d.length>1&&t?'Databasen nekade: '+t:null;};
+async function styrMatmal(form){
+ const pid=styrVisat();
+ if(!pid)return false;
+ if(form.dataset?.styrProjekt!==pid){styrMeddela('Formuläret hör till ett annat projekt. Ladda om sidan och försök igen.');return false;}
+ const kontrakt=Object.fromEntries(STYR_MATMAL_PUNKTER.map(([k])=>[k,styrVarde(form,'k_'+k)]));
+ const args={p_projekt:pid,p_modell:styrVarde(form,'modell'),p_matt:styrVarde(form,'matt'),p_mal:styrVarde(form,'mal'),p_kontrakt:kontrakt};
+ if(!utvGiltig(STYR_V3.matmalArgs,args)){
+  const tom=STYR_MATMAL_PUNKTER.filter(([k])=>!kontrakt[k]).map(([,n])=>n);
+  styrMeddela(!Object.hasOwn(STYR_MATMAL_MODELL,args.p_modell)?'Välj hur projektet tar betalt.'
+   :!args.p_matt||!args.p_mal?'Fyll i både vad som mäts och målet (högst 200 tecken).'
+   :tom.length?'Fyll i alla mätpunkter. Tomma: '+tom.join(', ')+'.':'Mått och mål får vara högst 200 tecken och varje mätpunkt högst 300.');
+  return false;
+ }
+ const namn=styrData.projekt.data.name||'projektet';
+ return styrSkriv({rpc:'zeus_matmal_466',args,argsSchema:STYR_V3.matmalArgs,svarSchema:STYR_MATMAL_SVAR,kontroll:()=>true,nekad:styrMatmalNekad,
+  fraga:'Spara mål och mätkontrakt för '+namn+'?\nHur projektet tar betalt: '+STYR_MATMAL_MODELL[args.p_modell]+'\nVad som mäts: '+args.p_matt+'\nMålet: '+args.p_mal+'\nDet som redan är sparat skrivs över. Inga spärrar eller budgetar ändras.',
+  klart:'Mål och mätkontrakt är sparade för '+namn+'.'});
+}
 // ---- fastnade uppdrag: Kör igen och höj uppdragets budget (24, 05) ----
 function styrFastnat(id){
  const lista=styrData?styrFastnade(styrData):null;
@@ -139,7 +164,7 @@ async function styrKorIgen(id){
  const x=styrFastnat(id);
  if(!x||styrBudgetStopp(x.t,x.f))return false;
  return styrSkriv({rpc:'zeus_felko_atgard',args:{p_task_id:id,p_atgard:'kor_igen'},argsSchema:DRIFT_V3.felkoArgs,svarSchema:DRIFT_V3.felkoSvar,kontroll:d=>d==='kor_igen',
-  fraga:'Köa uppdraget igen?\n'+(x.t.goal||x.f.mal||id)+'\nKontrollera först tidigare resultat och eventuella sidoeffekter. Ett nytt försök kan kosta inom uppdragets budget.',
+  fraga:'Kör igen: '+uppdragTitel(x.t.goal||x.f.mal)+'?\nUppdraget startas om och kan kosta pengar inom sin budget. Kontrollera först om förra försöket hann göra något.',
   klart:'Uppdraget är köat igen. Köragenten följer budget och mandat.'});
 }
 async function styrUppdragBudget(form){
@@ -148,7 +173,7 @@ async function styrUppdragBudget(form){
  const nu=Number(x.t.budget_sek),ny=styrTalVarde(styrVarde(form,'budget')),args={p_task_id:id,p_atgard:'kor_igen'};
  if(!Number.isFinite(ny)||ny<=0||ny>STYR_UPPDRAG_BUDGET_MAX||Math.abs(ny*100-Math.round(ny*100))>1e-6||Number.isFinite(nu)&&!(ny>nu)){styrMeddela('Ange en ny budget som är högre än '+(Number.isFinite(nu)?kr(nu):'nuvarande')+' och högst '+STYR_UPPDRAG_BUDGET_MAX+' kr, med högst två decimaler.');return false;}
  if(!schemaCheck(DRIFT_V3.felkoArgs,args))return false;
- if(!confirm('Höj budgeten för uppdraget från '+(Number.isFinite(nu)?kr(nu):'okänd')+' till '+kr(ny)+' och kör igen?\n'+(x.t.goal||x.f.mal||id)+'\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.'))return false;
+ if(!confirm('Höj budgeten för uppdraget från '+(Number.isFinite(nu)?kr(nu):'okänd')+' till '+kr(ny)+' och kör igen?\n'+uppdragTitel(x.t.goal||x.f.mal)+'\nDet som redan förbrukats räknas in; omförsöket kan kosta upp till mellanskillnaden. Bara det här uppdraget påverkas.'))return false;
  styrUpptagen=true;styrMeddela('Höjer uppdragets budget…');
  let ok=false;
  try{
@@ -269,6 +294,7 @@ async function styrFormular(form){
  if(typ==='scope')return styrScope(form);
  if(typ==='krav')return styrKrav(form);
  if(typ==='tillagg')return styrTillagg(form);
+ if(typ==='matmal')return styrMatmal(form);
  if(typ==='ubudget')return styrUppdragBudget(form);
  if(typ==='plansparr')return styrPlanSparra(form);
  if(['besluta','anta','komplettera','kvittera','verifiera','koppla'].includes(typ))return styrStegSkriv(form);

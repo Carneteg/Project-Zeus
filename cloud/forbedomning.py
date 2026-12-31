@@ -80,7 +80,9 @@ def underlag_md(order, ws, underlag):
                          for m in underlag.get('modeller') or [])
     forsok = '\n'.join(f"- {f.get('modell')} (nivå {f.get('niva')}): {f.get('resultat')}, {f.get('felsignatur') or '-'}"
                        f"{(' – ' + f['sammanfattning']) if f.get('sammanfattning') else ''}"
-                       for f in underlag.get('forsok') or []) or '- inga'
+                       for f in underlag.get('forsok') or []) or (
+        '- inga med just den här ordern. Delens tidigare försök var egna ordrar och står i målet; databasen har redan prövat '
+        'att ett försök till är tillåtet' if order.get('forsok') else '- inga')
     risk = ', '.join(underlag.get('risk') or []) or 'ingen funnen'
     kvar = underlag.get('kvar_sek')
     # 252: inga småtak; databasen svarar zeus_obegransad_sek() och ordern har ingen egen budget som stoppar.

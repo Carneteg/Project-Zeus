@@ -119,7 +119,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, versi
   const lyssnare = {};
   const ctx = { createClient: () => sb, document: { getElementById: nod, addEventListener(t, f) { (lyssnare[t] ||= []).push(f); }, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};this.rutt=(id,p)=>{aktuellRutt=id?{id}:null;valtProjekt=p??null;};', ctx);
+  vm.runInContext(kod + ';this.vy=vyStyrning;this.BYGGDA=BYGGDA;this.form=styrFormular;this.stopp=stoppText;this.igen=korIgenText;this.titel=uppdragTitel;this.egenBudget=styrBudgetStopp;this.atgard=styrAtgard;this.lage=()=>({osaker:styrOsaker,upptagen:styrUpptagen,meddelande:styrMeddelande});this.tillaggHtml=styrTillaggHtml;this.data=(f)=>{styrData=f(styrData);};this.rutt=(id,p)=>{aktuellRutt=id?{id}:null;valtProjekt=p??null;};', ctx);
   return { ctx, nod, anrop, fragor, fragorDb, uppdateringar, lyssnare, h: () => nbsp(nod('vy').innerHTML) };
 }
 // Ett låtsasformulär: fält efter namn och ikryssade rutor för scope.
@@ -132,7 +132,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert.equal(typeof s.ctx.BYGGDA['projekt/styrning'], 'function', 'vyn är registrerad');
   assert(read('v3/src/js/10-rutter.js').includes("'projekt/styrning':(projekt)=>vyStyrning(projekt||valtProjekt)"), 'cellens projekt kommer som argument');
   await s.ctx.vy(null);
-  assert(s.h().includes('href="#portfolj"') && !s.anrop.length && !s.fragorDb.length, 'utan valt projekt: en länk till Portföljen och inga läsningar');
+  assert(s.h().includes('href="#projekt"') && !s.anrop.length && !s.fragorDb.length, 'utan valt projekt: en länk till Portföljen och inga läsningar');
 
   let fasgrind = null;
   s.ctx.ritaStyrFasgrind = async (p) => { fasgrind = p; };
@@ -157,6 +157,54 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(fast.includes('Fastnade uppdrag · 2') && fast.includes('Bygg kassan') && fast.includes('Bygg sidan') && !fast.includes('Annat projekt') && !fast.includes('Inte i felkön'), 'bara projektets egna fastnade uppdrag');
   assert(fast.includes('data-styr-form="ubudget" data-styr-task="' + T1 + '"') && !fast.includes('data-task="' + T1 + '"'), 'ett budgetstoppat uppdrag höjs före Kör igen');
   assert(fast.includes('data-styr-atgard="korigen" data-task="' + T2 + '"') && fast.includes('Tidsgräns &lt;nådd&gt;'), 'Kör igen för det andra, felet escapat');
+  // Kort klartext i listan, hela instruktionen och felet bara under Detaljer (Tobias 2026-12-26).
+  {
+    const d = bas(), lang = '[BYGGORDER ' + U(99) + '] Del 11: Helhetsprov och testprotokoll\n\n' + 'Lång instruktion. '.repeat(300);
+    d.agent_tasks[1] = { ...d.agent_tasks[1], goal: lang, error: 'Bygget stoppades: kravprov: skribenten gav inte ett giltigt prov för varje krav (K3)' };
+    d.zeus_felko[1] = { ...d.zeus_felko[1], mal: lang.slice(0, 200), felko_orsak: 'Felet går inte att lösa genom att köra igen.', senaste_fel: 'Bygget stoppades: kravprov: (K3)' };
+    const l = setup(d); await l.ctx.vy(P);
+    const post = sektion(l.h(), 'styrFastnade').split('data-styr-fastnat="').find((x) => x.startsWith(T2));
+    const synligt = post.slice(0, post.indexOf('<details')), dolt = post.slice(post.indexOf('<details'));
+    assert(synligt.includes('<b>Del 11: Helhetsprov och testprotokoll</b><p>Zeus fick inte fram giltiga prov för alla krav. Kör igen startar om uppdraget, men hjälper bara om felet har rättats.</p>'), 'rubrik och två meningar');
+    assert(synligt.includes('data-styr-atgard="korigen"') && !/BYGGORDER|Lång instruktion|K3|försök/.test(synligt), 'inget tekniskt före Detaljer');
+    assert(dolt.includes('Lång instruktion.') && dolt.includes('(K3)') && dolt.includes('2 försök'), 'hela texten ligger kvar under Detaljer');
+    assert(!sektion(l.h(), 'styrUbudget').includes('Lång instruktion'), 'budgettabellen visar bara rubriken');
+    await l.ctx.atgard(knapp('korigen', { task: T2 }));
+    // Verkliga feltexter ur cloud/, växeln och databasen: rätt orsak, och okända fel gissas inte.
+    for (const [fel, text] of [
+      ['budget_spärr: uppdraget har förbrukat 9.5 av 10 kr; anropet skulle kosta upp till 2 kr', 'Uppdragets budget tog slut.'],
+      ['växeln HTTP 402 budget_sparr: budget_spärr: gemensamt månadstak 500 kr', 'Månadens gemensamma budgetgräns är nådd.'],
+      ['budget_spärr: Opus i skriva har dygnets tak 20 kr', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: rökprovets tak är 20 kr per natt', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: utredningens tak (261) är 5 kr', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: analysen av idén har kostat 5 av 5 kr i den här ronden', 'En budgetgräns stoppade uppdraget.'],
+      ['budget_spärr: arbetsytan zeus har ingen budget (0 kr).', 'Arbetsytans budget räcker inte.'],
+      ['budget_sparr: budget_spärr: uppdraget har förbrukat 5 av 5 kr', 'Uppdragets budget tog slut.'],
+      ['Bygget stoppades: orderns budget tog slut', 'Bygget nådde sin kostnadsgräns.'],
+      ['Bygget stoppades: byggarens svar klipptes vid max_tokens 3 gånger', 'AI-svaret blev för långt och klipptes av.'],
+      ['K1 stoppar leveransen. säkerhetsheaders', 'Produkten uppfyllde inte Zeus kvalitetskrav.'],
+      ['Bygget stoppades: kravprov: orderns krav går inte igenom: K1', 'Det som byggdes klarade inte alla krav.'],
+      ['Bygget stoppades: kravprov: byggaren ändrade låsta prov i tests/krav/', 'Byggaren ändrade prov som är låsta.'],
+      ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: x', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+      ['Agenten blev inte godkänd i verifieringen: utredningen nämner CI är röd och budget_spärr', 'Resultatet klarade inte Zeus egen kontroll.'],
+      ['växeln HTTP 400 ogiltigt_anrop: max_tokens 9000 är över klassens tak 8000', 'Uppdraget stannade av ett tekniskt fel.'],
+      ['Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras (RuntimeError).', 'Zeus egen kontroll kunde inte köras, så resultatet är inte bedömt.'],
+      ['Agenten avslutade med text i stället för att anropa ett verktyg. Sista svaret: CI är röd', 'Agenten svarade utan att spara något resultat.'],
+      ['Bygget stoppades: byggaren stoppade: ordern går inte att bygga: K1 stoppar leveransen', 'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+      ['Server disconnected', 'Uppdraget stannade av ett tekniskt fel.'],
+      [null, 'Uppdraget stannade av ett tekniskt fel.'],
+    ]) assert.equal(l.ctx.stopp(fel), text, String(fel));
+    for (const fel of ['gemensamt månadstak 500 kr', 'rökprovets tak är 20 kr per natt', 'utredningens tak (261) är 5 kr', 'analysen av idén har kostat 5 av 5 kr']) {
+      assert(!l.ctx.egenBudget({ error: 'budget_spärr: ' + fel }, null), 'går inte att höja här: ' + fel);
+      assert(l.ctx.igen('x', 'budget_spärr: ' + fel).includes('bara om den spärren'), fel);
+    }
+    assert(l.ctx.egenBudget({ error: 'budget_spärr: uppdraget har förbrukat 5 av 5 kr' }, null), 'uppdragets egen budget går att höja');
+    const citat = 'Agenten blev inte godkänd i verifieringen: svaret nämner budget_spärr: uppdraget har förbrukat 5 av 5 kr';
+    assert(!l.ctx.egenBudget({ error: citat }, null) && !l.ctx.igen('x', citat).includes('spärren'), 'ett citerat budgetfel ger inget budgetråd');
+    assert.equal(l.ctx.titel('[TEXTLÄGE] [BYGGPLAN ' + P + '] [KLASS:skriva] Föreslå en byggplan för projektet "Alfa".'), 'Byggplan för Alfa');
+    assert.equal(l.ctx.titel('[TEXTLÄGE] [ROLL:forslagspanel 88e3'), 'Granskning av produktförslaget', 'avklippt markör');
+    assert(l.fragor.at(-1).startsWith('Kör igen: Del 11: Helhetsprov och testprotokoll?') && l.fragor.at(-1).length < 250, 'frågan efter Kör igen är kort');
+  }
   assert(sektion(h, 'styrUbudget').includes('Marknadstest') && sektion(h, 'styrUbudget').includes('9,50 kr'), 'uppdragens budget mot förbrukning');
 
   // Förlopp, mål, plan, steg, krav, mandat och inställningar.
@@ -165,7 +213,7 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
   assert(fl.includes('value="Betalning"') && fl.includes('Bygg &lt;Stripe&gt;') && fl.includes('value="Blogg" checked'), 'scope: det som saknas och det som redan är utanför');
   assert(sektion(h, 'styrMal').includes('3 / 10 betalda köp') && sektion(h, 'styrMal').includes('verifierat via Stripe'), 'målet med mätvärde');
   const pl = sektion(h, 'styrPlan');
-  assert(pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('href="#beslut"') && pl.includes('Kassan först &lt;viktigt&gt;') && pl.includes('Kassan v1') && pl.includes('Tidigare versioner (1)'), 'byggplanen och ordrarna');
+  assert(pl.includes('<b>Plan 2</b>') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('href="#idag"') && pl.includes('Kassan först &lt;viktigt&gt;') && pl.includes('Kassan v1') && pl.includes('Tidigare versioner (1)'), 'byggplanen och ordrarna');
   const st = sektion(h, 'styrSteg');
   assert(st.includes('1 steg väntar på ditt godkännande') && st.includes('data-styr-atgard="godkann" data-steg="' + S1 + '" data-styr-projekt="' + P + '"') && st.includes('data-styr-atgard="period" data-steg="' + S4 + '" data-period="2"'), 'förslag och nästa period');
   assert(sektion(h, 'styrForlopp').includes('data-styr-form="hoj" data-styr-projekt="' + P + '"'), 'budgetformuläret bär projektet det ritades för');
@@ -503,17 +551,70 @@ const sektion = (h, id) => { const i = h.indexOf('id="' + id + '"'); assert(i >=
     const sparrad = { ...plan().planer[1], id: U(33), version: 1, status: 'sparrad', motivering: 'Spärrade planen' };
     let sida = setup(bas(), { planSvar: { ...plan(), planer: [plan().planer[0], sparrad], ordrar: [{ ...plan().ordrar[0], plan_id: U(33), status: 'planerad' }] } });
     await sida.ctx.vy(P); let pl = sektion(sida.h(), 'styrPlan');
-    assert(!pl.includes('role="alert"') && pl.includes('Version 2') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('Tidigare versioner (1)') && pl.includes('Version 1 · Spärrad av ägaren, bygger inget'), 'spärrad plan + nytt förslag: historiken läses och förslaget visas');
+    assert(!pl.includes('role="alert"') && pl.includes('<b>Plan 2</b>') && pl.includes('Förslag, väntar på ditt ja') && pl.includes('Tidigare versioner (1)') && pl.includes('Version 1 · Spärrad av ägaren, bygger inget'), 'spärrad plan + nytt förslag: historiken läses och förslaget visas');
     assert(!/<button|data-styr-form/.test(pl), 'ingen handlingsknapp i byggplanen');
     // Bara den spärrade planen: den visas som spärrad, utan ja-hänvisning och utan knapp.
     sida = setup(bas(), { planSvar: { ...plan(), planer: [sparrad], ordrar: [] } });
     await sida.ctx.vy(P); pl = sektion(sida.h(), 'styrPlan');
-    assert(!pl.includes('role="alert"') && pl.includes('Spärrad av ägaren, bygger inget') && pl.includes('class="chip fel"') && !pl.includes('href="#beslut"') && !/<button|data-styr-form/.test(pl), 'ensam spärrad plan visas utan handling');
+    assert(!pl.includes('role="alert"') && pl.includes('Spärrad av ägaren, bygger inget') && pl.includes('class="chip fel"') && !pl.includes('href="#idag"') && !/<button|data-styr-form/.test(pl), 'ensam spärrad plan visas utan handling');
     // Okänd planstatus avvisas som förut.
     sida = setup(bas(), { planSvar: { ...plan(), planer: [{ ...sparrad, status: 'pausad' }], ordrar: [] } });
     await sida.ctx.vy(P);
     assert(sektion(sida.h(), 'styrPlan').includes('role="alert"') && !sida.h().includes('Spärrade planen'), 'okänd planstatus visas aldrig');
   }
+  // 466 K1: Mål och mätkontrakt. Förifyllda förslag, inget sparas utan tryck och bekräftelse, void-svar räknas,
+  // databasens nej (466:) visas utan att låsa vyn, och argumenten följer kontraktet.
+  {
+    const PUNKTER = ['besok', 'start', 'anmalan', 'konto', 'aktiv', 'utm', 'kalla'];
+    const intakt = () => { const d = bas(); d.board_projects[0].projektklass = 'intakt'; return d; };
+    const mm = (falt, projekt = P) => form('matmal', falt, { styrProjekt: projekt });
+    const fyllt = (x = {}) => ({ modell: 'abonnemang', matt: '  Avstämda köp  ', mal: 'Ett köp i testläge', ...Object.fromEntries(PUNKTER.map((k) => ['k_' + k, ' Punkt ' + k + ' '])), ...x });
+    let sida = setup(intakt(), { rpcSvar: { zeus_matmal_466: { data: null, error: null } } });
+    await sida.ctx.vy(P);
+    let mk = sektion(sida.h(), 'styrMatmal');
+    assert(mk.includes('<h2>Mål och mätkontrakt</h2>') && mk.includes('data-styr-form="matmal" data-styr-projekt="' + P + '"'), 'rutan finns och bär projektet');
+    assert(mk.includes('<option value="abonnemang" selected>') && mk.includes('Projektet är ett intäktsprojekt'), 'intäktsprojekt: abonnemang föreslås');
+    for (const k of PUNKTER) assert(new RegExp('name="k_' + k + '" maxlength="300" rows="2">[^<]+</textarea>').test(mk), k + ' är förifylld');
+    assert(mk.includes('value="Avstämda köp i Stripe"') && mk.includes('value="Ett köp går igenom i Stripes testläge"'), 'mått och mål är förifyllda');
+    assert(!sida.anrop.some((x) => x[0] === 'zeus_matmal_466'), 'inget sparas när rutan visas');
+    // Formulär för ett annat projekt, tomma fält och okänd modell skickas aldrig.
+    assert.equal(await sida.ctx.form(mm(fyllt(), Q)), false);
+    assert(!sida.anrop.length && !sida.fragor.length && sida.ctx.lage().meddelande.includes('annat projekt'), 'fel projekt: inget anrop');
+    assert.equal(await sida.ctx.form(mm(fyllt({ k_utm: '   ', k_kalla: '' }))), false);
+    assert(!sida.anrop.length && !sida.fragor.length && sida.ctx.lage().meddelande === 'Fyll i alla mätpunkter. Tomma: Kampanjmärkning (utm), Källa.', 'tomma mätpunkter: inget anrop, namnges');
+    assert.equal(await sida.ctx.form(mm(fyllt({ modell: 'gratis' }))), false);
+    assert(!sida.anrop.length && sida.ctx.lage().meddelande === 'Välj hur projektet tar betalt.', 'okänd modell skickas inte');
+    assert.equal(await sida.ctx.form(mm(fyllt({ mal: 'x'.repeat(201) }))), false);
+    assert(!sida.anrop.length && !sida.fragor.length, 'för långt mål skickas inte');
+    // Nej i bekräftelsen stoppar anropet.
+    let nej = setup(intakt(), { confirmSvar: false }); await nej.ctx.vy(P);
+    assert.equal(await nej.ctx.form(mm(fyllt())), false); assert.equal(nej.anrop.length, 0, 'nej i bekräftelsen stoppar anropet');
+    // Lyckad skrivning: trimmade argument, bekräftelse med klartext, void-svar räknas och vyn läses om.
+    assert.equal(await sida.ctx.form(mm(fyllt())), true);
+    assert.deepEqual(sida.anrop.pop(), ['zeus_matmal_466', { p_projekt: P, p_modell: 'abonnemang', p_matt: 'Avstämda köp', p_mal: 'Ett köp i testläge', p_kontrakt: Object.fromEntries(PUNKTER.map((k) => [k, 'Punkt ' + k])) }], 'rätt RPC och trimmade args');
+    const fr = sida.fragor.pop();
+    assert(fr.includes('Spara mål och mätkontrakt för Alfa <bygge>?') && fr.includes('Abonnemang (återkommande betalning)') && fr.includes('skrivs över') && fr.includes('Inga spärrar eller budgetar ändras'), 'bekräftelse i klartext');
+    assert(sida.ctx.lage().meddelande === 'Mål och mätkontrakt är sparade för Alfa <bygge>.' && !sida.ctx.lage().osaker, 'void-svaret räknas som klart');
+    // Ett oväntat svar (data i stället för void) låser vyn som andra obekräftade svar.
+    let konst = setup(intakt(), { rpcSvar: { zeus_matmal_466: { data: { ok: true }, error: null } } }); await konst.ctx.vy(P);
+    assert.equal(await konst.ctx.form(mm(fyllt())), false);
+    assert(konst.ctx.lage().osaker, 'ett oväntat svar låser nya försök');
+    // Prov-projekt: bara prov_saljs_ej föreslås, och databasens nej visas ordagrant utan att låsa.
+    const provData = bas(); provData.board_projects[0].projektklass = 'prov';
+    let prov = setup(provData, { rpcSvar: { zeus_matmal_466: { data: null, error: { message: '466: fel modell eller ofullständigt mål och mätkontrakt' } } } });
+    await prov.ctx.vy(P); mk = sektion(prov.h(), 'styrMatmal');
+    assert(mk.includes('<option value="prov_saljs_ej" selected>') && mk.includes('inte ett intäktsprojekt ännu'), 'prov-projekt: Prov, säljs inte föreslås och förklaras');
+    assert.equal(await prov.ctx.form(mm(fyllt())), false);
+    assert(prov.ctx.lage().meddelande === 'Databasen nekade: fel modell eller ofullständigt mål och mätkontrakt' && !prov.ctx.lage().osaker, 'databasens nej visas och låser inte');
+    // Okänd klass: databasen får pröva modellen, och texten säger att klassen är okänd.
+    let okand = setup(bas()); await okand.ctx.vy(P);
+    assert(sektion(okand.h(), 'styrMatmal').includes('Projektets klass är okänd'), 'okänd klass sägs ut');
+    // Kontraktet: Sites får anropa funktionen, och argumenten är de fem som 466 tar.
+    const access = JSON.parse(read('../contracts/sites-access.json'));
+    assert.equal(access.rpc.zeus_matmal_466, 'rpc/zeus_matmal_466.args.schema.json', 'zeus_matmal_466 står i sites-access');
+    assert.deepEqual(Object.keys(JSON.parse(read('../contracts/rpc/zeus_matmal_466.args.schema.json')).properties.p_kontrakt.properties), PUNKTER, 'mätkontraktets sju nycklar');
+  }
   await require('./test-v3-plan-sparr.cjs');
+  require('./test-v3-planbild.cjs');
   console.log('test-v3-styrning: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

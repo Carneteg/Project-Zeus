@@ -1,0 +1,23 @@
+{
+  "pr": 1901,
+  "id": "codex-ideko-52-omplanering",
+  "vad": "Idékö 52 (#1540), hantera 516:s råd vid stoppad omplanering.",
+  "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head. Claude ansvarar för merge enligt #1243/8236830157.",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/534_omplanering_rad.sql, supabase/rollback/534_omplanering_rad.sql, supabase/migrations/vantar/534.json, tests/db/omplanering_rad_534.sql, tests/test_migration_534.py, docs/zeus/reservationer/migrationer/534.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-omplanering.json, docs/zeus/overlamning/codex-ideko-52-omplanering.md, tests/db/incidentprov_907.sh, tests/db/selftest.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py",
+  "klart": "Verifiera omplanering med och utan råd, skydd mot okänd text, rollback och granskning.",
+  "beroenden": [
+    "367",
+    "427",
+    "516",
+    "518",
+    "519",
+    "532"
+  ],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Filtur, utkast och provtur enligt #1243/8236830157 på 59e7e956. Drift kräver separat ja efter 532.",
+  "gren": "codex/ideko-52-omplanering-534"
+}

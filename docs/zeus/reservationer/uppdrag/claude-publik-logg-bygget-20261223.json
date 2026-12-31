@@ -1,0 +1,16 @@
+{
+  "id": "claude-publik-logg-bygget-20261223",
+  "vad": "Projektbygget och självbygget skriver utfall och längd i de publika Actions-loggarna, inte granskarens omdöme eller felens text.",
+  "kedjesteg": "Undantag R1: säkerhet (uppgifter i publik logg). Ingen migration, ingen ny spärr och inget nytt kvitto",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/projektpr.py (utskrifterna i registrera_publicering, run_order, kor_korning och __main__), cloud/sjalvbygge.py (__main__), cloud/test_projektpr.py, tests/test_publik_logg.py, docs/zeus/reservationer/uppdrag/claude-publik-logg-bygget-20261223.json (ny), docs/zeus/reservationer/uppdrag/claude-publik-logg-20261223.json, docs/zeus/overlamning/claude-publik-logg-20261223.md",
+  "klart": "Mergad efter GODKÄNN på exakt head och grön CI, och loggen för nästa zeus-project-build visar utfall utan omdöme.",
+  "beroenden": "Går efter #1742, #1747, #1741 och #1745, som är mergade.",
+  "kraver_tobias": "Nej: Tobias ja till #1748 2026-12-23.",
+  "lage": "main intagen efter #1745. Återstår: deltagranskning, databaskedjan och merge.",
+  "gren": "claude/project-thread-e7d3w9",
+  "pr": 1748
+}

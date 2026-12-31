@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "beskrivning": "Zeus projektmallar. Valet av mall är INTE kopplat än: byggare 3 kopplar det i cloud/provision.py (mall_for_plan(plan) -> mallnamn, enligt 'val' nedan). Tills dess provisioneras alltid statisk (projektmall/). Kopplad provisionering kopierar mappen 'sokvag' (relativ till repots rot) med template_files(slug, root=...). Versionen står också i mappens .zeus/mall.json och höjs vid varje ändring av mallen.",
+  "beskrivning": "Zeus projektmallar. Varje nytt repo får mallen statisk (projektmall/), eftersom repot skapas innan den första planen finns (383). Behöver en senare del databas eller funktioner lägger Zeus in grunden när delens order byggs: cloud/grund.py med filerna i projektmallar/grund-databas/. vercel-api och supabase-app nedan är fristående förlagor som inte provisioneras. Versionen står också i mappens .zeus/mall.json och höjs vid varje ändring av mallen.",
   "mallar": {
     "statisk": {
       "sokvag": "projektmall",
@@ -16,7 +16,7 @@
     },
     "vercel-api": {
       "sokvag": "projektmallar/vercel-api",
-      "version": 3,
+      "version": 4,
       "innehall": "Statisk sida + serverlösa Vercel-funktioner i api/ (process.env); kontakt via KONTAKT_WEBHOOK_URL.",
       "miljovariabler": [
         "KONTAKT_WEBHOOK_URL"
@@ -30,7 +30,7 @@
     },
     "supabase-app": {
       "sokvag": "projektmallar/supabase-app",
-      "version": 3,
+      "version": 4,
       "innehall": "Inloggning (e-postlänk) och användarens egna rader i Supabase med RLS; konfiguration via /api/konfig.",
       "miljovariabler": [
         "SUPABASE_URL",

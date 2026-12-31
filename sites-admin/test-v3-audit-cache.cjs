@@ -13,6 +13,7 @@ const kod = html.slice(html.indexOf('<script type="module">') + 22, html.lastInd
 const START = Date.parse('2026-11-25T09:00:00Z'), MIN = 60000;
 const AUDIT = [{ niva: 'zeus', kontroll: 'ci_main', rubrik: 'CI på main', lage: 'fel', bevis: 'röd', kalla: 'GitHub' }];
 
+const HASH = (r) => (['hem', 'karta', 'agenter', 'beslut', 'vantar', 'portfolj'].includes(r) ? '#gammal/' : '#') + r; // gömda vyer (2026-12-24)
 function setup({ rutt = 'hem' } = {}) {
   let nu = START, tid = 0;
   const timers = [], anrop = [];
@@ -52,7 +53,7 @@ function setup({ rutt = 'hem' } = {}) {
   const ta = (id) => { const i = timers.findIndex((x) => x.id === id); if (i >= 0) timers.splice(i, 1); };
   const ctx = {
     document, window: { addEventListener() {}, removeEventListener() {}, scrollY: 0, matchMedia: () => ({ matches: false, addEventListener() {} }) },
-    location: { hash: '#' + rutt, href: 'https://kb.test/v3/#' + rutt },
+    location: { hash: HASH(rutt), href: 'https://kb.test/v3/' + HASH(rutt) },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     navigator: {}, setInterval: (f, ms) => satt(f, ms, true), setTimeout: (f, ms) => satt(f, ms, false), clearTimeout: ta, clearInterval: ta,
     fetch: async () => ({ ok: false, json: async () => ({}) }), crypto: { randomUUID: () => '11111111-2222-4333-8444-555555555555' },

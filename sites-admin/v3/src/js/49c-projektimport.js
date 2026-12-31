@@ -79,15 +79,15 @@ function pimStatusHtml(){
  const m=pimMeddelande;
  if(!m)return '';
  if(m.typ==='svar'){
-  const s=m.svar,href=PF_UUID.test(String(s.project_id))?'#projekt/'+String(s.project_id).toLowerCase():'#portfolj';
+  const s=m.svar,href=PF_UUID.test(String(s.project_id))?'#projekt/'+String(s.project_id).toLowerCase():'#projekt';
   // Frågan finns i beslutskön bara när en baslinje skickades med (237:s nasta_steg säger det); annars kommer den
   // efter Zeus analys av repot.
   const fraga=pimFragaFinns(s);
-  return '<p class="pim-ok"><b>'+(s.ny?'Importerat.':'Redan importerat.')+'</b> '+(!s.ny?'Inget ändrades.':fraga?'Svara Proceed eller Adjust i beslutskön.':'Zeus läser repot och skriver baslinjen; frågan kommer i beslutskön när analysen är klar.')+'</p>'
+  return '<p class="pim-ok"><b>'+(s.ny?'Importerat.':'Redan importerat.')+'</b> '+(!s.ny?'Inget ändrades.':fraga?'Svara Proceed eller Adjust på Idag.':'Zeus läser repot och skriver baslinjen; frågan kommer på Idag när analysen är klar.')+'</p>'
    +'<dl class="pim-svar"><dt>Projekt-id</dt><dd><code>'+esc(s.project_id)+'</code></dd><dt>Nytt projekt</dt><dd>'+(s.ny?'ja (ny=true)':'nej (ny=false)')+'</dd>'
-   +'<dt>Status</dt><dd>'+esc(s.ny?(s.fas||'–')+' · '+(fraga?'frågan väntar i beslutskön':PIM_VANTAR):'redan importerat')+'</dd>'
+   +'<dt>Status</dt><dd>'+esc(s.ny?(s.fas||'–')+' · '+(fraga?'frågan väntar på Idag':PIM_VANTAR):'redan importerat')+'</dd>'
    +(s.ny&&s.nasta_steg?'<dt>Nästa steg</dt><dd>'+esc(String(s.nasta_steg).slice(0,300))+'</dd>':'')+'</dl>'
-   +'<p><a href="'+href+'">Öppna projektet</a>'+(fraga?' · <a href="#beslut">Beslutskön</a>':'')+'</p>';
+   +'<p><a href="'+href+'">Öppna projektet</a>'+(fraga?' · <a href="#idag">Idag</a>':'')+'</p>';
  }
  return '<p class="pim-'+(m.typ==='fel'?'fel" role="alert"':'info"')+'>'+esc(m.text)+'</p>';
 }
@@ -137,7 +137,7 @@ function pimMarkera(fel){
 function pimFraga(p){
  return 'Importera '+p.namn+' ('+p.repo+')?\n\n'
   +'Zeus läser repot, bara läsning, och skriver en baslinjerapport. '
-  +'Sedan läggs EN fråga i beslutskön: Proceed eller Adjust.\n\nInget byggs förrän du har svarat.';
+  +'Sedan läggs EN fråga på Idag: Proceed eller Adjust.\n\nInget byggs förrän du har svarat.';
 }
 async function pimImportera(val,r){
  if(pimUpptagen)return false;
@@ -180,7 +180,7 @@ async function pimImportera(val,r){
   await vyPortfolj();
   // M2: återlägg områdesflikar efter portföljomritning.
   if(typeof ofAterlaggOmrade==='function')await ofAterlaggOmrade('portfolj');
- }
+ }else if(svar.ny&&aktuellRutt?.id==='under-huven')await vyUnderHuven(aktuellDetalj);
  return svar.ny?'ny':'redan';
 }
 // DOM -> råvärden för formuläret.

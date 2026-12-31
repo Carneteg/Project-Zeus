@@ -1,0 +1,15 @@
+{
+  "id": "codex-klockfixtur-343-1634",
+  "vad": "Gör det historiska 343-provet reproducerbart runt 00:20 UTC i kastbara testdatabaser (#1634).",
+  "kedjesteg": "undantag: rött kontraktsprov blockerar K4",
+  "byggare": "codex",
+  "granskare": "fristående granskare på exakt head",
+  "status": "pågår",
+  "skrivomrade": "tests/db/supabase_stubs.sql, tests/db/rokprov_343.sh, denna fil",
+  "klart": "Historiskt självtest 10/10 med fast fixtur; gammal fixtur fälls före och vid gränsen; inga driftfiler ändras.",
+  "beroenden": "Separat från #1731 och #1744. Delade Supabase-stubbar ändras bara för den historiska 343-fixturen.",
+  "kraver_tobias": "Ingen drift.",
+  "lage": "Fixturprov lokalt före fristående granskning och full kontraktskedja.",
+  "gren": "codex/klockfixtur-343-1634",
+  "pr": null
+}

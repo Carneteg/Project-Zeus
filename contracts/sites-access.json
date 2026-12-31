@@ -98,6 +98,7 @@
     "zeus_modellanslutning_atgard": "rpc/zeus_modellanslutning_atgard.args.schema.json",
     "zeus_baslinje_kostnad_332": "rpc/zeus_baslinje_kostnad_332.args.schema.json",
     "zeus_projektmandat_tillagg_lagg": "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json",
+    "zeus_matmal_466": "rpc/zeus_matmal_466.args.schema.json",
     "zeus_produktforslag_svara": "rpc/zeus_produktforslag_svara.args.schema.json",
     "zeus_produktforslag_fraga_svara": "rpc/zeus_produktforslag_fraga_svara.args.schema.json",
     "zeus_agarnotis_last": "rpc/zeus_agarnotis_last.args.schema.json"

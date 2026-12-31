@@ -41,6 +41,8 @@ async function apLasBeslut(pid=null){
  const cockpit=await apLasCockpit(detaljer.data||[]);
  const rader=[],oklassade=[];
  for(const r of ko.data||[]){
+  // Projektsidan läser och räknar förslaget själv (prOvLasForslag, 63c); här skulle det räknas två gånger.
+  if(pid!==null&&r.kalla==='produktforslag')continue;
   if(r.kalla==='agarbeslut'){
    const a=klass.get(r.id);
    const krav=a&&a.project_id===r.project_id?apAgarklass(a,cockpit):null;

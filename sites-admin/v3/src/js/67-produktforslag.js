@@ -45,8 +45,9 @@ async function pfoLas(pid){
   tab(sb.from('zeus_installningar').select('nyckel,varde').eq('nyckel','produktforslag.aktiv').limit(1),'Spärren'),
   tab(sb.from('zeus_forslagspanel_fynd_450').select('forslag_id,provider,lins,nr,avsnitt,citat,typ,allvar,fraga,skugga,skapad_at').eq('project_id',pid).order('skapad_at',{ascending:false}).limit(100),'Panelens fynd')
  ]);
+ const produkt=typeof prOvLasProdukt==='function'?await prOvLasProdukt(pid):null;
  const aktiv=sparr.data?(sparr.data[0]?sparr.data[0].varde===true:null):null;
- return {pid,forslag,fragor,notiser,stopp,aktiv,panel,saknas:!!(forslag.saknas||fragor.saknas)};
+ return {pid,produktUrl:produkt?.publicerad?produkt.url:null,produktOkand:produkt?.fel===true,forslag,fragor,notiser,stopp,aktiv,panel,saknas:!!(forslag.saknas||fragor.saknas)};
 }
 
 // ---- vänster: samtalet ----
@@ -61,14 +62,33 @@ function pfoFragaHtml(q){
   +'<button class="knapp" type="submit"'+(pfoUpptagen?' disabled':'')+'>Svara</button></form>';
  return pfoZeusRad(h,besvarad?'':'pfo-vantar');
 }
+// En knapp som databasen skulle neka visas inte; i stället står skälet (Tobias 2026-12-22). Tomt när Godkänn går.
+// Underlaget: samma fält som zeus_forslagskrav_466 kräver; förslag som skrevs före det saknar dem och kan inte godkännas.
+// Namnkontrollen (466/485) prövas inte här: den är inte aktiv. Slås den på nekar databasen, och dess text visas.
+function pfoGodkannHinder(f,obesvarade){
+ if(obesvarade>0)return 'Svara på '+obesvarade+(obesvarade===1?' fråga':' frågor')+' från Zeus innan du kan godkänna.';
+ const tomt=v=>v!==undefined&&!pfoLista(v).length;
+ if(tomt(f.alternativ)||tomt(f.antaganden)||(f.farskhet!==undefined&&String(f.farskhet??'').trim().length<10))
+  return 'Förslaget saknar underlag som numera krävs, så det går inte att godkänna. Välj Ändra och skriv "lägg till underlag", så gör Zeus en ny version.';
+ return '';
+}
+// 466: frågorna plan466_N stoppar planeringen tills de är besvarade, och då väntar också en ny version.
+const pfoAndraVantar=n=>n>0?' Zeus kan vänta med den nya versionen tills du har svarat på '+(n===1?'frågan':'frågorna')+' i projektet.':'';
+// Vad som gäller när förslaget inte går att svara på, i stället för knapparna.
+// Medan 527 är i drift svarar ägaren på varje plan; utan 527 kan 433 godkänna en plan som följer förslaget. Ett tillägg (143) läses av
+// nästa planering, och då går planen till ägaren.
+const PFO_LAST={godkand:'Förslaget är godkänt och låst, så det går inte att ändra här. Kommer en byggplan till dig på Idag: svara Nej och skriv vad som ska ändras. Annars skriver du det under Lägg till i projektet i Arbetsrum, så kommer det med i nästa plan.',
+ andring:'Zeus har fått din ändring och skriver en ny version. Den kommer till dig på Idag.',
+ avslagen:'Du har sagt nej. Zeus lägger inget nytt förslag för projektet.',
+ ersatt:'Den här versionen är ersatt och går inte att svara på.'};
 function pfoBeslutHtml(f,obesvarade){
- if(f.status!=='forslag')return '';
- const las=obesvarade>0;
+ if(f.status!=='forslag')return PFO_LAST[f.status]?pfoZeusRad('<p class="dampad" role="status" data-pfo-last-lage>'+esc(PFO_LAST[f.status]+(f.status==='andring'?pfoAndraVantar(obesvarade):''))+'</p>'):'';
+ const hinder=pfoGodkannHinder(f,obesvarade);
  return pfoZeusRad('<p class="pfo-etikett">Ditt beslut · version '+esc(String(f.version))+'</p>'
-  +(las?'<p role="status" class="dampad">Svara på '+esc(String(obesvarade))+(obesvarade===1?' fråga':' frågor')+' ovan innan du kan godkänna.</p>':'')
+  +(hinder?'<p role="status" class="dampad">'+esc(hinder+(obesvarade>0?' Väljer du Ändra:'+pfoAndraVantar(obesvarade):''))+'</p>':'')
   +'<form class="pfo-form" data-pfo-form="beslut" data-pfo-forslag="'+esc(f.id)+'" data-pfo-version="'+esc(String(f.version))+'">'
   +'<label for="pfoKommentar-'+esc(f.id)+'">Vad ska ändras? (krävs för Ändra)</label><textarea id="pfoKommentar-'+esc(f.id)+'" rows="2" maxlength="1000"></textarea>'
-  +'<div class="pfo-knappar"><button class="knapp primar" type="submit" data-pfo-svar="godkann"'+(las||pfoUpptagen?' disabled':'')+'>Godkänn</button>'
+  +'<div class="pfo-knappar">'+(hinder?'':'<button class="knapp primar" type="submit" data-pfo-svar="godkann"'+(pfoUpptagen?' disabled':'')+'>Godkänn</button>')
   +'<button class="knapp" type="submit" data-pfo-svar="andra"'+(pfoUpptagen?' disabled':'')+'>Ändra</button>'
   +'<button class="knapp fara" type="submit" data-pfo-svar="nej"'+(pfoUpptagen?' disabled':'')+'>Nej</button></div></form>','pfo-vantar');
 }
@@ -141,11 +161,13 @@ function pfoForslagetHtml(f,panel){
   +'<p class="dampad">Kostnad: '+esc(kostnad)+' · tid: '+esc(f.tid_dagar!==null&&f.tid_dagar!==undefined?f.tid_dagar+' dagar':'–')+'</p>'
   +pfoPanelHtml(f,panel);
 }
-function pfoMockupHtml(f){
+// Finns produkten redan ska fliken visa den, inte säga att det saknas en mockup (Tobias 2026-12-22, Kommunradar).
+function pfoMockupHtml(f,url,okand){
  const ytor=pfoLista(f?.ytor);
  if(!ytor.length)return '<p class="tom">Inga ytor eller mockups i förslaget än. Designern lägger en mockup per yta.</p>';
  return '<ul class="pfo-ytor">'+ytor.map(y=>{const u=pfoHttps(y?.mockup);
-  return '<li><b>'+esc(y?.yta||'Yta')+'</b> '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Öppna mockupen →</a>':'<span class="dampad">ingen mockup än</span>')+'</li>';}).join('')
+  return '<li><b>'+esc(y?.yta||'Yta')+'</b> '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">Öppna mockupen →</a>':url&&/^\s*(hemsida|webbplats|startsida|sajt)/i.test(String(y?.yta||''))?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Finns redan: öppna sidan →</a>'
+   :'<span class="dampad">'+(url?'Zeus har ingen mockup och ingen adress. Finns den redan, skriv adressen i samtalet.':okand?'ingen mockup i förslaget. Produktens adress kunde inte läsas, så sidan kan finnas ändå.':'ingen mockup än')+'</span>')+'</li>';}).join('')
   +'</ul><p class="dampad">Kommentera direkt i mockupen; ändringar ber du om i samtalet.</p>';
 }
 function pfoBeslutListaHtml(d){
@@ -163,7 +185,7 @@ function pfoTeamHtml(f){
 }
 function pfoForhandHtml(d){
  const f=d.forslag.data?.[0];
- const inre={forslaget:()=>pfoForslagetHtml(f,d.panel),mockup:()=>pfoMockupHtml(f),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel));
+ const inre={forslaget:()=>pfoForslagetHtml(f,d.panel),mockup:()=>pfoMockupHtml(f,d.produktUrl,d.produktOkand),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel));
  return '<section class="kort pfo-forhand" aria-label="Förhandsvisning"><div class="pfo-flikar" role="tablist">'
   +PFO_FLIKAR.map(([id,namn])=>'<button type="button" role="tab" class="pfo-flik" data-pfo-flik="'+id+'" aria-selected="'+(pfoFlik===id)+'">'+esc(namn)+'</button>').join('')
   +'</div><div class="pfo-flikinnehall" role="tabpanel">'+inre()+'</div></section>';
@@ -196,7 +218,7 @@ function pfoAdress(){
 }
 async function vyProduktforslag(projekt){
  const vy=$('vy');
- if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a>.</div>';return;}
+ if(!(typeof projekt==='string'&&PFO_UUID_RE.test(projekt))){vy.innerHTML='<div class="tom">Välj ett projekt under <a href="#projekt">Projekt</a>.</div>';return;}
  const gen=++pfoGen,d=await pfoLas(projekt);
  if(gen!==pfoGen||!pfoVisasFor(projekt))return;
  const adress=pfoAdress();
@@ -240,6 +262,8 @@ async function pfoSkicka(form,knapp){
   if(adress&&(adress[1]!==pid||adress[2]!==form.dataset.pfoForslag))return;
   const id=form.dataset.pfoForslag,svar=knapp?.dataset?.pfoSvar,f=pfoData.forslag.data?.[0];
   if(!f||f.id!==id||String(f.version)!==form.dataset.pfoVersion||f.status!=='forslag'||!['godkann','andra','nej'].includes(svar))return;
+  const hinder=svar==='godkann'?pfoGodkannHinder(f,(pfoData.fragor.data||[]).filter(q=>typeof q.svar!=='string').length):'';
+  if(hinder){pfoSattMeddelande(pid,hinder);pfoRita();return;}
   if(svar==='andra'&&text.length<3){pfoSattMeddelande(pid,'Skriv vad som ska ändras (minst 3 tecken).');pfoRita();return;}
   const fraga={godkann:'Godkänna produktförslag version '+f.version+'?',andra:'Be Zeus ändra förslaget?',nej:'Säga nej till produktförslag version '+f.version+'?'}[svar];
   if(!confirm(fraga))return;

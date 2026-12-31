@@ -747,4 +747,13 @@ if __name__ == '__main__':
     if args.preflight:
         preflight(ROOT)
     else:
-        raise SystemExit(main())
+        try:
+            slutkod = main()
+        except Exception as exc:
+            # Jobbloggen är publik: ett ofångat fel visas med kodrader och feltyp, aldrig med meddelandet, som kan bära
+            # uppdragets text. Samma slutkod som ett ofångat undantag.
+            import sys
+            import traceback
+            print(''.join(traceback.format_tb(exc.__traceback__)) + type(exc).__name__, file=sys.stderr)
+            slutkod = 1
+        raise SystemExit(slutkod)

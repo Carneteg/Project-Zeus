@@ -24,7 +24,7 @@ import json
 import re
 from urllib.parse import quote
 
-from cloud import github_app
+from cloud import github_app, grund
 from cloud.preview_http import bounded_request
 
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
@@ -327,6 +327,9 @@ def oppna(org, slug, app_id, key_pem, *, request=bounded_request, token_fn=None,
                                                      repositories=[slug])
     try:
         token = token_fn()
+    except github_app.GitHubSvaradeInte:
+        # Ingen har nekat något, så ägaren ska inte få frågan om att installera appen.
+        raise RepoLasFel('natverk', 'GitHub svarade inte') from None
     except github_app.AppTokenError as e:
         kod = str(e)
         if kod in ('app_id', 'key', 'signature'):
@@ -373,7 +376,7 @@ def block(lasare=None, fel=None):
                 + (', trädet avkortat: läs varje befintlig sökväg du anger med repo_las, annars väntar delen'
                    if lasare.trunkerad else '') + '). Läs det med repo_lista och repo_las, '
                 'inte med fetch_url (repot är privat). Läs minst README eller motsvarande och de filer delarna '
-                'bygger på innan du föreslår sökvägar.' + regler)
+                'bygger på innan du föreslår sökvägar.' + regler + grund.planeringstext(lasare.sokvagar))
     return ('\n\n=== PROJEKTETS REPO (250) ===\nRepot gick inte att läsa: ' + str(getattr(fel, 'orsak', 'okänt fel'))
             + '. Zeus lagar åtkomsten i ett eget uppdrag. Gissa inga sökvägar: ge delar som behöver befintlig kod '
             '"kraver_kod": true (de väntar tills repot är läst och planeras då om mot koden) och lista det du '

@@ -161,4 +161,4 @@ def main(env=None, *, make_client=None):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    raise SystemExit(pp.kor_publikt(main))

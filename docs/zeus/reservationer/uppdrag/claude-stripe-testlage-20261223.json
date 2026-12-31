@@ -1,0 +1,16 @@
+{
+  "id": "claude-stripe-testlage-20261223",
+  "vad": "Edge Function stripe godtar molnets sb_secret-nyckel (samma regel som Växeln) och öppnar bara testläget: ägarens Ja på ett kort i Beslut (kategori stripe_testlage) bundet till projekt, Zeus sandlådekonto och miljön sandbox, en testnyckel (sk_/rk_test_) och samma Stripe-konto enligt Stripe själv. Skarpt läge har ingen väg. Hela kedjan provas med molnbyggarens riktiga anrop mot den riktiga funktionen och attrapper för Supabase och Stripe.",
+  "kedjesteg": "Teknisk rättning av betalvägen (Elpriskollen del 2 stoppad 401); ingen migration, inget i G0 utöver ägarkortet",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "supabase/functions/stripe/index.ts, supabase/functions/stripe/aktiveringssparr.ts, supabase/functions/_shared/exekverare.ts (ny), tests/test_aktiveringssparr.py, tests/test_stripe_kedja.py (ny), tests/stripe_kedja/attrapp.ts (ny), .github/workflows/kontrakt.yml, contracts/installningar.json, tests/test_contracts.py, docs/zeus/reservationer/uppdrag/claude-stripe-testlage-20261223.json (ny)",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, efter #1742, #1741 och #1745; driftsatt som Edge Function stripe; del 2 av Elpriskollens plan 18 körd om efter ägarens Ja för testläge.",
+  "beroenden": "Bygger vidare på Codex aktiveringsspärr (#1582, mergad 2026-12-19): matchar() och Bindning behålls, den hårdkodat obundna vägen ersätts av ägarens testlägesbeslut. Codex reservation codex-stripe-aktiveringssparr-20261214 står kvar som oppen trots merge.",
+  "kraver_tobias": "Drift: Tobias ja 2026-12-23 09:12 UTC (granskad, gröna prov, bara testläge). Ägarbeslutet för testläge trycker han själv i Beslut.",
+  "gren": "claude/stripe-testlage-505",
+  "lage": "PR #1747 mergad 2026-12-23 som d34df899 och driftsatt som Edge Function stripe version 7 (verify_jwt=false). Ägarens Ja för testläge i Beslut 2026-12-23. Molnbyggarens betallank-anrop gick igenom 14:10 UTC (Elpriskollen plan 21, PR 34 i projektrepot), och ett köp i Stripes testläge slutfördes 14:18 UTC.",
+  "pr": 1747
+}

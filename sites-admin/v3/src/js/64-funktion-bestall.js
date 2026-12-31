@@ -98,14 +98,14 @@ function fbInstTraffHtml(sok){
  const t=fbSokTraffar(sok);
  if(!t.length)return '';
  return '<section class="fk-bestall-traffar" aria-label="Funktionsbeställningar som matchar"><h3>Funktionsbeställningar · '+t.length+'</h3><ul>'
-  +t.map(r=>'<li><a href="#beslut" data-fb-ga="'+esc(r.id)+'">'+esc(fbText(r.vad))+'</a> <span class="dampad">· '+esc(FB_LAGE[r.lage]||fbText(r.lage))+' · Öppna i Beslut →</span></li>').join('')
+  +t.map(r=>'<li><a href="#bygguppdrag" data-fb-ga="'+esc(r.id)+'">'+esc(fbText(r.vad))+'</a> <span class="dampad">· '+esc(FB_LAGE[r.lage]||fbText(r.lage))+' · Öppna under Bygguppdrag →</span></li>').join('')
   +'</ul></section>';
 }
 
 function fbSektionHtml(){
  return '<section class="kort" id="fbSektion" aria-label="Beställ funktion">'
   +'<h2>Beställ funktion</h2>'
-  +'<p class="dampad">Beställ en ny Zeus-funktion. Raden sparas i beslutskön och följs till levererad. Texten sparas ordagrant.</p>'
+  +'<p class="dampad">Beställ en ny Zeus-funktion. Raden sparas här och följs till levererad. Texten sparas ordagrant.</p>'
   +'<div class="rad">'+(fbFormOppet?'':'<button type="button" class="primar" data-fb-oppna'+(fbUpptagen?' disabled':'')+'>Beställ funktion</button>')+'</div>'
   +fbFormHtml()
   +(fbMeddelande?'<p role="status">'+esc(fbMeddelande)+'</p>':'')
@@ -115,7 +115,7 @@ function fbSektionHtml(){
 }
 
 function fbPaBeslut(){
- return typeof aktuellRutt==='undefined'||!aktuellRutt||aktuellRutt.id==='beslut';
+ return typeof aktuellRutt==='undefined'||!aktuellRutt||['beslut','bygguppdrag'].includes(aktuellRutt.id);
 }
 // Rita bara i en faktiskt målad Beslut-vy (filter/#beslutStatus), aldrig över felRuta eller annan rutt.
 // Tål klientprov utan insertAdjacentHTML/querySelector (kontrakt.yml).

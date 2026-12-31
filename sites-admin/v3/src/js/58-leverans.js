@@ -69,7 +69,7 @@ function ritaForlopp(d){
  for(const r of synliga.slice(0,10)){
   const s=levSteg(r),klar=s>=LEV_STEG.length;
   h+='<li><b>'+esc(r.titel||'Beställning')+'</b><span class="dampad">'+esc(UTV_BEST_STATUS[r.status]||'Okänd status')+' · '+esc(klar?'Levererad':'Steg '+(s+1)+' av '+LEV_STEG.length+': '+LEV_STEG[s])+' · '+esc((r.ronder||0)+' / '+(r.ronder_max||'–')+' ronder')+' · '+kr(r.forbrukat_sek)+'</span>'
-   +(['vantar_godkannande','eskalerad','godkand'].includes(r.status)?'<a href="#beslut">Besluta i beslutskön →</a>':'')+'</li>';
+   +(['vantar_godkannande','eskalerad'].includes(r.status)?'<a href="#idag">Besluta på Idag →</a>':r.status==='godkand'&&aktuellRutt?.id!=='bygguppdrag'?'<a href="#bygguppdrag">Starta under Bygguppdrag →</a>':'')+'</li>';
  }
  return h+'</ul></section>';
 }
@@ -88,6 +88,16 @@ function ritaTidslogg(d){
   +'<span class="dampad" role="status" id="hemTidStatus">'+(hemTidOsaker?'Förra posten kunde inte bekräftas. Kontrollera listan först.':'')+'</span></div></form></details>';
  return h+'</section>';
 }
+// Själva skrivningen, delad av formuläret på Hem och Zeus (63e-zeus.js). false: utfallet är okänt, och inget nytt
+// försök går innan ägaren har kontrollerat (hemBestallOsaker). Den som anropar håller spärren hemUpptagen 'bestall' tills
+// det egna formuläret är omritat, så att samma beställning inte kan skickas två gånger.
+async function bestallningSkicka(args){
+ try{
+  const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
+  if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
+  return true;
+ }catch{hemBestallOsaker=true;return false;}
+}
 async function hemBestall(){
  const meddela=t=>{const s=$('hemBestallStatus');if(s)s.textContent=t;};
  if(hemBestallOsaker||hemUpptagen.has('bestall'))return false;
@@ -101,8 +111,7 @@ async function hemBestall(){
  if(!confirm('Beställ "'+args.p_titel+'" med '+valda.length+' expertgranskningar? Rådets utvärdering kostar mot Zeus budget. Inget bygge startar.'))return false;
  hemUpptagen.add('bestall');meddela('Skickar…');
  try{
-  const {data,error}=await sb.rpc('zeus_bestallning_skapa',args);
-  if(error||!schemaCheck(UTV_V3.skapaSvar,data))throw new Error();
+  if(!await bestallningSkicka(args))throw new Error();
   toast('Beställningen är skapad. Rådet utvärderar.');
   if(aktuellRutt?.id==='cockpit'){
    const form=$('hemBestallForm'),nu=[...(form?.querySelectorAll?.('input[name="skill"]:checked')||[])].map(x=>x.value);
@@ -152,7 +161,7 @@ function levBeslutKropp(r){
   return e?'<p class="dampad">'+esc(e.titel)+' · '+esc(UTV_ESK[e.kod]||e.kod)+'</p><div class="rad"><button type="button" data-lev-atgard="fortsatt" data-id="'+esc(e.eskalering_id)+'">Fortsätt enligt reglerna</button><button type="button" class="farlig" data-lev-atgard="esk-stoppa" data-id="'+esc(e.eskalering_id)+'">Stoppa</button></div>'
    :'<p class="dampad">Eskaleringen är inte längre öppen. Uppdatera sidan.</p>';
  }
- if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="farlig" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
+ if(r.kalla==='godkannande')return '<div class="rad"><button type="button" class="ja" data-lev-godk="approved" data-id="'+esc(r.id)+'">Godkänn</button><button type="button" class="nej" data-lev-godk="rejected" data-id="'+esc(r.id)+'">Avslå</button></div>';
  return null;
 }
 // Beställningar som inte står i kön (godkända, bygge, utvärdering, eskalerade): starta, återkalla, stoppa.
@@ -162,6 +171,11 @@ function ritaLevBestallningar(){
  const rader=levData.bestallning.data.filter(r=>!['stoppad','levererad','vantar_godkannande'].includes(r.status));
  return h+(rader.length?rader.map(r=>utvBestallningKort(r,'lev')).join(''):'<p class="dampad">Inga andra pågående beställningar.</p>')+'</section>';
 }
+// Själva skrivningen, delad med Idag (66a-idag-beslut.js): bara ett godkännande som fortfarande väntar ändras.
+async function levGodkSkicka(id,status){
+ const {data,error}=await sb.from('agent_approvals').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,status');
+ return !error&&Array.isArray(data)&&data.length===1&&data[0].id===id&&data[0].status===status;
+}
 async function levGodkannande(id,status){
  const meddela=t=>{const s=$('beslutStatus');if(s)s.textContent=t;};
  const r=beslutRader.find(x=>x.kalla==='godkannande'&&x.id===id);
@@ -169,22 +183,21 @@ async function levGodkannande(id,status){
  if(!confirm((status==='approved'?'Godkänna':'Avslå')+' "'+r.rubrik+'"?'))return false;
  hemUpptagen.add('godk:'+id);meddela('Sparar…');
  try{
-  const {data,error}=await sb.from('agent_approvals').update({status,decided_at:new Date().toISOString()}).eq('id',id).eq('status','pending').select('id,status');
-  if(error||!Array.isArray(data)||data.length!==1||data[0].id!==id||data[0].status!==status)throw new Error();
-  toast(status==='approved'?'Godkänt.':'Avslaget.');await vyBeslut();return true;
+  if(!await levGodkSkicka(id,status))throw new Error();
+  toast(status==='approved'?'Godkänt.':'Avslaget.');await beslutLasOm();return true;
  }catch{meddela('Beslutet kunde inte bekräftas. Uppdatera sidan och kontrollera kön.');return false;}
  finally{hemUpptagen.delete('godk:'+id);}
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest?.('[data-lev-atgard],[data-lev-godk],[data-hem-kontrollerat]');if(!t)return;
  if(t.dataset.levGodk)levGodkannande(t.dataset.id,t.dataset.levGodk);
- else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,vyBeslut,'beslutStatus');
- else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();}}
+ else if(t.dataset.levAtgard)utvAtgard(t.dataset.levAtgard,t.dataset.id,levData,beslutLasOm,'beslutStatus');
+ else if(t.dataset.hemKontrollerat==='bestall'){if(confirm('Har du kontrollerat förloppet? Ett nytt försök kan skapa en beställning till.')){hemBestallOsaker=false;if(aktuellRutt?.id==='cockpit')vyCockpit();else if(aktuellRutt?.id==='hem')vyHem();else if(aktuellRutt?.id==='zeus-nu')znFormRita('[data-zn-expert]');}}
  else if(t.dataset.hemKontrollerat==='tid'){if(confirm('Har du kontrollerat om posten redan finns i tidsloggen?')){hemTidOsaker=false;vyHem();}}
 });
 document.addEventListener('submit',e=>{
  const f=e.target;if(!f)return;
  if(f.id==='hemBestallForm'){e.preventDefault();hemBestall();}
  else if(f.id==='hemTidForm'){e.preventDefault();hemLoggaTid();}
- else if(f.dataset?.levForm){e.preventDefault();utvFormular(f,levData,vyBeslut,'beslutStatus');}
+ else if(f.dataset?.levForm){e.preventDefault();utvFormular(f,levData,beslutLasOm,'beslutStatus');}
 });

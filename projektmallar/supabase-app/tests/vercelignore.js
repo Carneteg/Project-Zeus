@@ -5,6 +5,18 @@ export const KATALOG = Symbol('katalog');
 export const LANK = Symbol('länk');
 const lacker = (namn) => /^\.|^package.*\.json$|[*?[\\]/i.test(namn) || STYRFILER.includes(namn.toLowerCase());
 
+// Med ett byggskript serverar Vercel bara byggets utdatamapp. Då får paketlistan släppas ut: bara i roten, bara de två
+// namnen, och inte om vercel.json byter bygge eller utdatamapp.
+const paketFar = (namn, las) => {
+  if (namn !== 'package.json' && namn !== 'package-lock.json') return false;
+  if (['vercel.ts', 'vercel.mts', 'vercel.js', 'vercel.mjs', 'vercel.cjs', 'vercel.toml', 'now.json'].some((f) => las(f) !== null)) return false;
+  try {
+    const v = JSON.parse(las('vercel.json') ?? '{}');
+    return typeof las(namn) === 'string' && !!JSON.parse(las('package.json')).scripts.build.trim()
+      && !['outputDirectory', 'buildCommand', 'builds'].some((k) => k in v);
+  } catch { return false; }
+};
+
 const lokal = (ref) => {
   const r = ref.trim().split(/[#?]/)[0];
   return !r || /^[a-z][\w+.-]*:|^\/\//i.test(r) ? null : r.replace(/^(\.?\/)+/, '');
@@ -66,7 +78,7 @@ export function granska(repo) {
     // Också bortkommenterat: Vercel kan läsa raden annorlunda.
     for (const [, namn] of rad.matchAll(/!\s*\/?([^\s#]+)/g)) {
       const n = namn.replace(/\/+$/, '');
-      if (lacker(n.split('/')[0]) || lacker(n)) fel.push(`släpper ut ${n}`);
+      if ((lacker(n.split('/')[0]) || lacker(n)) && !paketFar(n, lasFil)) fel.push(`släpper ut ${n}`);
       else if (rad[0] === '!') {
         ut.push(n.toLowerCase());
         for (const e of repo.lista('').filter((e) => e.toLowerCase() === n.toLowerCase())) {

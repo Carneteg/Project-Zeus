@@ -2,11 +2,13 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -87,6 +89,107 @@ class Ordern(unittest.TestCase):
         self.assertIn('Minsta sida', t)
         self.assertIn('- CI grön', t)
         self.assertIn('`src/*`', t)
+
+    def test_order_md_har_publiceringskontrollens_matt(self):
+        # Pant del 9 (2026-12-26): ordern sade bara "K1 stoppar publicering. målytor", och byggaren gissade fel.
+        o = {**order(), 'sokvagar': ['api/x.js'], 'mal': 'Ett api.'}
+        self.assertNotIn('Publiceringskontrollen (K1)', pb.order_md(o))
+        for andring in ({'mal': 'Ett api. K1 stoppar publicering. målytor'}, {'sokvagar': ['om.html']},
+                        {'sokvagar': ['public/*']}):
+            t = pb.order_md({**o, **andring})
+            self.assertIn('Publiceringskontrollen (K1)', t)
+            self.assertIn('minst 24 px brett och 24 px högt', t)
+
+    def test_matten_ar_publiceringskontrollens_egna(self):
+        k1 = (Path(__file__).resolve().parents[1] / 'scripts' / 'publiceringsgrind.py').read_text(encoding='utf-8')
+        for namn, _ in pb.K1_MATT:
+            self.assertIn(f"'{namn}'", k1)
+        for matt in ('r.width < 24 || r.height < 24', '<4.5', '390', '1440'):
+            self.assertIn(matt, k1)
+
+    def test_ordern_sager_vad_publiceringspaketet_kraver(self):
+        # Pant del 10 (2026-12-26): två försök föll på krav som ordern inte nämnde. Byggaren gissade adressen, saknade
+        # permissions-policy och skrev avsändaren utan data-avsandare.
+        with mock.patch.dict(os.environ, {'ZEUS_AVSANDARE': 'Provfirman'}, clear=True):
+            t = pb.order_md(order(sokvagar=['om.html', 'vercel.json'], _k1_paket=True))
+        bas = 'https://zeus-polymorphic.vercel.app'
+        for krav in ('`permissions-policy`', "`frame-ancestors 'none'`", '`"source": "/(.*)"`', '`data-avsandare`', '`Provfirman`',
+                     f'börjar med `{bas}/`', f'`<loc>{bas}/</loc>`', f'`<loc>{bas}/om</loc>`', '`{"kallor": []}`'):
+            self.assertIn(krav, t)
+        for trasig in ('inte json', '[]', 'null', '"x"', '{"polymorphic": null}', '{"polymorphic": [1]}',
+                       '{"polymorphic": {"avsandare": null}}'):
+            with self.subTest(trasig), mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': trasig}, clear=True):
+                self.assertIn('exakt avsändarens namn', pb.order_md(order(_k1_paket=True)))
+        # Utan flaggan (import, självbygge) skrivs ingen gissad adress.
+        self.assertNotIn(bas, pb.order_md(order()))
+
+    def test_ordern_namner_varje_fel_som_kontrollen_kan_ge(self):
+        from cloud import projektpr as pp
+        kalla = (ROOT / 'scripts' / 'publiceringsgrind.py').read_text(encoding='utf-8')
+        fel = set(re.findall(r"fel\.(?:add|push)\('([^']+)'", kalla)) | {'enhet', 'referens', 'källangivelse', 'datafärskhet'}
+        fel |= {n.split(' /')[0] for n in pp.K1_PAKETFEL} | set(pp.K1_SIDBUNDNA)
+        self.assertGreater(len(fel), 25)
+        # Bara ägaren kan ge det här, eller så prövas det inte i en del (K1_SLUTFEL). 404-prov gäller bara den publika sidan.
+        agaren = {'DPIA', 'S11', 'projektklass eller skuggläge', '404-prov', 'länkens ägare eller svar', 'strategi ',
+                  *pp.K1_SLUTFEL}
+        handel = kalla[kalla.index('handel = fel if'):kalla.index("if kravnamn == 'erbjudande'")]
+        handelsfel = set(re.findall(r"\('([^']+)',\s*r?'", handel))
+        self.assertEqual(len(handelsfel), 4)
+        fel |= handelsfel
+        text = pb.k1_md('polymorphic')
+        namn = {n for n, _ in (*pb.K1_MATT, *pb.k1_paket('polymorphic'))} | {'startsida', 'standardsida', 'datakallor.json'}
+        self.assertEqual({f for f in fel - agaren if f.strip() not in namn and f'`{f}`' not in text}, set())
+        for rubrik in pb.k1.RUBRIKER:
+            self.assertIn(f'`{rubrik}`', text)
+        # Värdena som ordern anger är de som kontrollen läser. Ändras kontrollen ska ordertexten ändras med den.
+        for uttryck in ("rad['source'] == '/(.*)'", "!= 'nosniff'", "frame-ancestors 'none'", "k['maxalder_timmar'] > 0",
+                        "b'user-agent:'", "b'<urlset'", "konfig.get('cleanUrls')", 'footer [data-avsandare]', 'if antal > 3:',
+                        r'avregistrera|unsubscribe|checkout|betal', r'inaktuell|säsongsläge|\d+ (?:timmar|dagar) (?:gammal|sedan)',
+                        "p['tid'][:10] not in rad", r'köp|beställ|erbjudande|prenumerera', r'inga?|ingen|inget|saknas|inte',
+                        "'meta[name=description]','link[rel=canonical]','link[rel~=icon]'",
+                        "['title','image','description','url','type']", 'cm|mm|°C|kWh|öre/kWh|kr/kWh|°|m/s',
+                        'badprov|mätvärde|spotpris', "meta'][2].startswith(bas + '/')", "meta'][5].startswith(bas + '/')"):
+            self.assertIn(uttryck, kalla)
+        self.assertIs(pp.produktionsadress, pb.produktionsadress)
+
+    def test_matvarde_enligt_ordern_klarar_kontrollen(self):
+        from datetime import datetime, timezone
+        nu = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+        kallor = [{'kalla': 'Mätkällan', 'licens': 'CC0', 'maxalder_timmar': 24, 'kallangivelse': True}]
+
+        def fel(tid, slut):
+            rad = 'Mätkällan: 18 °C vid ytan, ' + slut
+            punkt = {'kalla': 'Mätkällan', 'enhet': '°C', 'referens': 'vid ytan', 'tid': tid, 'text': rad}
+            return pb.k1.datafel(rad + ' Licens CC0', [punkt], kallor, nu)
+        self.assertEqual(fel('2026-12-26T09:00:00+01:00', '2026-12-26.'), set())
+        self.assertEqual(fel('2026-12-20T09:00:00+01:00', '2026-12-20, inaktuell.'), set())
+        for tid, slut in (('2026-12-26T09:00:00', '2026-12-26.'), ('2026-12-26T09:00:00+01:00', '26 december 2026.'),
+                          ('2026-12-20T09:00:00+01:00', '2026-12-20.'), ('2026-12-27T09:00:00+01:00', '2026-12-27.')):
+            with self.subTest(tid=tid, slut=slut):
+                self.assertEqual(fel(tid, slut), {'datafärskhet'})
+        with mock.patch.dict(os.environ, {'ZEUS_STRATEGIER_JSON': json.dumps(
+                {'polymorphic': {'mottagare': ['https://exempel.se/anmal']}})}, clear=True):
+            text = pb.k1_md('polymorphic')
+        self.assertIn('(`https://exempel.se/anmal`)', text)
+        self.assertIn('Betallänken från verktyget `betallank` är godkänd', text)
+
+    def test_en_sida_som_foljer_ordern_klarar_kontrollen(self):
+        bas = pb.produktionsadress('polymorphic')
+        rubriker = {'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer',
+                    'permissions-policy': 'camera=()', 'x-content-type-options': 'nosniff'}
+        with tempfile.TemporaryDirectory() as tmp:
+            rot = Path(tmp).resolve()
+            (rot / 'vercel.json').write_text(json.dumps({'cleanUrls': True, 'headers': [
+                {'source': '/(.*)', 'headers': [{'key': k, 'value': v} for k, v in rubriker.items()]}]}))
+            (rot / 'ikon.svg').write_text('<svg/>')
+            las = lambda url: pb.k1.byggd(rot)(url)  # noqa: E731
+            sida = {'html': '<html></html>', 'text': 'Om', 'avsandare': 'Provfirman', 'epost': False, 'integritet': True,
+                    'h1': 'Om tjänsten', 'formular': [], 'lankar': [], 'loften': [],
+                    'meta': ['T', 'B', f'{bas}/om', '/ikon.svg', 'T', f'{bas}/ikon.svg', 'B', f'{bas}/om', 'website']}
+            krav = {'avsandare': 'Provfirman', 'namn': 'Polymorphic'}
+            self.assertEqual(pb.k1.innehall(sida, krav, bas, las), set())
+            fel_adress = [m.replace('zeus-', '') for m in sida['meta']]
+            self.assertIn('canonical eller delningsbild', pb.k1.innehall({**sida, 'meta': fel_adress}, krav, bas, las))
 
     def test_order_md_klarar_projektmallens_prov(self):
         # projektmall/tests/gemensam.test.js ("ORDER.md nämner Zeus-formen Får ändras") körs i varje projektrepo
@@ -299,6 +402,54 @@ class Byggaren(unittest.TestCase):
         self.assertIn('klipptes', svar['content'])
         self.assertEqual(self.ws.read('index.html'), '<h1>Hej</h1>')
 
+    def test_edit_file_andrar_bara_det_angivna(self):
+        self.ws.write('index.html', 'rad 1\r\nrad 2 å\r\nrad 3\r\n')
+        kor = lambda **a: pb.utfor(self.ws, 'edit_file', {'sokvag': 'index.html', **a})[0]
+        self.assertIn('ändrade filen', kor(gammal='rad 2 å', ny='rad två \\1'))
+        self.assertIn('ändrade filen', kor(ny='rad 4\r\n'))
+        self.assertIn('ändrade filen', kor(gammal='rad 3\r\n', ny=''))
+        ratt = 'rad 1\r\nrad två \\1\r\nrad 4\r\n'
+        self.assertEqual(Path(self.tmp.name, 'index.html').read_bytes().decode(), ratt)
+        # Ett fel ändrar ingenting och säger vad som är fel.
+        for a, orsak in (({'gammal': 'rad', 'ny': 'x'}, 'finns 3 gånger'), ({'gammal': 'saknas', 'ny': 'x'}, 'finns inte'),
+                         ({}, 'ska vara text'), ({'ny': ''}, 'ny saknas'), ({'gammal': 1, 'ny': 'x'}, 'ska vara text'),
+                         ({'gammal': '', 'ny': 'x'}, 'gammal är tom')):
+            with self.subTest(a=a):
+                svar = kor(**a)
+                self.assertTrue(svar.startswith('nekad: '))
+                self.assertIn(orsak, svar)
+        self.assertEqual(Path(self.tmp.name, 'index.html').read_bytes().decode(), ratt)
+
+    def test_edit_file_har_samma_granser_som_write_file(self):
+        rot = Path(self.tmp.name)
+        (rot / 'app.js').write_text('a')                      # utanför orderns sökvägar
+        (rot / 'ORDER.md').write_text('a')
+        (rot / 'bild').write_bytes(b'a\xff')
+        (rot / 'mapp').mkdir()
+        (rot / 'lank').symlink_to(rot / 'app.js')
+        self.ws.sokvagar += ['bild', 'lank', 'mapp', 'ORDER.md']
+        self.ws.write('index.html', 'a' * (pb.MAX_FIL - 1))
+        for sokvag, orsak in (('app.js', 'utanför'), ('ORDER.md', 'utanför'), ('bild', 'UTF-8'), ('mapp', 'vanlig fil'), ('lank', 'symlänk'),
+                              ('../x', 'lämnar'), ('saknas.html', 'finns inte'), ('index.html', 'för stort')):
+            with self.subTest(sokvag=sokvag):
+                svar = pb.utfor(self.ws, 'edit_file', {'sokvag': sokvag, 'ny': 'bb'})[0]
+                self.assertTrue(svar.startswith('nekad: '))
+                self.assertIn(orsak, svar)
+        self.assertEqual((rot / 'app.js').read_text(), 'a')
+        self.assertEqual((rot / 'bild').read_bytes(), b'a\xff')
+
+    def test_stor_fil_i_delar_och_journal_med_edit_file(self):
+        v = FakeVaxel([[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>\n')],
+                       [tool('edit_file', 2, sokvag='index.html', ny='<p>Del två</p>\n')],
+                       [tool('write_file', 3, sokvag=pb.JOURNAL, innehall='# Byggjournal\n')],
+                       [tool('edit_file', 4, sokvag=pb.JOURNAL, ny='\n## Del 1: Skelett\nByggt.\n'),
+                        tool('klar', 5, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None)
+        self.assertTrue(u['klar'])
+        self.assertEqual(self.ws.read('index.html'), '<h1>Hej</h1>\n<p>Del två</p>\n')
+        self.assertIn('edit_file', v.anrop[0]['system'][0]['text'])
+        self.assertIn('edit_file', pb.AVKLIPPT)
+
     def test_avklippt_tre_ganger_stoppar(self):
         class Klipp(FakeVaxel):
             def create(self, **req):
@@ -489,6 +640,69 @@ class Byggaren(unittest.TestCase):
                     provkontroll=lambda: anrop.append(1) or 'rött')
         self.assertTrue(u['klar'])
         self.assertEqual(anrop, [])
+
+    def test_h2_sent_klar_provas_och_kan_rattas(self):
+        # Pant del 11 (2026-12-26): klar efter 7–13 av 15 minuter prövades aldrig, och röda kravprov stoppade ordern.
+        klocka = [0]
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        utfall = ['kravprov: orderns krav går inte igenom: K1', None]
+
+        def prova():
+            klocka[0] += 10
+            return utfall.pop(0)
+
+        def nu():
+            return klocka[0]
+        create = v.create
+
+        def langsam(**kw):
+            klocka[0] = max(klocka[0], 700)
+            return create(**kw)
+        v.create = langsam
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=900, now=nu, provkontroll=prova)
+        self.assertTrue(u['klar'])
+        self.assertEqual((u['prov_nekad'], utfall), (1, []))
+
+    def test_domarens_tid_raknas_inte_mot_byggtaket(self):
+        # Med 800 s väntan på domaren av 900 hade byggaren annars aldrig hunnit rätta.
+        klocka, dom, utfall = [0], [0], ['kravprov: K1', None]
+
+        def prova():
+            klocka[0] += 810
+            dom[0] += 800
+            return utfall.pop(0)
+        prova.vantetid = lambda: (dom[0], dom[0])
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, tak={'sek': 5, 'min': 15, 'steg': 9}, now=lambda: klocka[0], provkontroll=prova)
+        self.assertEqual((u['klar'], u['prov_nekad'], utfall, u.get('prov_rott')), (True, 1, [], None))
+
+    def test_nasta_klar_provas_efter_en_lang_dom_som_inte_far_forlanga_bygget(self):
+        # 600 s dom av 900 lämnar 290 s: för lite för en lika lång omgång till, men provet utan domare tar bara 10 s.
+        klocka, dom, utfall = [0], [0], ['kravprov: K1', None]
+
+        def prova():
+            klocka[0] += 10
+            if len(utfall) == 2:
+                klocka[0] += 600
+                dom[0] += 600
+            return utfall.pop(0)
+        prova.vantetid = lambda: (dom[0], 0)
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=900, now=lambda: klocka[0], provkontroll=prova)
+        self.assertEqual((u['klar'], u['prov_nekad'], utfall, u.get('prov_rott')), (True, 1, [], None))
+
+    def test_h2_langsamma_prov_kors_inte_om_nar_tiden_inte_racker(self):
+        # En långsam provkörning får inte upprepas tills molnjobbets tidsgräns fäller bygget.
+        klocka, anrop = [0], []
+
+        def prova():
+            klocka[0] += 400  # 500 s återstår: längre än en omgång men kortare än två
+            anrop.append(1)
+            return 'npm test: slutkod None'
+        v = FakeVaxel([[journal(1), tool('klar', 2, sammanfattning='klart')], [tool('klar', 3, sammanfattning='klart')]])
+        u = pb.bygg(order(), v, self.ws, sandbox=None, deadline_s=900, now=lambda: klocka[0], provkontroll=prova)
+        self.assertTrue(u['klar'])
+        self.assertEqual(len(anrop), 1)
 
     def test_h2_npm_prov_tal_trasig_package_json(self):
         sb = lambda root, cmd, **kw: self.fail('ska inte köras')

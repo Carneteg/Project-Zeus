@@ -62,6 +62,7 @@ for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
   grep -q "^supabase/migrations/$m.sql\$" "$TMP/ordning" || fel "basen saknar $m"
 done
 while read -r f; do
+  case "$f" in */518_insamling.sql|*/519_nattprov.sql) continue ;; esac
   # 474 ligger redan i basen. Behåll ordinarie kedja med 456 och pröva
   # också 464 utan 456 både före och efter 472–473 i en kastbar kopia.
   case "$f" in
@@ -84,6 +85,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
+  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/514_*|*/515_*|*/517_*|*/520_*|*/521_*|*/523_*|*/524_*|*/527_*|*/533_*|*/531_*|*/532_*|*/534_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -92,6 +94,8 @@ while read -r f; do
 done <"$TMP/ordning"
 $Q -d "$DB" -f "$DIR/projektstart_481.sql" || fel "G-S 481"
 $Q -d "$DB" -f "$DIR/k1_overifierad_485.sql" || fel "K1 485"
+$Q -d "$DB" -f "$DIR/beslutsko_forslag_499.sql" || fel "Beslutskö 499"
+$Q -d "$DB" -f "$DIR/byggorder_utan_kort_501.sql" || fel "Byggorder utan kort 501"
 $Q -d "$DB" -f "$DIR/flodesprov_planerare_489.sql" || fel "Flödesprov 489"
 PGDATABASE="$DB" sh "$DIR/panel_470.sh" || fel "P1 469–470"
 $Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"
@@ -102,6 +106,71 @@ echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(
 $Q -d "$DB" -f "$DIR/inget_fastnar_476.sql" || fel "L1.0 476"
 $Q -d "$DB" -f "$DIR/leveranskvittens_475.sql" || fel "V3 475"
 $Q -d "$DB" -f "$DIR/sandlada_492.sql" || fel "Sandlåda 492"
+$Q -d "$DB" -f "$DIR/tekniskt_hos_zeus_497.sql" || fel "Tekniskt hos Zeus 497"
+$Q -d "$DB" -f "$DIR/natt_506.sql" || fel "Felutredning och nattprov 506"
+mig "$DB" "$REPO"/supabase/migrations/506_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '506 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/marknadsutkast_504.sql" || fel "Internt marknadsutkast 504"
+mig "$DB" "$REPO"/supabase/migrations/504_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '504 gick inte att köra efter 506'; }
+$Q -d "$DB" -f "$DIR/githubvakt_507.sql" || fel "GitHub-vaktens gräns 507"
+mig "$DB" "$REPO"/supabase/migrations/507_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '507 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/stillestand_511.sql" || fel "Stilleståndslarmen 511"
+mig "$DB" "$REPO"/supabase/migrations/511_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '511 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/hela_gapet_512.sql" || fel "Hela gapet 512"
+mig "$DB" "$REPO"/supabase/migrations/512_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '512 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/granskningens_utfall_508.sql" || fel "Granskningens utfall 508"
+mig "$DB" "$REPO"/supabase/migrations/508_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '508 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/omstart_513.sql" || fel "Omstart av stoppad del 513"
+mig "$DB" "$REPO"/supabase/migrations/513_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '513 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/omstart_k1_515.sql" || fel "Omstart efter K1 515"
+mig "$DB" "$REPO"/supabase/migrations/515_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '515 gick inte att köra i basen'; }
+# M3 läser 510 och uppdaterar de källkontroller som 506 satte.
+m516="$REPO/supabase/migrations/516_planeringsrad.sql"
+a516="$REPO/supabase/rollback/516_planeringsrad.sql"
+$Q -1 -d "$DB" -f "$m516" || fel "Installation 516"
+$Q -d "$DB" -f "$DIR/planeringsrad_516.sql" || fel "Planeringsråd 516"
+$Q -1 -d "$DB" -f "$a516" || fel "Återställning 516"
+$Q -1 -d "$DB" -f "$m516" || fel "Ominstallation 516"
+$Q -d "$DB" -f "$DIR/slutrelease_517.sql" || fel "Slutreleasen 517"
+mig "$DB" "$REPO"/supabase/migrations/517_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '517 gick inte att köra i basen'; }
+# 520 lägger planeringen på Fable och räknar den i 428:s pottar.
+m520="$REPO/supabase/migrations/520_planering_med_fable.sql"
+a520="$REPO/supabase/rollback/520_planering_med_fable.sql"
+pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d' >"$TMP/fore520"
+$Q -1 -d "$DB" -f "$m520" || fel "Installation 520"
+$Q -d "$DB" -f "$DIR/planering_fable_520.sql" || fel "Planering med Fable 520"
+$Q -1 -d "$DB" -f "$a520" || fel "Återställning 520"
+pg_dump --schema-only --no-owner -d "$DB" | sed '/^\\restrict /d; /^\\unrestrict /d' | cmp -s - "$TMP/fore520" || fel "520: återställningen gav inte före-läget"
+$Q -1 -d "$DB" -f "$m520" || fel "Ominstallation 520"
+$Q -d "$DB" -f "$DIR/provarloop_514.sql" || fel "Provarloopen 514"
+mig "$DB" "$REPO"/supabase/migrations/514_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '514 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/qa_530.sql" || fel "QA efter merge 530"
+$Q -d "$DB" -f "$DIR/sjalvstart_521.sql" || fel "Zeus startar om en stoppad del 521"
+kopia "$DB" "${DB}_521"
+sh "$DIR/sjalvstart_samtidigt_521.sh" "${DB}_521" || fel "Samtidigt svar från ägaren 521"
+mig "$DB" "$REPO"/supabase/migrations/521_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '521 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/provarstopp_523.sql" || fel "Provarens stopp 523"
+mig "$DB" "$REPO"/supabase/migrations/523_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '523 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/planerarens_krav_524.sql" || fel "Planerarens krav 524"
+mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '524 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/planja_bara_agaren_527.sql" || fel "Plan-ja bara av ägaren 527"
+mig "$DB" "$REPO"/supabase/migrations/527_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '527 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/nattprov_519.sql" || fel "Nattprov 519"
+mig "$DB" "$REPO"/supabase/migrations/519_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '519 gick inte att köra i basen'; }
+m518="$REPO/supabase/migrations/518_insamling.sql"
+a518="$REPO/supabase/rollback/518_insamling.sql"
+$Q -1 -d "$DB" -f "$m518" || fel "Installation 518"
+$Q -d "$DB" -f "$DIR/insamling_518.sql" || fel "Insamling 518 och planeringsmål 516"
+$Q -1 -d "$DB" -f "$a518" || fel "Återställning 518"
+$Q -d "$DB" -f "$DIR/planeringsrad_516.sql" || fel "Planeringsråd efter återställning av 518"
+$Q -1 -d "$DB" -f "$m518" || fel "Ominstallation 518"
+$Q -d "$DB" -f "$DIR/granskat_racker_533.sql" || fel "Granskat räcker 533"
+mig "$DB" "$REPO"/supabase/migrations/533_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '533 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/support_privat_prov_531.sql" || fel "Privat supportprov 531"
+mig "$DB" "$REPO"/supabase/migrations/531_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '531 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/farre_onodiga_fragor_532.sql" || fel "Färre onödiga frågor 532"
+mig "$DB" "$REPO"/supabase/migrations/532_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '532 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/omplanering_rad_534.sql" || fel "Omplanering med råd 534"
+mig "$DB" "$REPO"/supabase/migrations/534_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '534 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")
 echo "X7: fall 1 $LAGE"
 

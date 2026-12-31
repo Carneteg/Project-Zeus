@@ -83,7 +83,7 @@ function ktDag(t){const d=Date.parse(t||'');return Number.isFinite(d)?'den '+new
 // zeus_agent_pr, med ägarens session (RLS is_admin). Går det inte att läsa blir kortet ändå begripligt, bara utan titel.
 async function ktLasOverlamning(rader){
  const ref=new Map();
- for(const a of rader||[]){const m=/^overlamning476:([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
+ for(const a of rader||[]){const m=/^overlamning476:(?:merge:)?([0-9a-f-]{36})$/i.exec(kt(a&&a.bunt));if(m)ref.set(a.id,m[1]);}
  if(!ref.size)return;
  try{
   const {data:ar,error}=await sb.from('zeus_arende').select('id,rubrik,pr_nummer,gren_476,skrivare_476,senast_sedd_at').in('id',[...new Set(ref.values())]);
@@ -100,6 +100,20 @@ function ktTyp(r,a){
  const rub=kt(a&&a.rubrik)||kt(r.rubrik),bunt=kt(a&&a.bunt),av=kt(a&&a.fragat_av),fk=kt(a&&a.forklaring)||kt(r.beskrivning);
  const vj=kt(a&&a.vid_ja),vn=kt(a&&a.vid_nej),rek=kt(a&&a.rekommendation),p=ktProjekt(r);
  let m;
+ // Produktförslag (431): vad Zeus vill bygga, före byggplanen.
+ if(r.kalla==='produktforslag')return {typ:'produktforslag',rubrik:ktMedProjekt(p,'Ska Zeus bygga så här?'),varfor:fk,rek:'',ja:'',nej:''};
+ // 497: databasens kort säger själv vad som har hänt, vad det påverkar, vad Zeus rekommenderar och vad ett ja startar.
+ if(/^(utredning269|overlamning476):/.test(bunt)&&/^Zeus lägger (ärendet|arbetet) hos /.test(vj)){
+  const o=(a&&a._overlamning)||{},paverkan=ktStada(kt(a&&a.risk)),svar={rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
+  if(bunt.startsWith('overlamning476:')){
+   const vad=o.titel?'”'+ktKortTitel(ktPrTitel(o.titel))+'”':'en ändring i Zeus';
+   if(/^Lägg in en godkänd ändring:/.test(kt(a&&a.rubrik)))return {typ:'overlamning',rubrik:'Lägg in en godkänd ändring: '+vad,
+    varfor:'Ändringen är granskad och godkänd, men bara du får lägga in den.'+(o.pr?' Den finns på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
+   return {typ:'overlamning',rubrik:'Tre granskningar utan godkännande: '+vad,
+    varfor:'Din regel är att du då avgör om arbetet ska fortsätta.'+(o.pr?' Skälen står på GitHub (länken finns under Detaljer).':'')+(paverkan?' '+paverkan:''),...svar};
+  }
+  return {typ:'utredning',rubrik:ktMedProjekt(p,ktStada(rub)),varfor:ktStada(fk+(paverkan?' '+paverkan:'')),...svar};
+ }
  // Överlämningsvakten (476): en överlämnad PR eller uppgift har stått still, eller driftansvarig (OM) har inte kvitterat den.
  // Databasens kort säger bara "Ärende <id>", så PR-titeln, vem som lämnade över och sedan när läses ur ärendet
  // (ktLasOverlamning, ägarens session). Ingenting läser svaret: Ja och Nej stänger bara kortet.
@@ -118,7 +132,7 @@ function ktTyp(r,a){
  if((m=/^Skyddad merge: #(\d+)\s+(.*)$/s.exec(rub))){
   const titel=ktPrTitel(m[2]),risk=(/riskklass\s+(\w+)/i.exec(fk)||[])[1]||'',regler=/^Zeus regler|^Tillstånd/.test(titel);
   const vantarKvalitet=/väntar på giltigt kvalitetsbevis/i.test(vj);
-  return {typ:'skyddad',rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
+  return {typ:'skyddad',titel,vantarKvalitet,rubrik:'Godkänn ändring i Zeus – '+titel.replace(/^Zeus regler: /,'regler: '),
    varfor:regler?'Ändringen rör Zeus regler, och sådana får bara ändras med ditt ja.':risk==='kritisk'?'Ändringen räknas som hög risk, så den får bara gå in med ditt ja.':'Den här ändringen får bara gå in med ditt ja.',
    // Databasens rekommendation är neutral (läs och avgör själv), så klartexten är det också.
    rek:vantarKvalitet?'Läs vad ändringen gör och svara. Lägg inte in den förrän Kommandobryggan visar att den är provad.':'Läs vad ändringen gör och svara Ja om du godkänner den.',
@@ -202,6 +216,8 @@ function ktTyp(r,a){
  if(bunt.startsWith('baslinjehinder270:')&&(m=/^Baslinjerapport saknas:\s*(.*)$/s.exec(rub)))return {typ:'baslinjehinder',rubrik:ktStada(m[1])+': Zeus bild av projektet saknas',
   varfor:'Förra läsningen av projektet sparades aldrig, så projektet står still.',rek:'Ja – låt Zeus läsa projektet igen.',
   ja:'Zeus läser projektet igen. Du får sedan godkänna den nya bilden för sig.',nej:'Ingen ny läsning. Projektet står kvar stilla.'};
+ // Driftfrågan (scripts/agent_aktivitet.py): texten är redan skriven i vardagsord och visas som den är.
+ if(av==='driftfraga')return {typ:'drift',rubrik:rub,varfor:fk,rek:kt(rek),ja:kt(vj),nej:kt(vn)};
  // Merge och drift som någon har frågat om för hand.
  if((m=/^Merga Zeus självbygge:\s*del \d+,\s*(.*)$/s.exec(rub)))return {typ:'sjalvbygge',rubrik:'Godkänn Zeus eget bygge – '+ktKortTitel(m[1]),varfor:'Zeus har byggt en del av sig själv. Testerna och granskaren har godkänt den.',rek:ktStada(rek),ja:ktStada(vj),nej:ktStada(vn)};
  if((m=/^(?:Merga|Godkänn kodmerge av)\s*#?(\d+)?[^:]*:\s*(.*)$/s.exec(rub)))return {typ:'merge',rubrik:'Godkänn ändring i Zeus – '+ktPrTitel(m[2]),varfor:ktForstaMening(fk),rek:ktStada(rek||ktRad(fk,'Rekommendation')),ja:ktStada(vj),nej:ktStada(vn)};
@@ -230,4 +246,66 @@ function beslutKlartextDetaljHtml(k){
  if(!k||!k.detaljer||!k.detaljer.length)return '';
  return '<div class="cockpit-sektion">Teknisk information</div><dl class="beslut-teknik">'+k.detaljer.map(d=>'<dt>'+esc(d.l)+'</dt><dd class="num">'
   +(d.href&&/^https:\/\/github\.com\//.test(d.href)?'<a href="'+esc(d.href)+'" target="_blank" rel="noopener">'+esc(d.v)+'</a>':esc(d.v))+'</dd>').join('')+'</dl>';
+}
+
+// ---------- Fastnade uppdrag i klartext ----------
+// Uppdragets mål är hela instruktionen till agenten, ofta flera tusen tecken. Listorna visar en kort rubrik och en
+// mening om vad som stannade; hela texten ligger oförändrad under Detaljer.
+const UT_MARKOR=/^(?:\s*[[［][^\]］]*(?:[\]］]|$))+\s*/;
+const UT_TYPER=[
+ [/[[［]BYGGPLAN\b/,'Byggplan'],[/[[［]PROJEKTLEDARE\b/,'Projektledarens nästa åtgärd'],[/[[［]UTREDNING\b/,'Utredning av ett fel i Zeus'],
+ [/[[［]ROLL:forslagspanel\b/,'Granskning av produktförslaget'],[/[[［]IDÉBEVAKNING\b/,'Sökning efter nya produktidéer'],
+];
+const utKort=(s,max=90)=>{const t=Array.from(s);if(t.length<=max)return s;const k=t.slice(0,max-1).join(''),j=k.lastIndexOf(' ');return (j>max/2?k.slice(0,j):k).replace(/[\s,;:.–-]+$/,'')+'…';};
+function uppdragTitel(mal){
+ const s=kt(mal);if(!s)return 'Uppdrag utan beskrivning';
+ const markorer=(UT_MARKOR.exec(s)||[''])[0],text=s.slice(markorer.length).trim();
+ const typ=UT_TYPER.find(([re])=>re.test(markorer));
+ if(typ){const p=/projektet\s+["“”]([^"“”\n]+)["“”]/.exec(text);return utKort(typ[1]+(p?' för '+p[1]:''));}
+ const rad=text.split('\n').map(x=>x.trim()).find(Boolean);
+ return utKort(rad||markorer.replace(/[[\]［］]/g,' ').replace(/\s+/g,' ').trim());
+}
+// Vad som stannade, i en mening. Ordningen spelar roll: texter som börjar med ett fast fel prövas först, eftersom
+// de kan citera agentens svar längre fram. Okända fel gissas aldrig.
+// Bara uppdragets egen gräns löses av att uppdragets budget höjs. Månadstak, arbetsyta, dygnstak och andra gränser gör det inte.
+const UT_EGEN_BUDGET=/budget_sp(?:ä|a)rr:\s*(?:uppdraget har förbrukat|uppdragets (?:budget|tak))/;
+const UT_BUDGET=/budget_sp(?:ä|a)rr/;
+const UT_STOPP=[
+ [/^(?:\[[^\]]*\]\s*)?Agenten blev inte godkänd i verifieringen: verifieraren kunde inte köras/,'Zeus egen kontroll kunde inte köras, så resultatet är inte bedömt.'],
+ [/^(?:\[[^\]]*\]\s*)?Agenten blev inte godkänd i verifieringen/,'Resultatet klarade inte Zeus egen kontroll.'],
+ [/^Planeringsförslaget nekades/,'Den föreslagna planen bröt mot en av Zeus regler.'],
+ [/^Agenten avslutade med text/,'Agenten svarade utan att spara något resultat.'],
+ [/^(?:Bygget stoppades:\s*)?byggaren stoppade/i,'Byggaren kunde inte klara uppdraget som det är skrivet.'],
+ [/governance_escalation/,'AI-modellen stoppade och hänvisade till en av Zeus regler.'],
+ [UT_EGEN_BUDGET,'Uppdragets budget tog slut.'],
+ [/budget_sp(?:ä|a)rr: gemensamt månadstak/,'Månadens gemensamma budgetgräns är nådd.'],
+ [/budget_sp(?:ä|a)rr: arbetsytan/,'Arbetsytans budget räcker inte.'],
+ [/budget_sp(?:ä|a)rr: panelen är pausad/,'Granskningspanelen är pausad.'],
+ [/budget_sp(?:ä|a)rr/,'En budgetgräns stoppade uppdraget.'],
+ [/orderns budget tog slut|Stoppad vid kostnadstak/,'Bygget nådde sin kostnadsgräns.'],
+ [/Stoppad vid tidstak/,'Bygget tog för lång tid.'],
+ [/kravprov: skribenten gav inte ett giltigt prov/,'Zeus fick inte fram giltiga prov för alla krav.'],
+ [/kravprov: byggaren ändrade låsta prov/,'Byggaren ändrade prov som är låsta.'],
+ [/kravprov: (?:orderns krav går inte igenom|gick igenom före bygget)/,'Det som byggdes klarade inte alla krav.'],
+ [/kravprov:/,'Proven av kraven stoppade bygget.'],
+ [/K1 stoppar/,'Produkten uppfyllde inte Zeus kvalitetskrav.'],
+ [/CI är röd|provet .+ gick inte igenom/,'De automatiska testerna blev inte godkända.'],
+ [/Förbedömningen/,'Kontrollen före bygget stoppade uppdraget.'],
+ [/stämmas av före nytt anrop/,'Ett tidigare försök är inte avstämt, så Zeus fick inte fortsätta.'],
+ [/ingen_modell/,'Ingen AI-modell var tillgänglig.'],
+ [/(?:nådde|klipptes vid) max_tokens/,'AI-svaret blev för långt och klipptes av.'],
+ [/upprepat misslyckat anrop/,'Ett steg misslyckades, och Zeus stoppade innan det upprepades.'],
+ [/nådde stegtaket|Stoppad vid stegtak/,'Uppdraget blev inte klart inom tillåtet antal steg.'],
+ [/avbröts av GitHub/,'GitHub avbröt körningen.'],
+];
+// Texten, knappen och budgetformuläret utgår från samma träff, så att de aldrig säger emot varandra.
+function utStopp(fel){const s=kt(fel);return UT_STOPP.find(([re])=>re.test(s))||[null,'Uppdraget stannade av ett tekniskt fel.'];}
+function stoppText(fel){return utStopp(fel)[1];}
+function utEgenBudget(fel){return utStopp(fel)[0]===UT_EGEN_BUDGET;}
+// Vad Kör igen gör. Säger databasen att felet inte går att lösa genom att köra igen står det här också.
+function korIgenText(orsak,fel){
+ const re=utStopp(fel)[0];
+ if(re===UT_EGEN_BUDGET)return 'Kör igen hjälper först när uppdragets budget har höjts.';
+ if(re&&re.source.startsWith(UT_BUDGET.source))return 'Kör igen hjälper bara om den spärren har släppt.';
+ return /inte att lösa genom att köra igen/.test(kt(orsak))?'Kör igen startar om uppdraget, men hjälper bara om felet har rättats.':'Kör igen startar om uppdraget.';
 }

@@ -157,7 +157,7 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert.equal(s.fragor.length, 1, 'bekräftelsen visades');
   assert(s.status().includes('Inget importerades.'));
   const q = s.fragor[0];
-  for (const del of ['Importera Mingle (Carneteg/Mingle)?', 'bara läsning', 'baslinjerapport', 'EN fråga i beslutskön', 'Proceed eller Adjust', 'Inget byggs förrän du har svarat'])
+  for (const del of ['Importera Mingle (Carneteg/Mingle)?', 'bara läsning', 'baslinjerapport', 'EN fråga på Idag', 'Proceed eller Adjust', 'Inget byggs förrän du har svarat'])
     assert(q.includes(del), 'bekräftelsen säger: ' + del);
   assert(q.length < 300, 'bekräftelsen är kort');
   s = setup({ rpc: (n, a) => svarFor(a) });
@@ -178,14 +178,14 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   // Svaret visas: projekt-id, ny och status.
   let st = s.status();
   assert(st.includes('<b>Importerat.</b>') && st.includes('<code>' + U(77) + '</code>') && st.includes('ja (ny=true)') && st.includes('Bygge · Väntar på att repot verifieras och läses; Zeus skriver sedan baslinjen. Följ läget och eventuella hinder på projektet.') && !st.includes('analysen pågår'), 'svaret visar projekt-id, ny=true och status');
-  assert(st.includes('Zeus läser repot och skriver baslinjen; frågan kommer i beslutskön när analysen är klar.') && !st.includes('Svara Proceed'), 'utan baslinje: frågan kommer efter analysen');
+  assert(st.includes('Zeus läser repot och skriver baslinjen; frågan kommer på Idag när analysen är klar.') && !st.includes('Svara Proceed'), 'utan baslinje: frågan kommer efter analysen');
   assert(st.includes('<dt>Nästa steg</dt><dd>Provisioneringen verifierar appens åtkomst'), 'svarets nästa steg visas');
-  assert(st.includes('href="#projekt/' + U(77) + '"') && !st.includes('href="#beslut"'), 'länk till projektet, inte till en fråga som inte finns än');
+  assert(st.includes('href="#projekt/' + U(77) + '"') && !st.includes('href="#idag"'), 'länk till projektet, inte till en fråga som inte finns än');
   {
     // Med en baslinje (237: rapporten ligger som fråga) pekar svaret till beslutskön.
     const t = setup({ rpc: () => ({ data: { project_id: U(78), repo: 'Carneteg/Mingle', ny: true, fas: 'Bygge', nasta_steg: 'Rapporten är version 1 och ligger som fråga i beslutskön: svara Proceed eller Adjust där.' }, error: null }) });
     await t.ctx.pimImportera('mingle');
-    assert(t.status().includes('Svara Proceed eller Adjust i beslutskön.') && t.status().includes('href="#beslut"') && t.status().includes('frågan väntar i beslutskön'), 'frågan finns: länk till beslutskön');
+    assert(t.status().includes('Svara Proceed eller Adjust på Idag.') && t.status().includes('href="#idag"') && t.status().includes('frågan väntar på Idag'), 'frågan finns: länk till beslutskön');
   }
 
   // ---- idempotent: det andra klicket ----
@@ -269,6 +269,6 @@ const rad = (o) => ({ namn: 'Nordlic', repo: 'Carneteg/Nordlic', mandat: 'Zeus b
   assert(!/service_role|SERVICE_ROLE|sb_secret_|\.(insert|update|delete|upsert)\(|fetch\(|github\.com/.test(utanKommentar), 'ingen service_role, inga tabellskrivningar och inget hämtas från GitHub');
   assert(src.includes('@projektimport("mingle")') && src.includes('@projektimport("aurefold")'), 'underlagen bäddas in vid bygget');
   const paritet = JSON.parse(read('v3/PARITET.json')).rader.find((x) => x.id === 'projekt.importera');
-  assert(paritet && paritet.status === 'byggd' && paritet.ny === '#portfolj', 'paritetslistan har raden');
+  assert(paritet && paritet.status === 'byggd' && paritet.ny === '#under-huven', 'paritetslistan har raden');
   console.log('test-v3-projektimport: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

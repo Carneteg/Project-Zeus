@@ -1,5 +1,6 @@
 """DNS address-policy regression tests; subprocess/TLS are always mocked."""
 import json
+import ssl
 import unittest
 from unittest.mock import patch
 
@@ -76,6 +77,31 @@ class PreviewAddressPolicyTests(unittest.TestCase):
             self.assertEqual(public_addresses('demo-immutable.vercel.app'), addresses)
             self.assertEqual(process.call_args.kwargs['timeout'], 5)
             self.assertEqual(process.call_args.kwargs['env'], {})
+
+    def test_runner_forwarder_is_allowed_for_github_api_only(self):
+        # Some GitHub runners answer 127.0.0.2 for api.github.com; the build orders stopped on it 2026-12-26.
+        def answer(host, addresses):
+            with patch('cloud.preview_http.subprocess.run') as process:
+                process.return_value.stdout = json.dumps(addresses).encode()
+                return public_addresses(host)
+        self.assertEqual(answer('api.github.com', ['127.0.0.2']), ['127.0.0.2'])
+        for host, addresses in (('demo-immutable.vercel.app', ['127.0.0.2']), ('api.vercel.com', ['127.0.0.2']),
+                                ('api.github.com.example.com', ['127.0.0.2']), ('api.github.com', ['127.0.0.1']),
+                                ('api.github.com', ['127.0.0.2', '127.0.0.3']), ('api.github.com', ['10.0.0.1']),
+                                ('api.github.com', ['127.0.0.2', '140.82.114.6'])):
+            with self.subTest(host=host, addresses=addresses), self.assertRaises(PublicationPending):
+                answer(host, addresses)
+
+    def test_runner_forwarder_must_present_the_certificate_of_github(self):
+        with patch('cloud.preview_http.subprocess.run') as process, \
+             patch('cloud.preview_http.socket.create_connection') as connect, \
+             patch('cloud.preview_http.ssl.create_default_context') as context:
+            process.return_value.stdout = b'["127.0.0.2"]'
+            context.return_value.wrap_socket.side_effect = ssl.SSLCertVerificationError('synthetic')
+            with self.assertRaises(PublicationPending):
+                bounded_get('api.github.com', '/zen', {}, 1000)
+            self.assertEqual(connect.call_args.args[0], ('127.0.0.2', 443))
+            self.assertEqual(context.return_value.wrap_socket.call_args.kwargs['server_hostname'], 'api.github.com')
 
 
 if __name__ == '__main__':

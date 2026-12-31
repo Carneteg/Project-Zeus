@@ -70,7 +70,7 @@ const tick = () => new Promise((r) => setImmediate(r));
       + (tillst.modal ? '<div role="dialog" aria-modal="true">Modal</div>' : '');
     window.scrollY = 0;
   };
-  await ctx.visaRutt('#hem');
+  await ctx.visaRutt('#gammal/hem');
   // Läsrytmen (09-lasrytm.js) tickar var femte sekund; vyn läses först när 30 s gått sedan vybytet.
   // Tidsstyrningen i sig prövas med simulerad klocka i test-v3-glesare-lasning.cjs.
   assert(s.intervall.includes(5000), 'läsrytmens tick är registrerad');
@@ -119,12 +119,12 @@ const tick = () => new Promise((r) => setImmediate(r));
   let klar;
   s2.ctx.BYGGDA.hem = async () => { s2.vy.innerHTML = 'HEM <details><summary>x</summary></details>'; };
   s2.ctx.BYGGDA.beslut = async () => { s2.vy.innerHTML = 'KÖ'; };
-  await s2.ctx.visaRutt('#hem');
-  await s2.ctx.visaRutt('#beslut');
+  await s2.ctx.visaRutt('#gammal/hem');
+  await s2.ctx.visaRutt('#gammal/beslut');
   assert.equal(s2.vy.getAttribute('aria-busy'), null, 'inte upptagen när vyn är ritad');
   assert(s2.nod('vyStatus').hidden, 'statusraden är dold när vyn är ritad');
   s2.ctx.BYGGDA.hem = () => new Promise((r) => { klar = () => { s2.vy.innerHTML = 'HEM NY'; r(); }; });
-  const p = s2.ctx.visaRutt('#hem');
+  const p = s2.ctx.visaRutt('#gammal/hem');
   assert.equal(s2.vy.innerHTML, 'HEM <details><summary>x</summary></details>', 'sparat innehåll visas direkt, exakt som i VY_MINNE');
   assert.equal(s2.vy.getAttribute('aria-busy'), 'true', 'vyn är märkt upptagen');
   const rad = s2.nod('vyStatus');
@@ -138,12 +138,12 @@ const tick = () => new Promise((r) => setImmediate(r));
 
   // Går inläsningen fel döljs indikatorn ändå, och en äldre vy döljer inte indikatorn för den nyare.
   s2.ctx.BYGGDA.hem = async () => { throw new Error('fel'); };
-  await s2.ctx.visaRutt('#hem').then(() => assert.fail('förväntade fel'), () => {});
+  await s2.ctx.visaRutt('#gammal/hem').then(() => assert.fail('förväntade fel'), () => {});
   assert.equal(s2.vy.getAttribute('aria-busy'), null);
   let slappA; s2.ctx.BYGGDA.hem = () => new Promise((r) => { slappA = r; });
   s2.ctx.BYGGDA.beslut = () => new Promise(() => {});
-  const gamla = s2.ctx.visaRutt('#hem');
-  s2.ctx.visaRutt('#beslut');
+  const gamla = s2.ctx.visaRutt('#gammal/hem');
+  s2.ctx.visaRutt('#gammal/beslut');
   slappA(); await gamla;
   assert.equal(s2.vy.getAttribute('aria-busy'), 'true', 'nyare vy läses fortfarande');
   assert(!s2.nod('vyStatus').hidden);
@@ -153,7 +153,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   const s3=setup();
   const innehall='<details><summary>A</summary>a</details><details open><summary>B</summary>b</details>';
   s3.ctx.BYGGDA.hem=async()=>{s3.vy.innerHTML=innehall;};
-  await s3.ctx.visaRutt('#hem');s3.window.scrollY=420;
+  await s3.ctx.visaRutt('#gammal/hem');s3.window.scrollY=420;
   let rita,slut;
   s3.ctx.BYGGDA.hem=()=>new Promise(r=>{
     rita=()=>{s3.vy.innerHTML=innehall;s3.window.scrollHandelse(0);};slut=r;
@@ -185,7 +185,7 @@ const tick = () => new Promise((r) => setImmediate(r));
   s3.ctx.BYGGDA.hem=()=>new Promise(r=>{slut=r;});
   const gammalVy=s3.ctx.omritaAktuell();
   s3.ctx.BYGGDA.beslut=async()=>{s3.vy.innerHTML='NY VY';s3.window.scrollY=77;};
-  await s3.ctx.visaRutt('#beslut');
+  await s3.ctx.visaRutt('#gammal/beslut');
   assert.equal(s3.window.antalScrollLyssnare(),0,'vybyte kopplar bort den gamla lyssnaren direkt');
   slut();await gammalVy;
   assert.equal(s3.window.scrollY,77,'den nya vyns scroll skrivs inte över');

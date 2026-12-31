@@ -12,7 +12,7 @@ const ctx = { createClient: () => ({ auth: { getSession: async () => ({ data: { 
   window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: () => true, fetch: async () => ({ ok: false }),
   URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
 vm.createContext(ctx);
-vm.runInContext(kod + ';this.klar=beslutKlartext;this.kort=beslutKort;this.detalj=beslutDetaljHtml;this.satt=(id,rad)=>beslutVid.set(id,{ja:rad.vid_ja,nej:rad.vid_nej,detaljer:"",rad});', ctx);
+vm.runInContext(kod + ';this.klar=beslutKlartext;this.vidNej=vidNejText;this.kort=beslutKort;this.detalj=beslutDetaljHtml;this.satt=(id,rad)=>beslutVid.set(id,{ja:rad.vid_ja,nej:rad.vid_nej,detaljer:"",rad});', ctx);
 
 const RADER = [
 {
@@ -187,6 +187,34 @@ assert.strictEqual(utan.rubrik, 'En agents överlämning står still: ett arbete
 assert.match(utan.varfor, /driftansvarig har inte bekräftat/);
 assert.ok(!/länken/.test(utan.rek), 'ingen länk utlovas när PR saknas: ' + utan.rek);
 for (const k of [k1582, k1584, utan]) for (const f of ['rubrik', 'varfor', 'rek', 'ja', 'nej']) assert.ok(!JARGONG.test(k[f]), f + ': ' + k[f]);
+// 497 (#1720): databasens kort säger själv vad ett ja startar, och visas som det är.
+const N497 = { bunt: 'utredning269:' + U(11), kategori: 'nyckel', rubrik: 'En nyckel behövs: Zeus har stannat', risk: 'Ärendet och det som väntar på det står still. Resten av Zeus arbetar vidare.',
+  forklaring: 'Zeus kan inte arbeta vidare eftersom en nyckel till en AI-leverantör saknas eller nekas.', rekommendation: 'Ja – öppna Nycklar, rätta eller lägg till nyckeln och svara sedan ja.',
+  vid_ja: 'Zeus lägger ärendet hos Claude, som kontrollerar kopplingen och kör om det som stod still.', vid_nej: 'Zeus lägger ärendet hos Claude, som löser det utan din åtgärd eller stänger det. Du får inte frågan igen.' };
+const k497 = ctx.klar({ rubrik: N497.rubrik, projekt: 'Elpriskollen' }, N497);
+assert.strictEqual(k497.rubrik, 'Elpriskollen: En nyckel behövs: Zeus har stannat');
+assert.match(k497.varfor, /saknas eller nekas\. Ärendet och det som väntar/);
+assert.strictEqual(k497.ja, N497.vid_ja);
+const k497o = ctx.klar({ rubrik: 'x' }, O476(U(12), { rubrik: 'Tre granskningar utan godkännande: PR #1705', forklaring: 'Tre granskningsrundor har gått utan godkännande av PR #1705. Skälen står i https://github.com/Carneteg/Project-Zeus/pull/1705',
+  risk: 'Bara den här ändringen står still. Inget i drift påverkas.', rekommendation: 'Ja – en sista runda. Säg nej om ändringen inte längre behövs.',
+  vid_ja: 'Zeus lägger arbetet hos Claude, som rättar det som underkändes och begär en sista granskning.', vid_nej: 'Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.',
+  _overlamning: { pr: 1705, titel: 'Backa en ändring', skrivare: 'claude' } }));
+assert.strictEqual(k497o.rubrik, 'Tre granskningar utan godkännande: ”Backa en ändring”');
+assert.match(k497o.ja, /en sista granskning/);
+const k497m = ctx.klar({ rubrik: 'x' }, O476(U(13), { rubrik: 'Lägg in en godkänd ändring: PR #1706', forklaring: 'PR #1706 är granskad.', rekommendation: 'Ja – lägg in ändringen på GitHub och svara sedan ja.',
+  vid_ja: 'Zeus lägger arbetet hos Claude, som kontrollerar att ändringen är inlagd och stänger ärendet.', vid_nej: 'Zeus lägger arbetet hos Claude, som stänger ändringen och skriver varför.', _overlamning: { pr: 1706, titel: 'Drift-ja för 494' } }));
+assert.match(k497m.rubrik, /^Lägg in en godkänd ändring: ”/);
+assert.ok(!/underkän|sagt nej/.test(k497m.rubrik + k497m.varfor));
+for (const k of [k497, k497o, k497m]) for (const f of ['rubrik', 'varfor', 'rek', 'ja', 'nej']) assert.ok(k[f] && !JARGONG.test(k[f]), f + ': ' + k[f]);
+// 6b. Byggplanens fråga lovar inget nytt försök efter ett nej utan kommentar (Tobias 2026-12-23). Texten i databasen
+// (senast 333) läses ur migrationen, så att provet faller om satsen ändras där utan att sidan följer med.
+const sql333 = fs.readFileSync(path.join(__dirname, '../supabase/migrations/333_l_stadning.sql'), 'utf8');
+const NEJ_PLAN = /'(Planen avslås\. Med en kommentar[^']*7 dagar\.)'/.exec(sql333)[1];
+const nejPlan = ctx.vidNej(NEJ_PLAN);
+assert.ok(!/7 dagar/.test(nejPlan) && nejPlan.length <= 200, nejPlan);
+assert.match(nejPlan, /^Planen avslås\. Skriv i kommentaren vad som ska ändras.*Utan kommentar är det inte säkert att det kommer någon ny plan\.$/);
+assert.strictEqual(ctx.vidNej('Inget sparas. Zeus frågar igen tidigast om 7 dagar.'), 'Inget sparas. Zeus frågar igen tidigast om 7 dagar.', 'andra kort rörs inte');
+assert.strictEqual(ctx.vidNej(null), null);
 // 7. ktLasOverlamning läser ärendet och PR-titeln med ägarens klient och hänger dem på kortets rad.
 (async () => {
   const tabeller = { zeus_arende: [{ id: U(7), rubrik: 'Följ upp PR utan rörelse', pr_nummer: 1582, gren_476: 'codex/x', skrivare_476: 'codex', senast_sedd_at: '2026-12-16T06:30:12+00:00' }],
@@ -208,6 +236,12 @@ for (const k of [k1582, k1584, utan]) for (const f of ['rubrik', 'varfor', 'rek'
     const r = [O476(U(7), { id: U(1) })]; await ctx3.las(r);
     assert.strictEqual(r[0]._overlamning, undefined);
   }
+  // Samma text i den rad som Beslutskön, Idag och Kartan läser.
+  const ctx4 = { ...ctx, createClient: () => ({ ...ctx.createClient(), from: () => ({ select: () => ({ in: async () => ({ data: [{ id: U(1), vid_nej: NEJ_PLAN }], error: null }) }) }) }) };
+  vm.createContext(ctx4); vm.runInContext(kod + ';this.las=lasAgarbeslutRader;', ctx4);
+  assert.strictEqual((await ctx4.las([U(1)]))[0].vid_nej, nejPlan);
+  // Ytor som läser raden själva går genom samma funktion.
+  for (const f of ['41c-vantar.js', '53b-tidslinje.js', '65-agarvy.js']) assert.match(fs.readFileSync(path.join(__dirname, 'v3/src/js', f), 'utf8'), /vidNejText\(/, f);
   console.log('test-v3-beslut-klartext: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
 

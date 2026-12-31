@@ -34,7 +34,7 @@ module.exports=(async()=>{
  let x=setup();await vm.runInContext('vyProduktforslag',x.c)(pid);let h=x.vy.innerHTML;
  assert.match(h,/Samtal med Zeus/);assert.match(h,/Produktförslag version 2/);assert.match(h,/Ska sidan bara ha besökare nu/);
  assert.match(h,/1 ny notis/);assert.match(h,/data-pfo-last="alla"/);
- assert.match(h,/Svara på 1 fråga ovan innan du kan godkänna/);assert.match(h,/data-pfo-svar="godkann" disabled/);
+ assert.match(h,/Svara på 1 fråga från Zeus innan du kan godkänna\. Väljer du Ändra: Zeus kan vänta med den nya versionen tills du har svarat på frågan/);assert.doesNotMatch(h,/data-pfo-svar="godkann"/);assert.match(h,/data-pfo-svar="andra"/);
  assert.match(h,/Ändrat sedan version 1/);assert.match(h,/Visa karta/);assert.match(h,/Visa vattenstånd/);
  // Byter ägaren projekt medan ett svar pågår ritas inte det gamla projektets förslag under det nya.
  {const y=setup();let slapp;y.c.sb.rpc=async(n,a)=>{y.calls.push([n,{...a}]);await new Promise(r=>slapp=r);return {data:{id:q1},error:null};};
@@ -72,7 +72,7 @@ module.exports=(async()=>{
  x=setup({tabeller:{zeus_produktforslag_fraga:[fraga({svar:'Ja',svarad_at:'2026-12-08T08:05:00Z'})]}});
  await vm.runInContext('vyProduktforslag',x.c)(pid);
  await submit(x,form('fraga',{pfoFraga:q1},'Nytt svar'));await submit(x,form('fraga',{pfoFraga:f1},'Svar'));
- assert.equal(x.calls.length,0);assert.match(x.vy.innerHTML,/Ditt svar: Ja/);assert.doesNotMatch(x.vy.innerHTML,/data-pfo-svar="godkann" disabled/);
+ assert.equal(x.calls.length,0);assert.match(x.vy.innerHTML,/Ditt svar: Ja/);assert.match(x.vy.innerHTML,/data-pfo-svar="godkann">/);
 
  // Beslut: godkänn med bekräftelse och exakt version.
  x=setup({tabeller:{zeus_produktforslag_fraga:[]},rpcSvar:{zeus_produktforslag_svara:{forslag_id:f2,version:2,status:'godkand'}}});
@@ -94,6 +94,11 @@ module.exports=(async()=>{
  assert.deepEqual(x.calls[0],['zeus_produktforslag_svara',{p_forslag:f2,p_svar:'andra',p_kommentar:'Lägg till en karta'}]);
  x=setup({tabeller:{zeus_produktforslag:[forslag({status:'godkand',agarens_svar:'godkann',besvarad_at:'2026-12-08T09:00:00Z'})],zeus_produktforslag_fraga:[]}});
  await vm.runInContext('vyProduktforslag',x.c)(pid);assert.doesNotMatch(x.vy.innerHTML,/data-pfo-form="beslut"/);assert.match(x.vy.innerHTML,/Du: Godkänn/);
+ assert.match(x.vy.innerHTML,/godkänt och låst.*Lägg till i projektet/,'i stället för knapparna står vad som gäller');
+ // Ett förslag från före 466 saknar underlaget: Godkänn visas inte, och ett inskickat Godkänn stoppas.
+ x=setup({tabeller:{zeus_produktforslag:[forslag({alternativ:null,antaganden:null,farskhet:null})],zeus_produktforslag_fraga:[]}});
+ await vm.runInContext('vyProduktforslag',x.c)(pid);assert.match(x.vy.innerHTML,/saknar underlag/);assert.doesNotMatch(x.vy.innerHTML,/data-pfo-svar="godkann"/);
+ await submit(x,form('beslut',{pfoForslag:f2,pfoVersion:'2'}),{dataset:{pfoSvar:'godkann'}});assert.equal(x.calls.length,0);
  // Databasens nej visas utan prefix; ett kvitto utanför kontraktet sägs osäkert.
  x=setup({tabeller:{zeus_produktforslag_fraga:[]},rpcFel:{message:'zeus_spärr: bara ägaren svarar på ett produktförslag (431)'}});
  await vm.runInContext('vyProduktforslag',x.c)(pid);await submit(x,form('beslut',{pfoForslag:f2,pfoVersion:'2'}),{dataset:{pfoSvar:'nej'}});
@@ -116,6 +121,10 @@ module.exports=(async()=>{
  x=setup({rpcFel:{message:'zeus_spärr: nej'}});await vm.runInContext('vyProduktforslag',x.c)(pid);
  const kid='pfoKommentar-'+f2,sid='pfoSvar-'+q1;
  x.listeners.input({target:{id:kid,value:'Lägg till en karta'}});x.listeners.input({target:{id:sid,value:'Bara besökare'}});
+ // Kommunradar 2026-12-22: finns produkten redan visas den i stället för "ingen mockup än".
+ {const m=vm.runInContext("pfoMockupHtml({ytor:[{yta:'Hemsida'},{yta:'Adminsida'}]},'https://k.test/')",x.c);
+  assert.match(m,/Hemsida<\/b> <a href="https:\/\/k\.test\/"/);assert.match(m,/Adminsida<\/b> <span class="dampad">Zeus har ingen mockup och ingen adress/);assert.doesNotMatch(m,/ingen mockup än/);
+  assert.match(vm.runInContext("pfoMockupHtml({ytor:[{yta:'Hemsida'}]},null,true)",x.c),/adress kunde inte läsas/);}
  x.listeners.click({target:{closest:s=>s==='[data-pfo-flik]'?{dataset:{pfoFlik:'mockup'}}:null}});
  assert.equal(x.rutor[kid].value,'Lägg till en karta');assert.equal(x.rutor[sid].value,'Bara besökare');
  await vm.runInContext('vyProduktforslag',x.c)(pid);assert.equal(x.rutor[kid].value,'Lägg till en karta','omläsning behåller texten');

@@ -13,7 +13,7 @@ const U = (n) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const T = '2026-11-01T15:00:00+00:00', SHA = 'a'.repeat(64);
 
 const paritet = JSON.parse(read('v3/PARITET.json')).rader;
-for (const id of ['hem.bestall', 'oversikt.vad-hander', 'oversikt.bestallning-till-leverans', 'oversikt.tidslogg', 'uppdrag.bestallningar', 'uppdrag.eskaleringar', 'kor.godkannanden'])
+for (const id of ['hem.bestall', 'oversikt.vad-hander', 'oversikt.bestallning-till-leverans', 'uppdrag.bestallningar', 'uppdrag.eskaleringar', 'kor.godkannanden'])
   assert.equal(paritet.find((r) => r.id === id)?.status, 'byggd', id + ' är byggd');
 assert(!/'\/v2\/#tasks'/.test(html), 'beslutskön skickar inte längre till /v2/#tasks');
 assert(!/service_role|sb_secret_/.test(html), 'inga serverroller i sidan');

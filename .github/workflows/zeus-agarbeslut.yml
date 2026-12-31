@@ -34,8 +34,10 @@ permissions:
   checks: read
   actions: read
 
+# Gruppen heter -2 sedan 2026-12-25: körning 48584798586 fastnade i waiting under GitHubs driftstopp 2026-12-10 och går
+# inte att avbryta (HTTP 409), så den gamla gruppen är låst. Byt aldrig tillbaka till namnet utan -2.
 concurrency:
-  group: zeus-agarbeslut
+  group: zeus-agarbeslut-2
   cancel-in-progress: false
 
 jobs:

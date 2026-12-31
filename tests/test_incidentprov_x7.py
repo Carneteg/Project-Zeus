@@ -268,18 +268,18 @@ class Fall3Molnet(unittest.TestCase):
         merges = tp.Flodet.merges
         BYGG = tp.Flodet.BYGG
 
-    def test_gron_pr_utan_behorig_granskare_mergas_pa_projektvagen(self):
+    def test_gron_pr_utan_behorig_granskare_mergas_aldrig_tyst(self):
         gh = tp.FakeGitHub()
         # Läget 27/11 23:32: byggarens familj är den enda tillgängliga, så ingen behörig granskare finns.
-        res, db, granskare = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ["anthropic"], rad=True)
-        self.assertIs(res["ok"], True)
-        self.assertEqual(res["granskning"], "rad_ej_genomford")
+        res, db, granskare = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ["anthropic"], typad=True)
+        # Ägarbeslutet 2026-12-24: ingen merge utan granskning. Hindret anmäls; delen underkänns inte.
+        self.assertIs(res["ok"], False)
         self.assertEqual(granskare.anrop, [])
-        self.assertEqual(len(self.merges(gh)), 1)
-        self.assertNotIn("zeus_byggorder_granskningshinder", db.namn())
-        self.assertIs(next(a for n, a in db.rpcs if n == "zeus_byggorder_granskad")["p_godkand"], True)
+        self.assertEqual(self.merges(gh), [])
+        self.assertIn("zeus_byggorder_granskningshinder", db.namn())
+        self.assertNotIn("zeus_byggorder_granskad", db.namn())
 
-    def test_utan_radet_blir_det_hindret_och_ingen_merge(self):
+    def test_utan_typad_granskning_blir_det_ocksa_hindret(self):
         gh = tp.FakeGitHub()
         res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ["anthropic"])
         self.assertIs(res["ok"], False)
@@ -289,7 +289,7 @@ class Fall3Molnet(unittest.TestCase):
 
     def test_rod_ci_mergas_aldrig(self):
         gh = tp.FakeGitHub(ci="failure")
-        res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ["anthropic"], rad=True)
+        res, db, _ = self.kor(self.BYGG, gh, granskare=None, familjer=lambda: ["anthropic"], typad=True)
         self.assertIs(res["ok"], False)
         self.assertEqual(self.merges(gh), [])
 
@@ -301,7 +301,7 @@ class Fall3Molnet(unittest.TestCase):
                 return "zeus-projekt"
         env = {"ZEUS_BYGGARE_APP_ID": "1", "ZEUS_BYGGARE_APP_KEY": "k", "GITHUB_RUN_ID": "77"}
         o = tp.order(slug="rokprov-sandlada", repo="zeus-projekt/rokprov-sandlada")
-        self.assertIs(tp.pp._projekt_forbered(o, Db(), env)["granskning_rad"], True)
+        self.assertIs(tp.pp._projekt_forbered(o, Db(), env)["granskning_typad"], True)
 
 
 if __name__ == "__main__":

@@ -108,7 +108,7 @@ CHECKSUMS = {
     "views/zeus_agarbeslut.row.schema.json": "e8916a85f1da775eea51d8e86263c2796e36200c527153fcfbfa029641abda48",
     "views/zeus_roadmap.row.schema.json": "143c74f5915a01616ff6eb35f92cb1f55558ece1f59bb85c32097627ec3dadca",
     "views/zeus_audit.row.schema.json": "8764f08378f7666466b474a6d3a59cce345c4d69e58637e1fb9d0ede5bd20ec8",
-    "views/zeus_beslutsko.row.schema.json": "d64a7cb436f0349215481cdee76dd3267f01fc51f482b11342973f5ce9008e6a",
+    "views/zeus_beslutsko.row.schema.json": "b043face63dcb94eb7cc91ab34a1bd54dc86b39b7de2cbb6eacb00867078cba5",
     "views/zeus_cell_ekonomi.row.schema.json": "6b70b1a5703c6fc8dae09f822dbd934eede13b6e42fcb03d7423bf7bccccda05",
     "views/zeus_handelselogg.row.schema.json": "e4b0da807808dcad83d23fb7f7d8f68ec4f540afcac1d741290a8ede3d2dbdee",
     "views/zeus_kostnadsposter.row.schema.json": "4bc6ccbb76abf3f6805a9830d6311761222021d5eab6818603e7a77d781e30d5",
@@ -121,7 +121,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "1c9c5ed78fa4b53f72368a65536a846a0474d49db7d8f9b6c275b5854f88d930",
+    "installningar.json": "57b93f3427dd5809739291ddb8bf7966caf3836669067a38a0ca97f9d4f2e113",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -206,6 +206,7 @@ CHECKSUMS = {
     "rpc/zeus_projektfil_registrera.args.schema.json": "45a969bf6b2d8538c343ed512ad5e989cd048f92e8f2a4e9a89761b58cf0ecb8",
     "rpc/zeus_projekt_hoj_budget.args.schema.json": "4363e678010a3e7b4dba25c7adc715b7492de576f456155e69ac8cf5bde505b1",
     "rpc/zeus_projekt_hoj_budget.response.schema.json": "126ae7cb4fd88bc16953db5043fe43f05d8a9a5033e46016c22e646dacfeab54",
+    "rpc/zeus_matmal_466.args.schema.json": "b44bab0dc730880f6005719f1b0c3548d5ad8fd0bbdd57cebc42b0a219aa6a39",
     "rpc/zeus_projektmandat_tillagg_lagg.args.schema.json": "0d7b53dbb83e5e641025ab5073618639109d1fb75ce43a9a04631e9847325275",
     "rpc/zeus_projektmandat_tillagg_lagg.response.schema.json": "faa20ad94fea216e5de69291544001a8acf413fe563e3b0688692f60fbe11cbb",
     "views/zeus_projektmandat_tillagg.row.schema.json": "742672022b7d166ba149a0ec22e52ae9d2b9824fbcce75e1151e2789d77b3c5c",
@@ -283,7 +284,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "11a84c28eb7b14fc3c8eb7f937677a8dba1cd966a2ac1cb99eecdc96831d4bb9",
+    "sites-access.json": "238284c944434abdeb7a9cd9da7b5ed8d1f164e32d6522e248372e72326f1e39",
     "rpc/zeus_byggplan_sparra.args.schema.json": "bd4fa245b110689724cc957b713affe289e55569284334aa5f322d2c0c89bdb2",
     "rpc/zeus_byggplan_sparra.response.schema.json": "0edc13466cfa244d5119467c05f7a41341b2def72bb3cfc5a9dac1e03555f4bb",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
@@ -1752,7 +1753,7 @@ class Installningar(unittest.TestCase):
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
                 "migration 403", "migration 415", "migration 416", "migration 417", "migration 428", "migration 431", "migration 436",
-                "migration 434", "migration 435", "migration 437", "migration 443", "migration 444", "migration 450",
+                "migration 434", "migration 435", "migration 437", "migration 443", "migration 444", "migration 450", "migration 514",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]
@@ -2083,12 +2084,17 @@ class Instruktionsfilerna(unittest.TestCase):
     """Filerna som molnexekveraren läser (granskningen B3, 2026-10-12): korta
     nog och bara om Zeus (isoleringen i spec 3)."""
 
-    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/ROADMAP.md", "docs/TODO.md")
+    FILER = ("docs/SAMARBETE.md", "CLAUDE.md", "docs/LESSONS.md", "docs/LESSONS-LOGG.md",
+             "docs/ROADMAP.md", "docs/TODO.md")
     # docs/BOARD_OS.md ligger sedan 2026-12-10 i Carneteg/Zeus-private (Tobias beslut) och prövas inte här.
 
     def test_samarbete_is_well_below_the_cloud_limit(self):
         size = len((REPO / "docs" / "SAMARBETE.md").read_text(encoding="utf-8"))
         self.assertLess(size, 60000, "SAMARBETE.md är för lång: flytta hela dagar till docs/samarbete/arkiv/ i Carneteg/Zeus-private")
+
+    def test_bindande_regler_ar_korta(self):
+        size = len((REPO / "docs" / "LESSONS.md").read_text(encoding="utf-8"))
+        self.assertLessEqual(size, 10000, "LESSONS.md är för lång: skriv lärdomen i docs/LESSONS-LOGG.md")
 
     def test_no_notes_from_other_projects(self):
         for rel in self.FILER:

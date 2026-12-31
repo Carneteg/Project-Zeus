@@ -2,6 +2,7 @@
 
 Tre kommandon, bara standardbiblioteket (körs med python3 -I):
   ordning REPO   migrationerna för provets driftlika bas, en per rad ('-' är platsen för 268-fixturen).
+  ordning-sen456 REPO  driftens ordning till och med 496, utan 456 (för sen installation).
   lage REPO      fall 1:s läge: 'strikt' eller 'kan_vanta', och skälet.
   bedom REPO     läser provets rader på stdin, skriver utlåtandet och avslutar med 0 (inget rött) eller 1.
 
@@ -42,6 +43,31 @@ def ordning(repo):
         if re.match(r"^[0-9]{3}_.*\.sql$", f) and int(f[:3]) >= SIST_FRAN:
             rader.append("supabase/migrations/" + f)
     return _beroenden_efter(rader)
+
+
+def ordning_sen456(repo):
+    """Samma historiska bas som X7, sedan faktisk driftordning fram till 496, utan 456."""
+    sys.path.insert(0, os.path.join(repo, "scripts"))
+    import isolerat_prov as ip  # noqa: E402
+    rader = [f or "-" for f in ip.bas_ordning(repo, SIST_FRAN)]
+    katalog = os.path.join(repo, "supabase", "migrations")
+    with open(os.path.join(katalog, "STATUS.json"), encoding="utf-8") as fh:
+        drift = json.load(fh)["i_drift"]
+    suffix = drift[drift.index("376"):drift.index("496") + 1]
+    # Även 370, 371, 372 och 375 måste flyttas ur den historiska basen.
+    rader = [r for r in rader if _nummer(r) not in set(suffix)]
+    befintliga = {_nummer(r) for r in rader}
+    for nr in suffix:
+        if nr == "456" or nr in befintliga:
+            continue
+        filer = glob.glob(os.path.join(katalog, nr + "_*.sql"))
+        if len(filer) != 1:
+            raise ValueError("456: saknad eller tvetydig migrationsfil " + nr)
+        rader.append(os.path.relpath(filer[0], repo))
+        befintliga.add(nr)
+    if [_nummer(r) for r in rader[-len([n for n in suffix if n != "456"]):]] != [n for n in suffix if n != "456"]:
+        raise ValueError("456: avvikande driftordning i suffixet")
+    return rader
 
 
 # Migrationer som måste installeras efter en annan, högre numrerad migration.
@@ -85,6 +111,60 @@ EFTER["494"] = "493"
 EFTER["495"] = "494"
 # 496 byter lägets källa och de låsta summorna i 367:s, 424:s och 427:s självtester.
 EFTER["496"] = "427"
+# 497 byter källor i 426, 472, 475 och 476.
+EFTER["497"] = "496"
+# 499 lägger produktförslagen (431) i beslutskön.
+EFTER["499"] = "497"
+# 501 tar bort kortet "Byggorder stoppad" (185, 249), så att 339 och 367 tar delen själva.
+EFTER["501"] = "499"
+# 505 byter text i 433:s beställning (källan efter 466) och i underlaget efter 494.
+EFTER["505"] = "495"
+# 506 byter källor i 230, 261, 383, 489 och 497. incidentprov_907.sh installerar den sist, efter de prov som
+# återställer 475, 485, 489 och 497 (deras återställningar kräver källorna före 506).
+EFTER["506"] = "505"
+# 504 följer driftordningen efter 506.
+EFTER["504"] = "506"
+# M2 kräver 466:s testklassning och M1 via 464/456.
+EFTER["510"] = "466"
+# 507 byter en gräns i 476. incidentprov_907.sh installerar den efter 476:s prov, som återställer 476.
+EFTER["507"] = "506"
+# 511 byter larmtyp i 476:s morgonvakt och kräver 507.
+EFTER["511"] = "507"
+# 508 lägger en trigger på zeus_byggorder och kräver 501. Den installeras också sist, efter 506.
+EFTER["508"] = "506"
+# 513 ändrar 508:s kort och 339:s svar.
+EFTER["513"] = "508"
+# 515 byter funktioner från 508 och 513. Den kräver inte 514.
+EFTER["515"] = "513"
+# 510 följer 506 i den ordnade basen. 516 behöver båda.
+EFTER["516"] = "510"
+# 517 byter 390:s läsning av leveranskvitton och kräver 466:s publiceringskontroll i kvittot.
+EFTER["517"] = "466"
+# 520 byter källor från 273, 363 och 428 och läggs sist.
+EFTER["520"] = "516"
+# 514 läggs efter 520: 515–517 och 520 är före den i driftordningen.
+EFTER["514"] = "520"
+# 521 hänger på 513:s svep och läser 515:s stoppkoder. Den läggs sist, efter 514.
+EFTER["521"] = "514"
+# 523 byter källor från 508, 513, 515 och 521.
+EFTER["523"] = "521"
+# 524 byter funktioner från 425 och 433.
+EFTER["524"] = "523"
+# 527 pausar plan-ja i 408, 426 och 433. Den läggs efter 524, så att äldre prov ser vägarna som förut.
+EFTER["527"] = "524"
+# 519 prövas efter 527 enligt driftordningen.
+EFTER["519"] = "527"
+# Insamlingen ska vara avstängd under tidigare prov.
+EFTER["518"] = "519"
+# 533 byter mergevakten och tre självtester och läggs sist.
+EFTER["533"] = "518"
+# 531 byter 415:s väckning och provas sist.
+EFTER["531"] = "533"
+# 532 byter summor i 519:s kedja och läggs efter 531.
+EFTER["532"] = "531"
+EFTER["534"] = "532"
+# 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
+EFTER["502"] = "509"
 
 
 def _beroenden_efter(rader):
@@ -175,12 +255,15 @@ def bedom(rader, lage_varde):
 
 
 def main(argv):
-    if len(argv) != 3 or argv[1] not in ("ordning", "lage", "bedom"):
-        print("användning: x7_lage.py ordning|lage|bedom REPO", file=sys.stderr)
+    if len(argv) != 3 or argv[1] not in ("ordning", "ordning-sen456", "lage", "bedom"):
+        print("användning: x7_lage.py ordning|ordning-sen456|lage|bedom REPO", file=sys.stderr)
         return 2
     repo = argv[2]
     if argv[1] == "ordning":
         print("\n".join(ordning(repo)))
+        return 0
+    if argv[1] == "ordning-sen456":
+        print("\n".join(ordning_sen456(repo)))
         return 0
     if argv[1] == "lage":
         print("%s: %s" % lage(repo))

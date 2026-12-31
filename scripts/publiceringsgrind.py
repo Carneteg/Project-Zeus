@@ -1,6 +1,7 @@
 """K1. Läs byggda filer eller en publik webbplats. Skicka aldrig ett formulär."""
 import argparse
 from datetime import datetime, timezone
+from decimal import Decimal
 from functools import lru_cache
 import hashlib
 import json
@@ -24,6 +25,13 @@ SIDOR = ('/', '/om', '/integritet', '/kontakt')
 RUBRIKER = ('content-security-policy', 'referrer-policy', 'permissions-policy', 'x-content-type-options')
 MAX = 2_000_000
 SAKNAS = (0, b'', {})
+# Datakällor vars villkor ber om en länk, per projekt: exakt adress som webbläsaren återger den -> källans namn i
+# projektets datakallor.json. Listan ligger här och inte i projektets repo, eftersom byggaren själv skriver
+# datakallor.json och annars kunde godkänna vilken extern länk som helst. Ny rad kräver granskad PR.
+KALLANKAR = {'elpriskollen': {'https://www.elprisetjustnu.se/': 'Elpriset just nu.se'}}
+# Textrader om pris, geografi, data eller ägande som ägaren har godkänt, per projekt: ämne -> radernas sha256.
+LOFTESAMNEN = ('pengar', 'geografi', 'data', 'agande')
+GODKANDA_LOFTEN = Path(__file__).resolve().parent / 'godkanda_loften.json'
 
 
 def hamta(url):
@@ -99,8 +107,23 @@ def datafel(text, punkter, kallor, nu):
     return fel
 
 
-def innehall(sida, krav, bas, las):
+# En ren prisrad: beloppet, "inkl. moms" och eventuellt "per månad", inget annat.
+MANAD = r'(?:\s*/\s*(?:mån|månad)|\s+per\s+månad)'
+MOMS = r',?\s+(?:inkl\.?|inklusive)\s+moms'
+PRISRAD = re.compile(r'(?:pris:?\s+)?(\d{1,3}(?:[ \u00a0]\d{3})+|\d{1,7})(?:[.,](\d{2}))?\s*(?:kr|kronor|sek)'
+                     rf'(?:{MANAD}{MOMS}|{MOMS}{MANAD}?)\.?', re.I)
+
+
+def eget_pris(rad, priser):
+    """Raden är bara priset inklusive moms och beloppet är exakt ett av projektets sparade erbjudanden. Tabellen sparar
+    inte om priset gäller per månad, så det prövas inte här."""
+    m = PRISRAD.fullmatch(rad.strip())
+    return bool(m) and Decimal(re.sub(r'\s', '', m[1]) + '.' + (m[2] or '00')) in {Decimal(p) for p in priser}
+
+
+def innehall(sida, krav, bas, las, kallor=()):
     fel = set()
+    registrerade = {k.get('kalla') for k in kallor if isinstance(k.get('kalla'), str)}
     html, text = sida['html'], sida['text']
     if re.search(r'\.invalid\b|\{\{', html, re.I):
         fel.add('platshållare')
@@ -128,29 +151,45 @@ def innehall(sida, krav, bas, las):
     for lank in sida['lankar']:
         u = urlsplit(lank)
         if u.scheme != 'https':
-            fel.add('extern länk')
+            # Eget namn: en länk som inte är https (javascript:, http:, data:) stoppar alltid en del, medan
+            # 'extern länk' (https utanför ägarens lista) prövas vid projektslutet (K1_SLUTFEL i cloud/projektpr.py).
+            fel.add('osäker länk')
             continue
         if u.netloc in ('buy.stripe.com', 'checkout.stripe.com') or re.search(
                 r'avregistrera|unsubscribe|checkout|betal', u.path, re.I):
-            # Ett GET får inte avregistrera, inleda köp eller skapa en session.
-            if krav.get('lankar', {}).get(lank) != krav.get('avsandare'):
+            # Ett GET får inte avregistrera, inleda köp eller skapa en session. Undantag: exakt den betallänk som Zeus
+            # eget verktyg har skapat och sparat för projektet (egna_erbjudanden, läst ur G0 av byggkedjan och projektslutet).
+            # Den skapas under bygget och kan därför inte stå i ägarens lista i förväg.
+            egen = u.netloc == 'buy.stripe.com' and lank in krav.get('egna_betallankar', [])
+            if not egen and krav.get('lankar', {}).get(lank) != krav.get('avsandare'):
                 fel.add('länkens ägare')
             continue
         if u.netloc == urlsplit(bas).netloc:
+            continue
+        if krav.get('kallankar', {}).get(lank) in registrerade and lank not in krav.get('lankar', {}):
+            # Projektets datakälla: länken står i KALLANKAR och källan i sidans datakallor.json. Svarar den inte är det
+            # 'extern länk' (prövas vid projektslutet), så att källans driftstopp inte stoppar en del.
+            if las(lank)[0] != 200:
+                fel.add('extern länk')
             continue
         if u.scheme != 'https' or lank not in krav.get('lankar', {}):
             fel.add('extern länk')
         elif krav['lankar'][lank] != krav.get('avsandare') or las(lank)[0] != 200:
             fel.add('länkens ägare eller svar')
+    def godkand(amne, rad):
+        # Prisraden för ett erbjudande som Zeus eget verktyg har sparat behöver inte stå i ägarens löfteslista.
+        return rad in krav.get('loften', {}).get(amne, []) or (
+            lofteskvitto(rad) in (krav.get('godkanda_loften') or {}).get(amne, [])) or (
+            amne == 'pengar' and eget_pris(rad, krav.get('egna_priser', [])))
     for amne, monster in (('pengar',r'\b(?:gratis|kostnadsfri|sparar|tjänar|\d+\s*(?:kr|sek|kronor))\b'),
                            ('geografi',r'\b(?:hela Sverige|rikstäckande|i hela landet|världen över)\b'),
                            ('data',r'\b(?:realtid|dagens|uppdateras varje|senaste mätning)\b'),
                            ('agande',r'\b(?:ägs av|drivs av|officiell tjänst)\b')):
         for rad in text.splitlines():
-            if re.search(monster, rad, re.I) and rad.strip() not in krav.get('loften', {}).get(amne, []):
+            if re.search(monster, rad, re.I) and not godkand(amne, rad.strip()):
                 fel.add('strategi ' + amne)
     for amne, rad in sida['loften']:
-        if not rad or rad not in krav.get('loften', {}).get(amne, []):
+        if not rad or not godkand(amne, rad):
             fel.add('strategi ' + amne)
     return fel
 
@@ -309,7 +348,7 @@ def granska(bas, krav, katalog, *, rot=None, get=hamta):
                 if re.search(rb'publicera\s+inte', kropp, re.I) and not krav.get('publiceringsbeslut'):
                     fel.add('spärrmarkering')
                 fel.update(rad['fel'])
-                sidans = innehall(rad, krav, bas, las)
+                sidans = innehall(rad, krav, bas, las, kallor)
                 fel.update(sidans)
                 sidfel.setdefault(stig, set()).update(sidans)
                 register = kallor if stig == '/' or rad['punkter'] else []
@@ -353,7 +392,31 @@ def strategi(slug):
         grund.update(json.loads(os.environ['ZEUS_STRATEGIER_JSON']).get(slug, {}))
     if mapp:
         grund.update(json.loads((Path(mapp)/(slug+'.json')).read_text()))
-    return grund
+    return grund | {'kallankar': KALLANKAR.get(slug, {}), 'godkanda_loften': godkanda_loften(slug)}
+
+
+def lofteskvitto(rad):
+    return hashlib.sha256(rad.encode()).hexdigest()
+
+
+def godkanda_loften(slug):
+    """Rader som ägaren har godkänt genom att merga PR:en som lägger in dem. Repot är publikt, så filen bär bara
+    radens sha256. Ändras ett enda tecken i raden på sidan gäller godkännandet inte längre."""
+    amnen = json.loads(GODKANDA_LOFTEN.read_text(encoding='utf-8')).get(slug, {})
+    if not isinstance(amnen, dict) or not all(
+            amne in LOFTESAMNEN and isinstance(rader, list)
+            and all(isinstance(x, str) and re.fullmatch('[0-9a-f]{64}', x) for x in rader) for amne, rader in amnen.items()):
+        raise ValueError('scripts/godkanda_loften.json har en ogiltig post för ' + slug)
+    return amnen
+
+
+def egna_erbjudanden(klient, projekt):
+    """Betallänkarna och priserna som Zeus verktyg har sparat för just det projektet (083). Raderna skapas bara av
+    zeus_projekt_erbjudande_spara och ändras aldrig."""
+    rader = klient.table('zeus_projekt_erbjudanden').select('betallank,pris_sek').eq(
+        'project_id', projekt).execute().data or []
+    return {'egna_betallankar': [rad['betallank'] for rad in rader],
+            'egna_priser': [str(rad['pris_sek']) for rad in rader if rad.get('pris_sek') is not None]}
 
 
 def kvittomapp():

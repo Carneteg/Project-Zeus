@@ -173,6 +173,22 @@ R1=$(roda "$DB")
 [ "$R1" = "$R0" ] || fel "berörda sviter ändrades: före '$R0', efter '$R1'"
 echo "343: installerad två gånger, samma avtryck, självtestet $SJALVTEST, 341:s 15/15, inga nya röda bland de berörda sviterna (röda före och efter: '${R0:-inga}')"
 
+# Tidsprov #1634: tvinga gamla klockslag och fäll bara den ursprungliga
+# klockmutationen. Ordinarie självtest ovan kör alla tio delarna.
+for tid in 00:05:00 00:19:59 00:20:00 00:20:01; do
+  r=$($Q -At -d "$DB" -c "set zeus_ci.rok343_fixtur_utc='$tid';
+    select count(*) || ':' || count(*) filter (where ok) || ':' ||
+           count(*) filter (where not ok and test like '9.%'
+                            and detalj like 'före första natten var regeln röd:%startade inte%')
+      from zeus_selftest_rokprov_343()")
+  case "$tid" in
+    00:20:01) vantat=10:10:0 ;;
+    *) vantat=10:9:1 ;;
+  esac
+  [ "$r" = "$vantat" ] || fel "tidsprov $tid UTC: $r, väntade $vantat"
+done
+echo '343: tidsprov 4/4 vid 00:05:00, 00:19:59, 00:20:00 och 00:20:01 UTC'
+
 # ---------------------------------------------------------------- 4. det driftlika provet
 # Kör i databasen $1 (fixturen och 343). Skriver en rad per kontroll: "repro <namn> ok" eller "repro <namn> FEL <detalj>".
 REPRO=15

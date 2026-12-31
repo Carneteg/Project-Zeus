@@ -24,7 +24,8 @@
         "leveranssteg",
         "bestallning",
         "eskalering",
-        "budget"
+        "budget",
+        "produktforslag"
       ]
     },
     "id": {
@@ -93,7 +94,8 @@
         "zeus_leveranssteg_besluta",
         "zeus_bygg_godkann",
         "zeus_eskalering_svara",
-        "zeus_budget_besluta"
+        "zeus_budget_besluta",
+        "zeus_produktforslag_svara"
       ]
     }
   }

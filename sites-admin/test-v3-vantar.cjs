@@ -109,15 +109,15 @@ const { api } = ctx;
 
 (async () => {
   // Rutten och menyn: eget primärval med eget antal, och vyn är byggd.
-  assert.equal(api.parse('#vantar').rutt.id, 'vantar');
+  assert.equal(api.parse('#gammal/vantar').rutt.id, 'vantar');
   assert.equal(typeof api.byggda.vantar, 'function', 'Väntar på dig ritas av sin egen funktion');
   api.meny(api.rutt.vantar);
   const meny = element('meny').innerHTML;
-  // Fas 2+3 (Tobias 2026-12-07): Väntar på dig hör till Idag, som bär antalet; fliken nås i Idags undermeny.
-  assert(/<a class="niva-global meny-val orange aktiv-grupp" href="#idag">/.test(meny), 'Idag är markerad när Väntar på dig är öppen');
+  // Väntar på dig hör till Idag, som bär antalet; sidan nås från Idag och har en väg tillbaka dit.
+  assert(/<a class="meny-val" href="#idag" aria-current="true">/.test(meny), 'Idag är markerad när Väntar på dig är öppen');
   assert(meny.includes('id="vantarAntal" hidden'), 'antalet är dolt tills det har lästs, aldrig 0');
-  assert(!/meny-val violett aktiv-grupp/.test(meny), 'Teknik är inte markerad när Väntar på dig är öppen');
-  assert(/href="#vantar" aria-current="page">Väntar på dig</.test(element('sekunderMeny').innerHTML), 'Väntar på dig står i Idags undermeny');
+  assert.equal((meny.match(/aria-current/g) || []).length, 1, 'bara Idag är markerad');
+  assert.equal(vm.runInContext('tillbakaHtml(RUTT.vantar)', ctx), '<span>Den här sidan är gömd och tas bort. Innehållet finns nu under</span><a href="#idag">Idag</a>');
 
   // 1. Alla källor lästa.
   const b = api.bild(await api.las(), nu);
@@ -144,12 +144,12 @@ const { api } = ctx;
   assert.equal(ids[1], 'lage-' + P2 + '-nasta', 'ägarspärren har hög prioritet');
   assert.equal(ids[2], 'arende-' + U(80), 'sedan äldst först');
   const rad = (id) => b.rader.find((r) => r.id === id);
-  assert.deepEqual(rad('ko-' + U(40)).lankar.map((l) => l.url), ['#beslut', 'https://github.com/Carneteg/Project-Zeus/pull/1050'], 'ägarfråga: svara i Beslutskön, länk till PR:en');
+  assert.deepEqual(rad('ko-' + U(40)).lankar.map((l) => l.url), ['#idag', 'https://github.com/Carneteg/Project-Zeus/pull/1050'], 'ägarfråga: svara i Beslutskön, länk till PR:en');
   assert.equal(rad('ko-' + U(42)).lankar[0].url, '#ideer/' + U(42), 'idé: godkänns under Idéer, och länken pekar på idén');
   assert.equal(rad('lage-' + P3 + '-nasta').rubrik, 'Sätt ett mätbart mål');
   assert.equal(rad('lage-' + P3 + '-nasta').lankar[0].url, '#projekt/' + P3 + '/arbetsrum', 'nästa steg: Arbetsrum');
   assert.equal(rad('lage-' + P2 + '-nasta').kalla, 'Spärr');
-  assert.equal(rad('lage-' + P1 + '-' + U(45)).lankar[0].url, '#beslut');
+  assert.equal(rad('lage-' + P1 + '-' + U(45)).lankar[0].url, '#idag');
   assert.equal(b.kommer[0].lankar[0].url, '#projekt/' + P1 + '/styrning', 'byggplan: Styrning');
   assert.equal(b.kommer[0].projekt, 'Mallbutik');
   assert(rad('drift-357').gor.includes('"ja 357 <de första 8 tecknen i SQL-filens sha256>"'), 'drift-ja: exakt text att svara');
@@ -264,13 +264,22 @@ const { api } = ctx;
     const r = e.hanteras.find((x) => x.id === id);
     assert(r && r.klass === 'hanteras' && r.orsak.includes(ord), id + ' hanteras: ' + (r && r.orsak));
   }
+  // Tobias 2026-12-29 (ärende 1720): en skyddad merge har länk till GitHub men varken Ja eller Nej. Andra frågor är som förut.
+  for (const [id, nr] of [[M1, 1100], [M2, 1101]]) {
+    const r = e.hanteras.find((x) => x.id === 'ko-' + id);
+    assert.equal(r.merge, true); assert.equal(r.ja + r.nej, '');
+    assert.deepEqual(Array.from(r.lankar, (l) => l.url), ['https://github.com/Carneteg/Project-Zeus/pull/' + nr]);
+  }
+  assert.equal(e.beslut.find((r) => r.id === 'ko-' + E1).merge, false);
   assert(e.beslut.find((r) => r.id === 'ko-' + E1).orsak.includes('Ägarfråga'), 'aterupptagning är ägarens fråga');
   assert(e.beslut.find((r) => r.id === 'lage-' + POLY + '-nasta').orsak.includes('Spärr'), 'spärren kan bara ägaren häva');
   assert.equal(e.antal, 3); assert.equal(e.komplett, true, e.fel.join('; '));
   assert(etopp.includes('<span class="num">3</span> beslut väntar på dig'), 'den stora siffran är 3');
   assert(!/minst/i.test(etopp) && !etopp.includes('Arbetsläget') && !etopp.includes('vantar-inaktuell'), 'inget "minst" och ingen synkvarning i rubriken');
   assert(eh.includes('<summary>Zeus och assistenterna hanterar (12)</summary>'));
-  assert(eh.includes('Det här är procedur och teknik. Du behöver inte göra något; de visas för insyn.'));
+  assert(eh.includes('Bara raderna med länk till GitHub är dina') && !eh.includes('Du behöver inte göra något.'));
+  const utanMerge = api.html({ ...e, hanteras: e.hanteras.filter((r) => !r.merge) });
+  assert(utanMerge.includes('Du behöver inte göra något.') && !utanMerge.includes('Bara raderna med länk'));
   const ed = eh.slice(eh.indexOf('<details class="kort vantar-hanteras">'));
   assert(ed.includes('vantar-inaktuell') && ed.includes('Arbetsläget är inaktuellt'), 'gammal synk står som dämpad rad i den hopfällda gruppen');
   assert(!ed.slice(0, ed.indexOf('</details>')).includes('bk-knapp ja'), 'inga uppmaningsknappar i den hopfällda gruppen');

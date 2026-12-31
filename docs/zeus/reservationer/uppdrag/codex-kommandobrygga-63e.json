@@ -1,0 +1,16 @@
+{
+  "id": "codex-kommandobrygga-63e",
+  "vad": "Originalets Kommandobrygga, kundväg och bekräftad modellstatus enligt #1243 (8141499471 och 8141530105).",
+  "kedjesteg": "K4, ägarens kontroll av kundväg och faktiskt utfört arbete",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/63e-zeus.js, sites-admin/test-v3-kundprov.cjs, sites-admin/test-v3-cockpit.cjs, tests/test_cockpit_live.py (lte i cockpitens testklient), tests/test_forenklad_brygga.py (63e-resor), genererad sites-admin/v3/index.html och docs/zeus/reservationer/uppdrag/codex-kommandobrygga-63e.json",
+  "klart": "Kontrollerad kundlänk och ingen arbetspuls från reservation i båda byggsätten. Granskning och ordinarie CI.",
+  "beroenden": "Befintliga projekt-, drift- och modelläsningar.",
+  "kraver_tobias": "Ordinarie grindar för merge och publicering.",
+  "lage": "Codex ensam skrivare. Lokalt klientprov och lätt PR-kontroll på 2afa74c3 under fryst main. Ingen DB-kedja. Merge först i ledig lucka efter koordinatorns besked och nytt prov mot aktuell main.",
+  "gren": "codex/kommandobrygga-63e",
+  "pr": 1842
+}

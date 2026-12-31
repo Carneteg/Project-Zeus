@@ -1364,6 +1364,230 @@
       "kalla": "Kanon 2026-12-01 punkt 4 i AGENTS.md: Tobias svar \"Ja, med grindar (Recommended)\" 2026-12-01 på alternativet \"Claude/Zeus mergar och driftar tekniska rättningar själv efter fristående GODKÄNN, grön CI och grön G0-simulering. Inget 03:00–03:45.\" (ordagrant i AGARBESLUT). 496 är en teknisk rättning av en motsägelse på projektkorten i Kommandobryggan: zeus_projektens_lage() räknade inte ägarens obesvarade frågor om produktförslaget (zeus_produktforslag_fraga) som väntande, så ett projekt med waiting_on_owner=true visades som att inget väntade. Exakt textbyte i funktionen (ingen data skrivs), byte av låsta källsummor i självtesterna 367, 424 och 427, intern källtabell zeus_kalla_496 (RLS på, inga rättigheter) och självtestet zeus_selftest_lage_fraga_496. Utan pengar, nycklar, nödstopp, budgettak, radering av data eller styrfiler. PR #1709, head 08abc67f35436bf1d2ea7accdbd7b16f24c2359d, squash-merge 007171247e14c21a48a8ce3c0cad334e7d414ed9, fristående GODKÄNN på exakt head (PR-kommentar 7924071919), grön obligatorisk CI med databaskedjan (alla delar gröna). Avgränsat till SQL 496 med nedanstående SHA256; ändras SQL-filen gäller posten inte den nya filen. Registrerar beslutet men påstår ingen genomförd installation; torrkörning, efterprov, hash- och advisorgrindar består.",
       "sql_sha256": "bf21dcc7c7465cf9bacb80b0b09e78d232ca23b5cefa2e1a7443b02e932ae3e1",
       "rollback_sha256": "b7f7b35027ec42a4decf6e9c09a3e26bca9a667065c8feb7e8dee844a0aebba3"
+    },
+    "497": {
+      "datum": "2026-12-22",
+      "citat": "Ja, installera alla tre",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:29 UTC, på frågan \"Får jag installera de tre rättningarna i Zeus i kväll?\", där kortet angav 497, 499 och 501 i #1730, vars PR-text har SQL-summorna. 497 låter tekniska ärenden stanna hos Zeus, Claude eller Codex; nycklar, konton, saldo, budget över taket och ägarens egen merge går fortfarande till ägaren. Lägger den interna källtabellen zeus_kalla_497 (RLS på, inga API-rättigheter) och självtestet zeus_selftest_tekniskt_hos_zeus_497. Flyttar felplacerade öppna ärenden och stänger väntande kort vars ärende är avslutat; inget raderas. PR #1730, head 618373b164cab597e003c428fa2b2d92830912fc, squash-merge c715d576451b6edf2a0dba27bb2d5e7c554fe99d, fristående GODKÄNN på exakt head (PR-kommentar 7963132639), grön obligatorisk CI med databaskedjan (körning 51136951000, alla delar gröna). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "e71ceccf2adf19f2d744bae45ae13778c558041c16646962531c8126515980a0",
+      "rollback_sha256": "5428daae7ee2d0e1910178c2096f4c6a54c4297499945cc7045512e5af43254e"
+    },
+    "498": {
+      "datum": "2026-12-22",
+      "citat": "Ja, driftsätt båda",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:11 UTC, på frågan \"Driftsätta rättningarna 498 och 500 som låter Pant planeras igen?\", med ja:t bundet till SQL-summorna för 498 och 500. 498 byter ramens mening i planeringsmålet när inget är kvar av ramen; ingen spärr, ram eller summa ändras och inga rader skrivs. Självtest zeus_selftest_planram_498. PR #1729, head 2429bfa049a751010be184ad4635e8907914d8aa, squash-merge 5fb94537427548e08995daaa37536b61f2acebd0, fristående GODKÄNN på exakt head (PR-kommentar 7958537108), grön obligatorisk CI med databaskedjan (körning 51107839481). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "e1b9c387201c9fadebc37950e66b2216bd8c61eebd87a693a145adc8cc06b719",
+      "rollback_sha256": "386d8f1a87fa81a377ccca1a2326865b104855e8332226076ce4df85572e773a"
+    },
+    "499": {
+      "datum": "2026-12-22",
+      "citat": "Ja, installera alla tre",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:29 UTC, på frågan \"Får jag installera de tre rättningarna i Zeus i kväll?\", där kortet angav 497, 499 och 501 i #1730, vars PR-text har SQL-summorna. 499 lägger en gren sist i vyn zeus_beslutsko med produktförslag som väntar på ägaren; inga rättigheter ändras och inga rader skrivs. Självtest zeus_selftest_beslutsko_forslag_499. PR #1730, head 618373b164cab597e003c428fa2b2d92830912fc, squash-merge c715d576451b6edf2a0dba27bb2d5e7c554fe99d, fristående GODKÄNN på exakt head (PR-kommentar 7963132639), grön obligatorisk CI med databaskedjan (körning 51136951000, alla delar gröna). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "443649c0c22a3b632385cefe425cab4e45664e05b445b6b6728ecf2947900332",
+      "rollback_sha256": "032b2e93eca6be48c7feb609f9af05c6dc667745941f13728264b2673746caa9"
+    },
+    "500": {
+      "datum": "2026-12-22",
+      "citat": "Ja, driftsätt båda",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:11 UTC, på frågan \"Driftsätta rättningarna 498 och 500 som låter Pant planeras igen?\", med ja:t bundet till SQL-summorna för 498 och 500. 500 räknar en ersatt plan bara med de delar vars order blev godkänd och tillåter exakt .vercelignore i projektets rot; inga rader skrivs. Självtest zeus_selftest_planregler_500. PR #1729, head 2429bfa049a751010be184ad4635e8907914d8aa, squash-merge 5fb94537427548e08995daaa37536b61f2acebd0, fristående GODKÄNN på exakt head (PR-kommentar 7958537108), grön obligatorisk CI med databaskedjan (körning 51107839481). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "72a238ee445762b985b5b0ae8c9284d9d2043b56c568d6999780351bbb25bd43",
+      "rollback_sha256": "2436576849c8b16bce9c5d7d8677bba4574fc6d67cdc3591ac000d3fa64f07b3"
+    },
+    "501": {
+      "datum": "2026-12-22",
+      "citat": "Ja, installera alla tre",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-22 22:16:29 UTC, på frågan \"Får jag installera de tre rättningarna i Zeus i kväll?\", där kortet angav 497, 499 och 501 i #1730, vars PR-text har SQL-summorna. 501 slutar skapa kortet \"Byggorder stoppad\", så att stoppvakten provar en annan modell, planerar om delen eller lämnar ett ärende hos Claude; inget tak höjs. Lägger den interna källtabellen zeus_kalla_501 (RLS på, inga API-rättigheter) och självtestet zeus_selftest_byggorder_utan_kort_501. Väntande kort av sorten blir inaktuella; inget raderas. PR #1730, head 618373b164cab597e003c428fa2b2d92830912fc, squash-merge c715d576451b6edf2a0dba27bb2d5e7c554fe99d, fristående GODKÄNN på exakt head (PR-kommentar 7963132639), grön obligatorisk CI med databaskedjan (körning 51136951000, alla delar gröna). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "fb3b1912eda1731c8bde3ced244aa9536f889dfc50776184df6a0a509085b5e7",
+      "rollback_sha256": "05082756a1a0f7c31bd964a965b5ef1495850372592cba0e67075c349392cde4"
+    },
+    "505": {
+      "datum": "2026-12-23",
+      "citat": "Ja, när proven är gröna",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-23 19:40:08 UTC, på frågan \"Får rättningen 505 mergas och sättas i drift?\", där kortet angav hela SQL-summan 826b8b2d… och länkade SQL-filen. 505 beställer ett nytt produktförslag när det godkända är färdigbyggt och ägaren själv har satt ett nytt mål; inga rader ändras vid installationen. PR #1751, head 974f5476152ac7ae5e9fe8a5868a4efc1a87e693, squash-merge 703de414a3d068608ffa5581824dd70e8f063904, fristående GODKÄNN på exakt head, Codex granskning utan fynd, grön obligatorisk CI med databaskedjan (körning 51410167407). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "826b8b2dbefaed7fef5e9eecbfe3540ca780b81360fd55d00e21849080311750",
+      "rollback_sha256": "8f94a1a708decb538a706893a563471daefc6ceec3e39ef04bafbf2c6c83e495"
+    },
+    "506": {
+      "datum": "2026-12-24",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 07:03:23 UTC, på frågan \"Får jag merga och driftsätta rättningen när proven är gröna?\", där kortet angav hela SQL-summan f9f3ebf3… och återställningens 0fdaba7d… och länkade PR:en. 506 gör att felutredningens svep inte stannar på en rad och rättar nattens röda självtester; inga rader ändras vid installationen. PR #1756, head e344c7d1c5b996390d8cd7c9c90c6c745f9b8c0e, squash-merge f8ae2a7124b8c9b392e60b81250f762eab8e124f, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan (körning 51521045939). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "f9f3ebf3aadd0072c6c18ce9d6a8aa8c27b6703ca36a7155b04868d43e7cb924",
+      "rollback_sha256": "0fdaba7d72de44d69d993ba847031e9bb944dc1f2dcc5f57890c5e49453d7142"
+    },
+    "509": {
+      "datum": "2026-12-24",
+      "citat": "Ja, när proven är gröna",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 10:30:06 UTC, på frågan \"Får rättningen av leveranskvittona mergas och sättas i drift när proven är gröna?\", där kortet länkade PR:en och den godkända versionen och sa att ja:t gäller dess innehåll. SQL-summan stod inte på kortet; den är räknad på filen i den versionen, och Tobias bekräftar den genom att merga den här posten. 509 gör att leveranskvittot prövar varje dels egna krav på delens sidor och hela planen vid sista delen; inga rader ändras vid installationen. PR #1760, head 2600c6b5899274e27f7ec418251d5d46a0f2f8b0, squash-merge 2cb51a36e8f73acaba1b0086b37fd3cabd6f3b1f, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "a70efb10d9019b4d4ea24f61a7ce3d59c0338d81df59af07fb3ed341352ad28b",
+      "rollback_sha256": "116e011b7197f1e78a935bfe52f9ec54d4f6bb1773e869311935eb2bd3d162a0"
+    },
+    "456": {
+      "datum": "2026-12-23",
+      "citat": "ja till drift av 456, förutsatt att grenprov, torrkörning och kontroll av externa anrop går igenom. Ja:et gäller nuvarande filversion.",
+      "kalla": "Tobias kommentar på #1540 2026-12-23 05:57:17 UTC (7981465335). Nuvarande filversion var SQL-filen med nedanstående SHA-256, oförändrad sedan #1722 (head bab84c41d94788eed70d464d7d0891d9d408252d, squash-merge 86c8c93d5a2f964e460c91555da72108b1d436fd, fristående GODKÄNN 7946715829 på exakt head, grön obligatorisk CI med databaskedjan). 456 isolerar bygglärdomar per projekt och stänger direkta API-anrop; inga verksamhetsrader ändras, men tre rader i återställningstabellen zeus_kalla_496 byts atomiskt. Grenprovet och kontrollen av externa anrop gick igenom 2026-12-24 på en separat Supabase-gren (borttagen), redovisat på #1540. Torrkörningen görs av zeus-drift-godkand före installationen och stoppar vid fel. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "74cfdc1dc6d420d496a9dcd5ea86f4e807437f8a28e1c16f4f4a2c2f36465a31",
+      "rollback_sha256": "d6c7b299eeb939e5ec27107863c775710fd256f5768ef79c33e225d812bf8940"
+    },
+    "508": {
+      "datum": "2026-12-24",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 10:16 UTC, på frågan \"Införa den nya granskningsregeln när alla prov är gröna?\", där kortet angav SQL-summan 9db5d081…. 508 gör att ett sakfel som granskaren hittat stoppar merge och går till ägaren efter högst tre rundor, och att övriga fynd blir ett ärende; inga rader ändras vid installationen. PR #1761, head c600465c18662e7b46b9fc48e1ce42a5a3e9460c, squash-merge f5abf1a8bab4056825220ad85ca5ed6f91f47198, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan (körning 51592846536). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "9db5d08180fb46345f1afb1032a6155d5de95ea68b599240aa9df8a11a88a3c5",
+      "rollback_sha256": "cf7e86367bce630f92160ab3f725ab2bee2e8c1a64f41711d205841203aa21f3"
+    },
+    "502": {
+      "datum": "2026-12-24",
+      "citat": "Ja, sätt i drift",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 17:58 UTC, på frågan \"Sätta rättningen av betalknappsfelet i drift i kväll?\", där kortet angav SQL-summan d438fdae1cc07c3d51155a678b6b863bc2193dc869dd7328dfa1f930913dbe33. 502 gör att en analys av betalningsvilja eller betalningskostnader inte ensam kräver en betalknapp i leveransprovet; inga rader ändras. PR #1731, head 2c258aa26049c598e5d4cffda760bfed6b285e98, squash-merge 43ae3f4edb2d9d751094a42320d81bd73260d411, fristående GODKÄNN 8041412039 på exakt head, grön obligatorisk CI med databaskedjan (körning 51620782723). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "d438fdae1cc07c3d51155a678b6b863bc2193dc869dd7328dfa1f930913dbe33",
+      "rollback_sha256": "743382402288abf14c2ddb236231892f80df59c38ee267e87c5407ee55aa4d87"
+    },
+    "507": {
+      "datum": "2026-12-24",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-24 10:15 UTC, på frågan \"Sätta larmrättningen i drift när alla prov är gröna?\", där kortet angav SQL-filens summa afb0e947e9eb78f47912209eb1c7e2bdfb0013f7be4d555e61d5a13f50ccab53. 507 höjer gränsen för larmet om att GitHub-vakten har stannat från två till tolv timmar; inga rader ändras. PR #1759, head 314f62fb85c4f2dbd112c336b2d34ae6f568c201, squash-merge 9664bf53ebc6b9aa3fdd5b42ae9e733ee72627b6, fristående GODKÄNN 8043897198 på exakt head, grön obligatorisk CI med databaskedjan (körning 51651937117). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "afb0e947e9eb78f47912209eb1c7e2bdfb0013f7be4d555e61d5a13f50ccab53",
+      "rollback_sha256": "a8682d1195a883b2f44ba6ae21a6d0e3b6b422eb4f64635fe26786d87e969700"
+    },
+    "511": {
+      "datum": "2026-12-25",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 03:55 UTC, på frågan \"Får Claude installera larmrättningen när alla prov är gröna?\", där kortet angav SQL-filens summa förkortad som 31a052c1…48fb2e. 511 gör larmen om att GitHub-vakten eller timsvepet har stannat akuta, så att de kan mejlas när ägaren slagit på mejllarmet; inga rader ändras och inget mejl skickas av installationen. PR #1778, head 47615c36293a72cc1109cd8760241b262c094bf7, squash-merge 00d5a590e8cf0303bf5eaf83209bc7b41242e1b4, fristående GODKÄNN 8056206655 på exakt head, grön obligatorisk CI med databaskedjan (körning 51726356156). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "31a052c10303d1f109278130b98558ca61679d10dd4ac3dbea2342e27e48fb2e",
+      "rollback_sha256": "884867623d4715f5c0a7a616bcec543d89a08ad51ef8e7395aa38f856b6855e4"
+    },
+    "515": {
+      "datum": "2026-12-26",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-26 10:53 UTC, på frågan \"Får jag sätta omstart efter publiceringskontrollen i drift när proven är gröna?\", där kortet angav SQL-filens summa. 515 ger ägaren kortet \"Ska Zeus försöka igen med del N i X\" även när publiceringskontrollen (K1) har stoppat delen; installationen startar inget bygge. PR #1813, head 26675353d8676472235d0a5ae88fb147cfee188a, squash-merge 11c5ef888a77118aaa603746a5422e4412e88a40, fristående GODKÄNN 8091496302 på exakt head, grön obligatorisk CI med databaskedjan (körning 51938941747). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "7aa523b2030d49aad5b4bf76d20fb99ca29acfa085201467f9aad0da681ec5f8",
+      "rollback_sha256": "30a7ad3e74cb931a0ad08dd6c015719b237841f4db74483acc3428bd686d9635"
+    },
+    "514": {
+      "datum": "2026-12-28",
+      "citat": "Ja, installera avstängd",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-28 06:21 UTC, på frågan \"Installera provarloopen i Zeus databas, fortfarande avstängd?\". Kortet visade SQL-filens sha256. 514 lägger till inställningen provarloop.aktiv (av) och en läsfunktion som bara molnet får använda. Påslaget ingår inte och kräver ett eget ja. PR #1807, head 843b5be686202019818712233483023bae8f168c, squash-merge 9fd2fd53232adb5c83d0b6b8315cba37cc8cc2d7, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "7ef107203fee11b0f090e5fbf9f02a2b149c18a61220c93ef4f28da794beef8f",
+      "rollback_sha256": "fcadfabcc278b92cfdea728fdc631f96161ad39af41b8df69cdcdf1289b930a5"
+    },
+    "520": {
+      "datum": "2026-12-27",
+      "citat": "Ja, samma ja gäller 520",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-27 12:17 UTC, på frågan \"Gäller ditt ja till Fable även efter nummerbytet?\", efter \"Ja, slå på när grönt\" 08:44 UTC för samma ändring som 519. 520 lägger in priset för Claude Fable 5.2 och räknar modellen i de befintliga dygnspottarna med oförändrade belopp. PR #1831, head e83f6c0c7430cc2a888a30f9c1567f6380c3f8ca, squash-merge 58fe25cbd6ec4eb3041b20d482b90b14890c5da7, fristående GODKÄNN 8119059924 på exakt head, grön obligatorisk CI med databaskedjan (körning 52100765829). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "253c4735bb51aa5c8ee9468b9278da2a8108e9f0be0544f3b9982b55fa2f8795",
+      "rollback_sha256": "97f4e470beffde57bcc4c289002011e5704112c5697e77c5649d64647ee24a62"
+    },
+    "517": {
+      "datum": "2026-12-27",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-27 07:18 UTC, på frågan \"Sätta Pants slutleverans i drift när alla prov är gröna?\", där kortet angav SQL-filens summa. 517 låter planens sista release bära leveransen när tidigare delar bara saknar prov av den publicerade sidan; installationen ändrar inga rader. Kortet tillåter också ett enda anrop av zeus_projektbygge_slutrelease_517 för Pants del 11, om den blev klar före installationen. PR #1827, head b917f7697090e49fd9c582c1315a071086098971, squash-merge f01c7c0581e0d3c6e906d2619b2f0dc9935ab7eb, fristående GODKÄNN 8114470438 på exakt head, grön obligatorisk CI med databaskedjan (körning 52072595747). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "9395b9cdcf60601da0db0010763583a903b8c72f18cbd55f19ce69a40ddc8f11",
+      "rollback_sha256": "cde3f8b53476100fa6f0bab1491a5a25ebc2f3187872d77fb2062033d53d643a"
+    },
+    "513": {
+      "datum": "2026-12-26",
+      "citat": "Ja, sätt i drift",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-26 05:55 UTC, på frågan \"Får jag sätta omstartsfunktionen i drift i Zeus databas?\", där kortet angav SQL-filens summa. 513 låter ägarens ja på kortet \"Ska Zeus försöka igen med del N i X\" starta exakt ett nytt försök med delen, högst två per del. PR #1801, head fad4ef0f2dc24197449be0e500de954cfc2b35a6, squash-merge 78fd316cdfeafc65e3b95f29b648d4972bd67134, fristående GODKÄNN 8079764441 på exakt head, grön obligatorisk CI med databaskedjan (körning 51868678880). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "1ef657d4892377efded9a8a666a215b5ce21d6fa79ecffbd76a37f1a4b45e47d",
+      "rollback_sha256": "06eafdfe4fc47f16018b0c157ed66d475b9d8851fbd9bff0d5d6418a6953a71a"
+    },
+    "512": {
+      "datum": "2026-12-25",
+      "citat": "Ja, när allt är grönt",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 11:07 UTC, på frågan \"Får jag installera rättningen när alla prov är gröna?\", där kortet angav SQL-filens summa. 512 klipper bara texten före gapet i planeringens underlag, så att hela gapet alltid står med; inga rader ändras. PR #1790, head 36acd1ce8eec9aba5a84425923f2f95d4ebb1666, squash-merge 8a25febfcaf00641cbe2d4dc66351c8624688598, fristående GODKÄNN 8063330397 på exakt head, grön obligatorisk CI med databaskedjan (körning 51769052875). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "66f7b8b99de440104367a70ddcef39ffc942c1b319bc3bc8a08ae7441a8822f8",
+      "rollback_sha256": "62060b33d44fa39b6175f7e74e83b194c8c9a3ba25593902ba1ffa8d29e4a059"
+    },
+    "510": {
+      "datum": "2026-12-25",
+      "citat": "Ja, prova och installera",
+      "kalla": "Tobias beslutskort i projekttråden 2026-12-25 09:37 UTC, på frågan \"Får Claude prova och sedan installera de gemensamma bygglärdomarna?\", där kortet angav SQL-filens summa förkortad som 0ca205cf…14be och villkoret att provet och torrkörningen är gröna. 510 (idékö 52 M2) lägger till en intern bank för generella bygglärdomar utan åtkomst för API-roller; inga befintliga rader ändras. PR #1769, head cc29aa2f0decba6188205b19aded954be4812ff4, squash-merge f9ef12f3f70f01f8efb90864334b0d1c04f268d2, fristående GODKÄNN 8060021606 på exakt head, grön obligatorisk CI med databaskedjan (körning 51749401956). Prov på tillfällig Supabase-gren 2026-12-25 grönt och grenen borttagen, redovisat på #1540. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "0ca205cfecd7c149295c8286d874dcb239d635bd5c49182fb3dfc13dde1614be",
+      "rollback_sha256": "fe9e2dbf8c4ea9282ee735355930255443a5a15baf2c964dae7e9ed992e11ce1"
+    },
+    "521": {
+      "datum": "2026-12-28",
+      "citat": "du har mit tja",
+      "kalla": "Tobias i projekttråden 2026-12-28 07:31 svensk tid, följt av \"ja\" i samma minut, som svar på Claudes besked 2026-12-27 om 521 (\"Jag ber om ditt ja före drift.\"). Beskedet beskrev ändringen och länkade PR #1834, men visade inte SQL-filens sha256 i tråden; bindningen till filen bekräftar Tobias genom att merga den här posten. SQL-filen är oförändrad sedan beskedet. 521 låter Zeus starta om en stoppad del en gång per plan och del utan fråga, inom godkänd plan och budget, när felet är nytt eller orsaken i Zeus är rättad. PR #1834, head b4e61484c6c3fc5d2676721929b668de5c542665, squash-merge 90a1c751988b21ef98e6703224152f0968364524, fristående GODKÄNN på exakt head, grön obligatorisk CI med databaskedjan (körning 52259068194). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Registrerar beslutet men påstår ingen genomförd installation.",
+      "sql_sha256": "753f4c6cebe853ad6475ee4249aa23636596eb9da7effd5223472ad262543c6a",
+      "rollback_sha256": "5cb85fca5d68f5743a4b0610fcbc0ed2f8ea4af18d257f3c3e08eabfe7615661"
+    },
+    "523": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid, två sekunder efter Claudes besked om nattens arbete, där \"Provarloopens rättning\" stod med och där inget skulle sättas i drift utan hans ja. Det är inte visat att han hade läst beskedet, och orden kan också läsas som att drift kräver hans ja. Varken beskedet eller meddelandet nämner numret 523 eller SQL-filens sha256; beslutet om 523 och bindningen till filen ger Tobias genom att själv merga den här posten. 523 gör att Zeus känner igen när provaren har stoppat en del: delen startas om en gång när felet är nytt, och annars får ägaren frågan med rätt avsändare. Gäller inte påslag av provarloopen (provarloop.aktiv), som kräver ett eget ja. PR #1849, head 7a1022c94e9ee74a9a97fbc8a6a9fd8be15b81f4, squash-merge 2906b52256dff8cd3b7a42bb63d415f7c8d21d53, fristående GODKÄNN 8157137456 på exakt head, grön obligatorisk CI med databaskedjan (körning 52338091661, försök 2). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "9c527c296bb6ceaa699847ef058aa44aed71c8cf65be0e7119a676fc0471cff0",
+      "rollback_sha256": "118cece17a7955f11870e2351be747b0eae6935506d59ac6bbe8cabf7e5d88dc"
+    },
+    "524": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Hans senare \"Ja till 45, 21, 23 och 19\" (2026-12-28 23:54) gällde merge, inte drift. Beslutet om 524 och bindningen till filen ger Tobias genom att själv merga den här posten. 524 (idékö 45) låter planeraren se vilka krav i ägarens förslag som återstår. Vem som godkänner planer ändras inte, och inga rader raderas. PR #1851, head e4262641a9700997085ca609a96239234307399f, squash-merge 63861abead5899804740006a6cb5dcfa69b37b2f, fristående GODKÄNN 8162308063 på exakt head, grön obligatorisk CI med databaskedjan (körning 52372334180). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "45a410e5c1c6976f211db502d0286a3a7c704ad363d808c9ff3d5e8f04cc3e8e",
+      "rollback_sha256": "95c723a9f1e6ad063c3116e805a788cb8c8d2a6a3b69e65aa3be5dd5dd4c4aba"
+    },
+    "525": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Hans senare \"Ja till 45, 21, 23 och 19\" (2026-12-28 23:54) gällde merge, inte drift. Beslutet om 525 och bindningen till filen ger Tobias genom att själv merga den här posten. 525 (idékö 21) RADERAR exakt tre rader ur zeus_routing i klassen koda-stor: ordning 1 anthropic/claude-code, ordning 2 openai/codex och ordning 3 gemini_aistudio/jules. De har aldrig körts genom växeln. Övriga sju modeller behåller sin inbördes ordning och flyttas upp tre platser. Återställningen lägger tillbaka de tre raderna med samma id, ordning och tid. PR #1853, head 292d6e9d77216a8bb144ae5c68a1dfd3aea29314, squash-merge cb536c1425779c185741d26ce6d646092393067b, fristående GODKÄNN 8168986636 på exakt head, grön obligatorisk CI med databaskedjan (körning 52435698016). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "e8900cff1c44bdffa935ca1615ec770872541ff37e50f0b4712354cd35ca3424",
+      "rollback_sha256": "2eb584e7b1777ace1bf7df15eef4552cb1c056d13eb34252f1883b9c4ca5e1d8"
+    },
+    "526": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Hans senare \"Ja till 45, 21, 23 och 19\" (2026-12-28 23:54) gällde merge, inte drift. Beslutet om 526 och bindningen till filen ger Tobias genom att själv merga den här posten. 526 (idékö 19) skapar det dagliga utskicksuppdraget bara när en kampanj väntar på arbete. Övriga scheman, utskickens spärrar och tak ändras inte, och inga rader raderas. PR #1854, head 69d1e098f06b3a868ac97da1705a7f9562f1588b, squash-merge 373769de1b8bfa2d49adec033e29ce45b886603b, fristående GODKÄNN 8174843530 på exakt head, grön obligatorisk CI med databaskedjan (körning 52452598277). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "51b1f276371e34be2cd23e2c0f8856930e5753dc2facd6a84e891c63bce4a418",
+      "rollback_sha256": "0314a225dac578d1912a90222f72cfcf1afc51d9534a580d3bc33f741bc56d0e"
+    },
+    "527": {
+      "datum": "2026-12-29",
+      "citat": "ja",
+      "kalla": "Tobias i projektchatten 2026-12-29 07:18 svensk tid, svar på frågan om Zeus egna godkännanden av byggplaner ska pausas. Svaret gällde att bygga pausen och nämner varken numret eller SQL-filens sha256. Hans kortsvar 2026-12-29 12:34 svensk tid, \"Ja, lägg in den\", gällde merge, inte drift. Beslutet om 527 och bindningen till filen ger Tobias genom att själv merga den här posten. 527 (idékö 62) gör att ägaren svarar själv på varje byggplan tills vidare. Nattens rökprov kör sin egen testplan utan kort (ägarbeslut 2026-11-20) och berörs inte. Inga rader raderas, och pausen hävs med återställningen. PR #1859, head f09a8d3340d9a17f6256e50678f4127f7e8139e0, squash-merge d5545f779fca4fa4802bb040162a0eebf918d64f, fristående GODKÄNN 8181818232 på exakt head, grön obligatorisk CI med databaskedjan (körning 52496549955). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "2cafda44420a43f49df9c9f363bca49cab05e0826e9eaeae2b1af8be45a71d6a",
+      "rollback_sha256": "fe1da9594c083f3f4ea17e211f2bb54d2332a6f3abc72b2ffc7e7dab6bebac8e"
+    },
+    "519": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 519 och bindningen till filen ger Tobias genom att själv merga den här posten. 519 rättar sju självtester så att de följer det befintliga månadstaket och källorna efter 513, och lägger till ett läsprov. Inga budgetgränser, beslut, scheman eller rader ändras. PR #1829, head 717e232a12aa477e93887ec48f7c83f15adf7df3, squash-merge 78336d1c163fee5140dfd37f3290f5706af64b0c, fristående GODKÄNN 8186199038 på exakt head, grön obligatorisk CI med databaskedjan (körning 52525324703). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "bebffebdf8759deaac4d296e6d09fd4e08fe18c231f1d416125b06fd89a66735",
+      "rollback_sha256": "1f130e5f6e608e843d9332adbf473f5e449b5f77f127d09f5a494c38fe055b2a"
+    },
+    "516": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 516 och bindningen till filen ger Tobias genom att själv merga den här posten. 516 lägger bekräftade tekniska råd i nästa planeringsuppdrag när stödet finns i minst två projekt. Inga nya modell- eller nätanrop. PR #1817, head a9638a5267cf6cb2dbd874c59b3fcac0168f1912, squash-merge 93e963d18d3531f36cd59ecbb9270a6d85d5178e, fristående GODKÄNN 8103268717 på exakt head, grön obligatorisk CI med databaskedjan (körning 52008650120). Tobias valde 2026-12-27 att vänta på insamlingen (518). Gemensamt grenprov 2026-12-29 är grönt och redovisat på #1540. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "db305d26820fdfc4bbee78e9ee4fac6b276b0f1b9c4deed5345275e29862ab6c",
+      "rollback_sha256": "6dae605241b52e26b50ac911e4ad750dcf4c4b5afa40fa936ea4b1a311af4521"
+    },
+    "518": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 518 och bindningen till filen ger Tobias genom att själv merga den här posten. 518 samlar felbelägg automatiskt för nya försök och installeras efter 516. Ny spärrtabell utan rättigheter för API-roller, ingen historisk inläsning. PR #1883, head 2b94853e41aadff7525c485f1bcd68bacc178c79, squash-merge 4efa1961846e0ea014dce01ad779c4e9b0aa2c39, fristående GODKÄNN 8193078930 på exakt head, grön obligatorisk CI med databaskedjan (körning 52569325796). Gemensamt grenprov 2026-12-29 är grönt och redovisat på #1540. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "a81a83809280e9aca502c94c8f32deaad4247fccb6e149fd2d49057f589b50ef",
+      "rollback_sha256": "928851679799b8b26274dce2d51aa4a4499c93f9e90740600736e6f2ff2d132a"
+    },
+    "531": {
+      "datum": "2026-12-29",
+      "citat": "Ja, Pant förblir pausat",
+      "kalla": "Tobias kortsvar 2026-12-29 17:01 svensk tid på frågan om provkopplingen ska byggas medan projektet är pausat. Svaret gäller bygget; kortet sa att installationen kräver ett eget ja. Beslutet om drift av 531 och bindningen till filen ger Tobias genom att själv merga den här posten. 531 ger en smal, tidsbegränsad ingång till supporten för ett pausat provprojekt, högst 14 dagar och 10 ärenden. Inget tillstånd utfärdas vid installationen, så inget börjar köra av den. Projektets paus ändras inte. PR #1882, head 52791e9f282545c2a28395c30aeafb39f24b5407, squash-merge a7fc87af1726d0aa0dbe533587c4c31267dd8ec7, fristående GODKÄNN 8228861642 på exakt head, grön obligatorisk CI med databaskedjan (körning 52801620773). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "47c8c3bfea13704a6f31510ce03ded05d7594ff91f8c25a60bc6ec6ae24147db",
+      "rollback_sha256": "80eebeb6b7a1772ae8b015c063910101f45c6c8beab81e3642c08b4fbd614c5d"
+    },
+    "532": {
+      "datum": "2026-12-29",
+      "citat": "Ja, bygg båda",
+      "kalla": "Tobias kortsvar 2026-12-29 17:42 svensk tid på frågan om de två rättningarna i ärende 1720 ska byggas (ägarprotokollet Carneteg/Zeus-private#50, #51 och #53). Svaret gäller bygge och granskning, inte drift, och nämner varken numret eller SQL-filens sha256. Beslutet om drift av 532 och bindningen till filen ger Tobias genom att själv merga den här posten. 532 stänger en överlämningsfråga när ändringen är inlagd eller stängd, ger planeraren bara ägarens kommentar till den senaste planen (eller till den före om Zeus själv drog tillbaka den) och beställer ingen ny plan för en färdigbyggd produkt förrän ägaren ber om den. Inga tabeller, rättigheter eller cron-jobb ändras. PR #1886, head 39fd43c836f7df90c360d4b896bde1cf74a4f5f7, squash-merge 59e7e9564534440cac378d7e5b3b8c8c6838d0ab, fristående GODKÄNN 8232649011 på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "ba5102f9b4b5fcdb7bfc60ff4e33d063cdd653239c9d3010f75ef5f29ae0bdbf",
+      "rollback_sha256": "e9e0de6f74d9375a0c4545a2cc762e8a872d7a700201cba6dfb5ee6df20bd519"
+    },
+    "533": {
+      "datum": "2026-12-29",
+      "citat": "Nej, granskat räcker",
+      "kalla": "Tobias kortsvar 2026-12-29 20:24 svensk tid på frågan om mergevakten ska fortsätta varna för filer som bara han får lägga in. Svaret gäller regeln och nämner varken numret eller SQL-filens sha256. Beslutet om drift av 533 och bindningen till filen ger Tobias genom att själv merga den här posten. 533 gör att mergevakten inte öppnar ärende när ett fristående GODKÄNN på exakt den mergade versionen finns före mergen och de fyra obligatoriska proven är gröna. Vem som får merga och driftsätta ändras inte. Inga tabeller eller rader ändras. PR #1889, head 7810f435e37a628341d7330e0565a9b36296c3c1, squash-merge fc139b3ae88b39c60be6964bc3c8add3b8f7af3b, fristående GODKÄNN 8199764473 på exakt head, grön obligatorisk CI med databaskedjan (körning 52618369405). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "cbc936f86e9348391931d0591a0ac198848890fc555fb3c24ff73b8a5bc2a8a8",
+      "rollback_sha256": "f1e88adff6baf82a64a09c3fa27d8ba678d4c6e480964e0652d6ef81f4f2bc44"
     }
   },
   "readback_environment_audit": {

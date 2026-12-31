@@ -12,8 +12,9 @@ export type Receipt = {
   status: string; created_at: string; tokens_out: number | null;
   kostnad_sek: number | string | null; godkand: boolean | null; fel?: string | null; task_id?: string | null;
 };
-/** Felet för en styrflagga (index.ts: governance_escalation) eller ett underkänt strukturerat svar (core.ts). */
-export const INNEHALLSOMDOME = /^governance_escalation: |: ogiltigt strukturerat svar: /;
+/** Felet för en styrflagga (index.ts: governance_escalation), ett underkänt strukturerat svar (core.ts) eller ett
+ *  avböjt svar från planeringsmodellen (index.ts: stop_reason refusal). */
+export const INNEHALLSOMDOME = /^governance_escalation: |: ogiltigt strukturerat svar: |: modellen avböjde /;
 /** Tak för innehållsomdömen: en modell med minst INNEHALL_TAK omdömen (styrflagga eller underkänt format) inom
  *  INNEHALL_FONSTER_MS i samma arbetsyta och klass spärras i den klassen tills de äldsta klingat av ur fönstret.
  *  Bara textklasser (inte STYRFLAGGA_ESKALERAR) och aldrig en låst väg (Evidence.last).
@@ -33,7 +34,9 @@ export type Evidence = { history: Receipt[]; active: number; blocker: string | n
   /** Vägen är låst (byggorder, utredning, kontrollprov eller arbetsytans lås): innehållstaket gäller aldrig då. */
   last?: boolean;
   /** Uppdraget som modellen väljs för; ett innehållsomdöme i just det uppdraget spärrar modellen där. */
-  task_id?: string | null };
+  task_id?: string | null;
+  /** Anropet är låst till en enda familj (las_familjer): anroparen har redan valt granskare. */
+  enfamilj?: boolean };
 export type Assessment = {
   provider: string; model: string; eligible: boolean; reason: string;
   receipt_id: string | null; receipt_at: string | null; approved: number; rejected: number;
@@ -99,8 +102,13 @@ export function assess(route: Route, price: Price | undefined, evidence: Evidenc
   // G0-körning 2 (2026-12-02): en styrflagga ([GOVERNANCE_FLAG], fel governance_escalation) eller ett underkänt
   // strukturerat svar är modellens omdöme om innehållet, ingen driftstörning: det spärrar inte modellen för andra
   // uppdrag. Inom samma uppdrag räknas det (så att nästa försök där går till en annan modell).
+  // Undantag 2026-12-25: en granskning låst till en enda familj kan inte gå till en annan. Där får granskaren svara igen
+  // efter sin styrflagga; annars stod delen still en timme. Projektgranskningen (cloud/projektpr.py granska_typat) kräver då
+  // flaggan som fynd. Gäller alla granska-anrop låsta till en familj, även rådslag och förslagsprov. 472 har redan sparat
+  // flaggan som ett ärende.
+  const egenFlagga=(r: Receipt)=>klass==='granska'&&evidence.enfamilj===true&&/^governance_escalation: /.test(r.fel??'');
   const omdome=(r: Receipt)=>r.status==='fel'&&typeof r.fel==='string'&&INNEHALLSOMDOME.test(r.fel)&&
-    !(evidence.task_id!=null&&r.task_id===evidence.task_id);
+    (egenFlagga(r)||!(evidence.task_id!=null&&r.task_id===evidence.task_id));
   // Taket: omdömen räknas oavsett uppdrag och nyckel (de gäller innehållet, inte anslutningen). Provbänken undantas
   // som ovan (där är ett underkänt svar ett mätresultat). Taket gäller bara textklasser: i STYRFLAGGA_ESKALERAR
   // eskalerar flaggan redan direkt, och en tyst spärr där kunde lägga en byggorder och dess syskon i upp till ett

@@ -1221,6 +1221,63 @@ class AgentLoop(unittest.TestCase):
                     self.assertIn(failures[0]["feedback"], correction)
                     self.assertIn(f"AGENT SUMMARY:\n{good}\n", self.sent[2]["request"]["messages"][0]["content"])
 
+    def test_plan_in_the_reply_text_next_to_finish_task_is_kept(self):
+        """Pant 2026-12-25 (84cacbd3): tredje svaret hade planen som text och "JSON-blocket står i svaret ovan" i summary."""
+        good = 'Motivering.\n```json\n{"delar": [{"nr": 1, "klart_nar": ["npm test"]}]}\n```'
+        bad = good.replace("npm test", "Vercel Preview krävs")
+        kort = "Byggplanen är klar. JSON-blocket står i svaret ovan."
+
+        def svar(text, summary):
+            ut = self._finish(summary)
+            ut["content"].insert(0, {"type": "text", "text": text})
+            return ut
+        for marker in ("BYGGPLAN",):
+            with self.subTest(marker=marker, fall="planen i texten"):
+                self.sent.clear()
+                self.replies[:] = [svar(good, kort), self._VERIFIED]
+                task, events = self._run_planner(marker)
+                self.assertEqual((task["status"], task["result"]), ("completed", good))
+                self.assertIn(f"AGENT SUMMARY:\n{good}\n", self.sent[1]["request"]["messages"][0]["content"])
+                self.assertIn("agent_plan_ur_svarstexten", [k for k, _ in events])
+            with self.subTest(marker=marker, fall="planen i summary gäller före texten"):
+                self.sent.clear()
+                self.replies[:] = [svar(bad, good), self._VERIFIED]
+                task, events = self._run_planner(marker)
+                self.assertEqual((task["status"], task["result"]), ("completed", good))
+                self.assertNotIn("agent_plan_ur_svarstexten", [k for k, _ in events])
+            with self.subTest(marker=marker, fall="reglerna gäller även texten"):
+                self.sent.clear()
+                self.replies[:] = [svar(bad, kort), self._finish(good), self._VERIFIED]
+                task, events = self._run_planner(marker)
+                self.assertEqual((task["status"], task["result"]), ("completed", good))
+                self.assertIn("Byggregel 7", next(p["feedback"] for k, p in events if k == "agent_verification_failed"))
+        # En summary med json-block gäller alltid, också när planen innehåller ``` eller är trasig.
+        citat = 'Slutlig.\n```json\n{"delar": [{"nr": 1, "mal": "README har ```bash"}]}\n```'
+        trasig = '```json\n{"delar": [\n```'
+        utkast = '```json\n{"delar": [{"nr": 1}]}\n```'
+        for summary in (citat, trasig, good, '{"delar": [{"nr": 2}]}', None, {"delar": []}):
+            self.assertEqual(worker.planregler.hel_plan(summary, utkast), summary)
+        # En hänvisning som nämner staketet är ingen plan.
+        self.assertEqual(worker.planregler.hel_plan("Se ```json-blocket ovan.", utkast), utkast)
+        # Text som databasen inte kan läsa väljs aldrig: två block, versaler, annat block, inga delar, för djup.
+        for text in (utkast + "\n" + utkast, utkast.replace("json", "JSON"), '```json\n{"a": 1}\n```\n' + utkast,
+                     '```json\n{"a": 1}\n```', "", '```json\n{"delar": [NaN]}\n```', '```json\n{"delar": ' + "[" * 200000 + "}\n```"):
+            self.assertEqual(worker.planregler.hel_plan(kort, text), kort)
+        self.assertEqual(worker.planregler.hel_plan(kort, citat), citat)
+        # En omplanering tillämpas direkt av databasen, så där gäller bara summary.
+        self.sent.clear()
+        self.replies[:] = [svar(good, kort), self._finish(good), self._VERIFIED]
+        task, events = self._run_planner("OMPLANERA")
+        self.assertEqual((task["status"], task["result"]), ("completed", good))
+        self.assertIn("agent_verification_failed", [k for k, _ in events])
+        self.assertNotIn("agent_plan_ur_svarstexten", [k for k, _ in events])
+        with self.subTest(fall="utan plan någonstans prövas summary som förut"):
+            self.sent.clear()
+            self.replies[:] = [svar("Klart.", kort), self._rejected("planen saknas"), self._finish(good), self._VERIFIED]
+            task, events = self._run_planner("BYGGPLAN")
+            self.assertEqual((task["status"], task["result"]), ("completed", good))
+            self.assertIn(f"AGENT SUMMARY:\n{kort}\n", self.sent[1]["request"]["messages"][0]["content"])
+
     def test_planners_exhaust_malformed_summaries_without_saving_a_plan(self):
         for marker in ("BYGGPLAN", "OMPLANERA"):
             with self.subTest(marker=marker):

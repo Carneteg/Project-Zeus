@@ -23,7 +23,8 @@ $('skickaLank').onclick=()=>{
  return inloggning('skickaLank',()=>sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:new URL('/v3/',location.href).href}}),
   'Om adressen hör till ditt Zeus-konto skickas en länk. Öppna den senaste länken i inkorgen.');
 };
-$('loggaUt').onclick=async()=>{await sb.auth.signOut();location.reload();};
+// Ett svar på Idag som väntar på sin ångertid sparas innan sessionen tas bort. Går det inte att spara stannar ägaren kvar.
+$('loggaUt').onclick=async()=>{if(typeof idagSkickaAlla==='function'&&!await idagSkickaAlla())return;await sb.auth.signOut();location.reload();};
 function visaInloggning(meddelande){
  if(typeof agarRealtimeStoppa==='function')agarRealtimeStoppa();
  inloggadId=null;$('inloggning').hidden=false;$('app').hidden=true;$('loggaUt').hidden=true;

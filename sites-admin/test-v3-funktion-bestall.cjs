@@ -195,7 +195,7 @@ ctx.fbSetForm(false,false);ctx.fbSetUtkast({vad:'',varfor:'',prioritet:'normal'}
  assert.equal(ctx.fbSokTraffar('beställ funktion').length,2);
  assert.equal(ctx.fbSokTraffar('').length,0,'tom sökning visar inga beställningar');
  const traff=ctx.fbInstTraffHtml('annat');
- assert.match(traff,new RegExp('href="#beslut" data-fb-ga="'+RAD2+'"'));
+ assert.match(traff,new RegExp('href="#bygguppdrag" data-fb-ga="'+RAD2+'"'));
  assert.match(traff,/Annat &lt;b&gt;/);
  assert.doesNotMatch(traff,/<b>/);
  assert.match(traff,/Levererad/);

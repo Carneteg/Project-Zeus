@@ -16,7 +16,7 @@ const pfArProjekt=p=>!!p&&typeof p.id==='string'&&PF_UUID.test(p.id)&&typeof p.n
  &&(p.phase==null||typeof p.phase==='string')&&(p.next_action==null||typeof p.next_action==='string')&&(p.thesis==null||typeof p.thesis==='string');
 const pfArUppdrag=t=>!!t&&typeof t.id==='string'&&typeof t.status==='string'&&(t.goal==null||typeof t.goal==='string');
 const pfArIntakt=r=>!!r&&typeof r.project_id==='string'&&r.kind==='verifierad'&&Number.isFinite(Number(r.amount_sek));
-const pfHref=id=>PF_UUID.test(String(id))?'#projektsida/'+String(id).toLowerCase():'#portfolj';
+const pfHref=id=>PF_UUID.test(String(id))?'#projektsida/'+String(id).toLowerCase():'#projekt';
 
 // ---- regler (samma som 24c, 24d, 19 och 07) ----
 // Ett uppdrag hör till projektet via board_project_id (portföljen) eller projekt_id (projektkedjan, 081).
@@ -192,7 +192,7 @@ function pfRadHtml(p,d){
   +'<td class="num">'+esc(pfBudgetText(r,p))+'</td>'
   +(()=>{const g=pfPrognos(d.prognos,p.id);return '<td class="num" data-pf-prognos title="'+esc(g.titel)+'">'+esc(g.text)+'</td>';})()
   +'<td class="num" title="Verifierad intäkt totalt">'+esc(pfIntaktText(d.intakt,p.id))+'</td>'
-  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(nu.uppdrag.goal||'uppdrag utan beskrivning')+'</small>':'')+(p.keep_alive_reason&&!arArkiverad(p)?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
+  +'<td class="pf-nasta'+(nasta.du?' du':'')+(nasta.okand?' styr-okand':'')+'">'+esc(nasta.text)+(nu.lage==='kor'?'<small class="dampad">Körs nu: '+esc(uppdragTitel(nu.uppdrag.goal))+'</small>':'')+(p.keep_alive_reason&&!arArkiverad(p)?'<span class="pf-varning">Lever vidare trots missat mål: '+esc(p.keep_alive_reason)+'</span>':'')+'</td>'
   +'</tr>';
 }
 // Mission Control (O9, F4): mätkort och en rad per projekt med pulsprick i fasfärg, fas-etikett och
@@ -321,7 +321,7 @@ function bkLage(t){
  return 'nasta';
 }
 function bkPosterFor(p,uppdrag){
- const poster=uppdrag.filter(t=>t.board_project_id===p.id).map(t=>({lage:bkLage(t),titel:t.goal||t.title||'Namnlöst uppdrag',ansvarig:t.source||t.agent||'Ej registrerad',kostnad:t.cost_sek,bevis:'Databasuppdrag '+(String(t.id).length>12?String(t.id).slice(0,8)+'…':String(t.id)),datum:t.updated_at||t.created_at}))
+ const poster=uppdrag.filter(t=>t.board_project_id===p.id).map(t=>({lage:bkLage(t),titel:t.goal?uppdragTitel(t.goal):t.title||'Namnlöst uppdrag',ansvarig:t.source||t.agent||'Ej registrerad',kostnad:t.cost_sek,bevis:'Databasuppdrag '+(String(t.id).length>12?String(t.id).slice(0,8)+'…':String(t.id)),datum:t.updated_at||t.created_at}))
   .sort((a,b)=>new Date(b.datum||0)-new Date(a.datum||0));
  if(!poster.some(x=>x.lage==='pagar'||x.lage==='nasta')&&p.next_action)poster.push({lage:'nasta',titel:p.next_action,ansvarig:'Zeus plan',kostnad:null,bevis:'Projektets nästa steg',datum:p.updated_at||p.created_at});
  return poster;
@@ -344,7 +344,7 @@ function ritaByggkarta(d){
  if(d.projekt.fel)return kortFel('Byggkartan',d.projekt.fel+'; projektstatus är okänd');
  if(d.uppdrag.fel)return kortFel('Byggkartan',d.uppdrag.fel+'; vad som byggs är okänt, inte tomt');
  const aktiva=d.projekt.data.filter(bkAktivt);
- if(!aktiva.length)return '<div class="tom">Inga aktiva eller pausade projekt är registrerade. <a href="#portfolj">Öppna Portföljen</a></div>';
+ if(!aktiva.length)return '<div class="tom">Inga aktiva eller pausade projekt är registrerade. <a href="#projekt">Öppna Projekt</a></div>';
  const poster=bkPoster(d.projekt.data,d.uppdrag.data);
  const per=Object.fromEntries(Object.keys(BK_LAGEN).map(k=>[k,poster.filter(x=>x.post.lage===k)]));
  let h='<p class="dampad" role="status">Aktiva projekt: '+aktiva.length+' · senast sammanställd '+esc(tid(new Date().toISOString()))+'.'

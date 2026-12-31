@@ -1,0 +1,16 @@
+{
+  "id": "claude-idag-kort-utan-knappar-20261225",
+  "vad": "Idag: kort utan svarsknappar säger det tydligt, färgade Ja och Nej visas bara där det finns knappar, och ändringens nummer står i rubriken. Tobias rapporterade felet 2026-12-25.",
+  "kedjesteg": "undantag: ägarens felrapport, bara gränssnitt",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/66a-idag-beslut.js, sites-admin/v3/src/css/13-toppmeny.css, sites-admin/v3/index.html, tests/test_forenklad_brygga.py, README.md",
+  "klart": "Rättningen är publicerad och kontrollerad i produktion.",
+  "beroenden": "Går in före #1783 till #1785, samma byggare.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/idag-kort-utan-knappar",
+  "pr": 1791,
+  "lage": "Byggd, väntar på granskning."
+}

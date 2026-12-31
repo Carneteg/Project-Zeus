@@ -1,0 +1,16 @@
+{
+  "id": "planering-med-fable",
+  "vad": "Växeln använder Claude Fable 5.2 för byggplan, omplanering och projektledare, med toppklassen som reserv.",
+  "kedjesteg": "K2",
+  "byggare": "claude",
+  "granskare": "fristående underagent Claude",
+  "reserv": "codex",
+  "status": "oppen",
+  "skrivomrade": "supabase/functions/vaxel/core.ts, index.ts och prov, migration 520",
+  "klart": "520 i drift, Växeln publicerad och ett riktigt planeringsanrop på Fable avläst i zeus_vaxel_log.",
+  "beroenden": "517 (#1827) är inne",
+  "kraver_tobias": "Drift-ja för 520",
+  "lage": "PR 1831, slutgranskning och databaskedja pågår",
+  "gren": "claude/project-thread-i7rcix",
+  "pr": 1831
+}

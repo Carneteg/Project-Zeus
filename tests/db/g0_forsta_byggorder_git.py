@@ -150,7 +150,7 @@ where id=:'korning'::uuid and task_id=:'task'::uuid
         projektpr.run_order(
             payload, db=db_adapter, tokens=adapter.token, vaxel_factory=model, workroot=Path(checkout_dir),
             run_id=run_id, request=adapter.request, run=adapter.run_git, sandbox=_forbid_shell,
-            bevis=None, granskarfamiljer=lambda: [], granskning_rad=True, publicering=None,
+            bevis=None, granskarfamiljer=lambda: [], granskning_typad=True, publicering=None,
         )
     except _CiBoundary:
         pass

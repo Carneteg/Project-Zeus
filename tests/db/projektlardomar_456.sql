@@ -6,6 +6,8 @@ declare
   p uuid;
   pl uuid;
   o uuid;
+  t uuid;
+  k uuid;
   a uuid;
   b uuid;
   markor text;
@@ -17,6 +19,27 @@ begin
   foreach markor in array array['test456-alfa','test456-beta'] loop
     insert into board_projects (name, thesis, status, phase)
       values ('Prov 456 ' || gen_random_uuid(), 'Syntetisk tes.', 'aktiv', 'Validering') returning id into p;
+    -- I den sena kedjan gäller 481 även för underkända ordrar. Ge varje
+    -- provprojekt eget underlag enligt 481:s självtest, med grinden kvar.
+    if to_regclass('public.zeus_kartbeslut_481') is not null then
+      insert into agent_tasks(goal,status,workspace_id) select 'Prov karta 456','completed',id
+        from zeus_workspaces where slug='zeus' returning id into strict t;
+      perform set_config('zeus.systemkarta_fn','1',true);
+      insert into zeus_systemkartor(project_id,task_id,version,karta) values(p,t,1,
+        '{"sammanfattning":"Prov av systemkarta","komponenter":[{"id":"sida","namn":"Startsida","lager":"gransnitt","status":"finns","kalla":"plattform.publicering","utforande":"automatiskt"}]}')
+        returning id into k;
+      perform set_config('zeus.systemkarta_fn','',true);
+      insert into zeus_kartbeslut_481(karta_id) values(k);
+      perform set_config('zeus.forstaelse_fn','1',true);
+      insert into zeus_projektanalys(project_id,version,omgang,mall_version,status,rapport,framtid,gap,intakt_db,citat)
+        values(p,1,1,1,'godkand','{}','{}','[]','{}',1);
+      perform set_config('zeus.forstaelse_fn','',true);
+      update board_projects set goal_target=5,goal_unit='besokare',goal_source='besok' where id=p;
+      if not exists (select from zeus_projektstart_481 where project_id=p
+                     and karta and baslinje and matpunkt and not redan_i_drift) then
+        raise exception '456: provprojektet saknar giltigt startunderlag för 481';
+      end if;
+    end if;
     insert into zeus_byggplaner(project_id,version,delar,total_sek,sha256,status,motivering,beslutad_at)
       values(p,1,'[{"nr":1}]',10,encode(sha256(convert_to(p::text,'UTF8')),'hex'),'godkand','Prov av isolering 456.',now())
       returning id into pl;

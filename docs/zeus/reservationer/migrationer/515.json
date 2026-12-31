@@ -1,0 +1,8 @@
+{
+  "nummer": 515,
+  "agare": "claude",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1813,
+  "syfte": "Ägaren kan starta om en del som publiceringskontrollen (K1) har stoppat, i stället för att Zeus beställer en ny plan",
+  "status": "i_drift"
+}

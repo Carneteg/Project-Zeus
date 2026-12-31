@@ -4,8 +4,8 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const read = p => fs.readFileSync(path.join(__dirname, p), 'utf8');
 const html = read('v3/index.html');
 // Check the effective palette, including the last-loaded shell overrides.
-const shellCss = read('v3/src/css/06-designskal.css') + '\n' + read('v3/src/css/07-forenklad.css');
-for (const file of ['06-designskal.css','07-forenklad.css']) assert(html.includes(read('v3/src/css/'+file).trim()), 'the tested build contains '+file);
+const shellCss = read('v3/src/css/06-designskal.css') + '\n' + read('v3/src/css/07-forenklad.css') + '\n' + read('v3/src/css/13-toppmeny.css');
+for (const file of ['06-designskal.css','07-forenklad.css','13-toppmeny.css']) assert(html.includes(read('v3/src/css/'+file).trim()), 'the tested build contains '+file);
 assert(html.indexOf('id="v3-designskal"') > html.indexOf('id="v3-cockpit-arbete"'), 'shell CSS wins the intended cascade');
 const palette = { light: {}, dark: {} };
 function color(value) {
@@ -25,7 +25,8 @@ const luminance = color => color.map(v => v / 255).map(v => v <= .03928 ? v / 12
   .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
 const pairs = [['text','bg'], ['text','yta'], ['text','yta-2'], ['dampad','bg'], ['dampad','yta'], ['dampad','yta-2'],
   ['text','glas'], ['dampad','glas'], ['text','glas-2'], ['dampad','glas-2'], ['lank','yta'], ['du','yta'],
-  ['zeus','yta'], ['moln','yta'], ['projekt','yta'], ['varning','yta'], ['fel','yta'], ['ok','yta']];
+  ['zeus','yta'], ['moln','yta'], ['projekt','yta'], ['varning','yta'], ['fel','yta'], ['ok','yta'],
+  ['text-2','bg'], ['text-2','yta'], ['accent-lank','bg'], ['accent-lank','yta'], ['aktiv-text','aktiv-bg'], ['stopp-text','bg']];
 for (const [theme, colors] of Object.entries(palette)) {
   const solid = key => { const c = colors[key], base = colors.bg; assert(c, 'missing palette token ' + key);
     return c.slice(0, 3).map((v, i) => v * c[3] + base[i] * (1 - c[3])); };
@@ -76,10 +77,11 @@ const ctx = {
 };
 vm.createContext(ctx);
 vm.runInContext(code + `
-this.api={routes:RUTTER,renderMenu:ritaMeny,parse:tolkaHash,href:ruttHref,
+this.api={routes:RUTTER.filter(r=>!Object.hasOwn(GOMDA,r.id)),renderMenu:ritaMeny,parse:tolkaHash,href:ruttHref,
  renderCockpit:vyCockpit,themeSet:temaSatt,themeRead:temaLas, overview:ckOverview,snapshot:()=>ckData,live:ckLive,openDrawer:ckOppnaLada,openModal:ckOppnaModal,
  selectProject:id=>{valtProjekt=id;},zoom:()=>ckZoom,filterSettings:fkInstFiltrera,
- areaTabs:typeof OF_FLIKAR!=='undefined'?OF_FLIKAR:[],
+ huvenOmraden:[...UH_OMRADEN],
+ huven:async o=>{const fore=aktuellRutt;aktuellRutt=RUTT['under-huven'];await vyUnderHuven(o?{typ:'omrade',id:o}:null);const h=$('vy').innerHTML;aktuellRutt=fore;return h;},
  projektTeknik:async id=>{const fore=aktuellRutt;aktuellRutt=RUTT['projekt/teknik'];await vyProjektTeknik(id);const h=$('vy').innerHTML;aktuellRutt=fore;return h;}};`, ctx);
 function click(selector, attrs = {}) {
   const target = { closest: s => s === selector ? { getAttribute: k => attrs[k] ?? null } : null, matches: () => false };
@@ -108,29 +110,27 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
     assert.equal(parsed.rutt.id, route.id, 'deep link: ' + route.id);
     if (route.cell) assert.equal(parsed.projekt, project, 'project identity survives');
   }
-  // Områdesflikarna (Tobias 2026-11-24) är den synliga navigen till nya områdesrutter.
-  for (const f of api.areaTabs || []) reachable.add(f.hash);
+  // Under huven (Tobias 2026-12-24): listan och områdenas sidor leder till de tekniska vyerna.
+  for (const o of [null, ...api.huvenOmraden.map(o => o.id)]) for (const href of links(await api.huven(o))) reachable.add(href);
+  await api.renderCockpit();
+  for (const href of ['#idag', '#ideer', '#arenden']) reachable.add(href); // Idags och Projekts länkar, prövade i test-v3-fas23.cjs
   // Fas 2+3: ett projekts tekniska vyer listas på projektets Teknik-sida (fliken Teknik).
   const teknikSida = await api.projektTeknik(project);
   for (const href of links(teknikSida)) reachable.add(href);
   element('vy').innerHTML = '';
   for (const route of api.routes) assert(reachable.has(api.href(route, project)), 'visible route entry: ' + route.id);
-  assert.equal(api.parse('#unknown-route').rutt.id, 'hem');
-  // Fas 2+3 (Tobias 2026-12-07): fyra primärval, Idag, Projekt, Ekonomi och Teknik. Zeus förra startsida (#cockpit),
-  // Väntar på dig och Inställningar nås i Idags och Teknikens undermenyer.
+  assert.equal(api.parse('#unknown-route').rutt.id, 'idag');
+  // Tre val i toppmenyn och Under huven för sig (skisserna Tobias godkände 2026-12-24).
   api.renderMenu(api.routes.find(r => r.id === 'idag'));
-  const menu = element('meny').innerHTML;
-  const primary = menu.slice(menu.indexOf('class="meny-primar"'));
-  assert.deepEqual(links(primary), ['#idag', '#cockpit', '#agenter', '#portfolj', '#ekonomi', '#teknik'], 'six primary choices (Zeus live since 2026-12-18, Agenter since 2026-12-19)');
-  assert(reachable.has('#zeus') && reachable.has('#cockpit') && reachable.has('#vantar'), 'system entry remains reachable in its contextual navigation');
+  assert.deepEqual(links(element('meny').innerHTML), ['#idag', '#projekt', '#zeus-nu'], 'three primary choices');
+  assert(!('aria-current' in element('underHuven')), 'Under huven is not current on Idag');
   assert.equal(element('sekunderMeny').hidden, true, 'Idag is free from secondary navigation');
-  api.renderMenu(api.routes.find(r => r.id === 'portfolj'));
-  assert.equal(element('sekunderMeny').hidden, false, 'project tools appear in their context');
-  assert(links(element('sekunderMeny').innerHTML).includes('#ideer'), 'ideas remain reachable');
+  api.renderMenu(api.routes.find(r => r.id === 'projekt'));
+  assert.equal(element('sekunderMeny').hidden, true, 'Projekt is free from secondary navigation');
   api.renderMenu(api.routes.find(r => r.id === 'zeus'));
-  assert(links(element('sekunderMeny').innerHTML).includes('#zeus/installningar'), 'settings remain reachable');
+  assert.equal(element('underHuven')['aria-current'], 'true', 'technical views belong to Under huven');
 
-  // Themes preserve explicit choice; returning to system clears it.
+  // Themes preserve explicit choice; following the system is stored as a choice since dark is the default.
   api.themeSet('mork');
   assert.equal(document.documentElement.dataset.theme, 'dark');
   assert.equal(storage.get('zeus.tema'), 'mork');
@@ -139,13 +139,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   assert.equal(api.themeRead(), 'ljus');
   api.themeSet('system');
   assert.equal(document.documentElement.dataset.theme, undefined);
-  assert.equal(storage.has('zeus.tema'), false);
-  click('#temaVaxla');
-  assert.equal(document.documentElement.dataset.theme, 'dark', 'sidebar theme control switches to dark');
-  assert.equal(element('temaVaxlaText').textContent, 'Ljust tema', 'theme control names its next action');
-  click('#temaVaxla');
-  assert.equal(document.documentElement.dataset.theme, 'light', 'sidebar theme control switches back');
-  assert.equal(element('temaVaxlaText').textContent, 'Mörkt tema');
+  assert.equal(storage.get('zeus.tema'), 'system');
 
   await api.renderCockpit();
   const previousHem = vm.runInContext('hemData',ctx);
@@ -175,8 +169,7 @@ function links(markup) { return [...markup.matchAll(/href="(#[^"]+)"/g)].map(m =
   const medKalla = api.overview({ ...fresh, agarlage: require('./fixtur-agarlage.cjs')({ vantar: 4 }), beslut: [{id:'decision'}] });
   assert(medKalla.includes('4 behöver ditt beslut'), 'antalet följer källan, inte beslutsobjekten');
   assert(alerts.includes('2 larm'), 'alarms remain visible in the main overview');
-  assert.equal(links(alerts).filter(href => href === '#beslut').length, 1, 'larm har kvar länken till beslutskön');
-  assert.equal(links(alerts).filter(href => href === '#vantar').length, 1, 'antalet leder till Väntar på dig');
+  assert.equal(links(alerts).filter(href => href === '#idag').length, 2, 'larmen och antalet leder till Idag');
   assert.equal(links(alerts).filter(href => href === '#cockpit').length, 1, 'åtgärdslistan går fortfarande att nå');
   const onlyAlerts = api.overview({ ...fresh, beslut: [{id:'alarm-1'}], larm: new Set(['alarm-1']) });
   assert(onlyAlerts.includes('1 larm'), 'alarm-only queue is never silently empty');

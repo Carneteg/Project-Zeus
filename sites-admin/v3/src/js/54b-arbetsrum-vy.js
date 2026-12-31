@@ -23,7 +23,7 @@ const arbOkandRuta=(rubrik,fel,id)=>'<section class="kort arb-del" id="'+id+'"><
 // Ett arkiverat projekt (arArkiverad, som Cockpit och Portfölj) följs inte av läget: arbAvvecklat, inte okänt läge.
 const arbAvvecklat=d=>arArkiverad(d.projekt?.data);
 const arbLage=d=>d.lage?.fel||!d.lage?undefined:d.lage.data;
-const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':v&&v.kalla==='fraga'?'Svara under Produktförslag':'Svara i beslutskön';
+const arbVantarKnapp=v=>v&&v.kalla==='arende'?'Öppna åtgärdslistan':v&&v.kalla==='fraga'?'Svara under Produktförslag':'Svara på Idag';
 // Nästa steg (vantar_dig utan poster) är redan Arbetsrummets egen rad: ingen länk till beslutskön. En stoppad del
 // hanteras i Styrning och får en länk dit.
 const arbVantarLank=(v,pid)=>lageStoppadDel(v)&&pid?' <a href="'+lageVantarHref(v,pid)+'">Öppna Styrning →</a>'
@@ -42,7 +42,7 @@ function arbNuHtml(d){
  // väntar på godkännande, är det en motsägelse. Den visas, aldrig "Inget väntar på dig".
  const motsagelse=!vantar&&vantarRad&&behov===false&&lage.lage!=='pausad'&&!arbAvvecklat(d)?vantarRad:undefined;
  const ruta=(klass,text)=>'<p class="arb-nu'+(klass?' arb-nu-'+klass:'')+'">'+text+'</p>';
- const beslut='<a href="#beslut">Öppna beslutskön →</a>';
+ const beslut='<a href="#idag">Öppna Idag →</a>';
  const okandText='<b class="styr-okand">Okänt vad Zeus arbetar med.</b> '
   +(d.uppdrag.fel?'Projektets uppdrag kunde inte läsas.':'Projektet har fler än '+ARB_UPPDRAG_MAX+' uppdrag.');
  const okandNot=nu.lage==='okand'?' '+okandText:'';
@@ -83,7 +83,7 @@ function arbHuvud(d){
  const status=p?{aktiv:['Aktivt','projekt'],pausad:['Pausat','fel'],dödad:['Avvecklat','']}[p.status]:null;
  let h='<section class="kort arb-huvud" id="arbHuvud"><div class="rad"><h2>'+esc(p?p.name:'Projekt')+'</h2>'+(status?'<span class="chip '+status[1]+'">'+status[0]+'</span>':'')+'</div>';
  if(d.projekt.fel)return h+'<p class="tom" role="alert">'+esc(d.projekt.fel)+'. Projektets läge är okänt.</p></section>';
- if(!p)return h+'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#portfolj">Öppna Portföljen</a></p></section>';
+ if(!p)return h+'<p class="tom" role="alert">Projektet finns inte i portföljen. <a href="#projekt">Öppna Projekt</a></p></section>';
  const r=d.forlopp.data,lr=arbLage(d);
  const budget=d.forlopp.fel?'<b class="styr-okand">okänd</b>':!r?'<b>ingen byggbudget ännu</b>':'<b class="num">'+kr(r.budget_kvar_sek)+'</b> <span class="dampad">av '+kr(r.budget_bygge_sek)+'</span>';
  // Station, läge och vem ur projektens läge (308), inte board_projects.phase.
@@ -186,9 +186,14 @@ function arbOmradenHtml(d){
 function arbLaggTillHtml(d){
  const pid=d.pid,bas=arbBasVersion(d),u=arbUtkast[pid]||{};
  let h='<section class="kort arb-del" id="arbLaggTill"><h2>Lägg till i projektet</h2>';
- if(d.tillagg.fel||bas===undefined)return h+'<p class="tom" role="alert">Tilläggen eller aktuell kravversion kunde inte läsas'+(!d.forlopp.fel&&!d.forlopp.data?' (projektet har inget förlopp ännu)':'')+'. Inget kan skickas medan läget är okänt.</p></section>';
+ if(d.projekt.data?.status==='dödad')return h+'<p class="dampad" role="status" data-arb-lagg-dold>Projektet är avslutat och tar inte emot tillägg.</p></section>';
+ // Förloppet har en rad för varje projekt med mandat, och databasen nekar tillägg utan mandat (143).
+ if(!d.tillagg.fel&&!d.forlopp.fel&&!d.forlopp.data)return h+'<p class="dampad" role="status" data-arb-lagg-dold>Projektet har inget godkänt mandat ännu, så det kan inte ta emot tillägg.</p></section>';
+ if(d.tillagg.fel||bas===undefined)return h+'<p class="tom" role="alert">Tilläggen eller aktuell kravversion kunde inte läsas. Inget kan skickas medan läget är okänt.</p></section>';
  h+='<details data-arb-details="lagg"'+(String(u.text||'').trim()?' open':'')+'><summary>Beskriv ett nytt tillägg</summary><form class="formular" data-arb-form="lagg">'
   +'<p class="dampad">Beskriv bara det som ska tillkomma. Zeus sparar det som en ny kravversion och tar upp det vid nästa säkra steg inom befintligt mandat och budget. Inget bygge direktstartas.</p>'
+  // Byggplanens delar är låsta; planeringen (185/327) läser kraven först när nästa plan skrivs.
+  +(d.planer?.data?.length?'<p class="dampad">Projektet byggs efter en byggplan. Tillägget kommer med när nästa plan skrivs, inte i delar som redan är planerade.</p>':d.planer?.fel?'<p class="dampad">Byggplanen kunde inte läsas, så det är okänt när tillägget kommer med.</p>':'')
   +'<label>Nytt tillägg (10–1000 tecken)<textarea name="text" rows="4" minlength="10" maxlength="1000" placeholder="Till exempel: lägg till e-postprenumerationer och en sida för sponsorer">'+esc(u.text||'')+'</textarea></label>'
   +'<div class="rad"><span class="dampad">Utgår från kravversion '+esc(bas)+'.</span><button type="submit" class="primar"'+arbAv()+'>Skicka till Zeus</button></div></form></details>';
  const rader=d.tillagg.data;
@@ -324,7 +329,7 @@ async function arbRita(){
 }
 async function vyArbetsrum(projekt){
  const vy=$('vy');
- if(!arbUuid(projekt)){arbData=null;vy.innerHTML='<div class="tom">Välj ett projekt i <a href="#portfolj">Portföljen</a> för att öppna dess arbetsrum.</div>';return;}
+ if(!arbUuid(projekt)){arbData=null;vy.innerHTML='<div class="tom">Välj ett projekt under <a href="#projekt">Projekt</a> för att öppna dess arbetsrum.</div>';return;}
  const gen=++arbGen;
  if(arbData&&arbData.pid!==projekt){arbValt=null;if(!arbOsaker)arbMeddelande='';}
  const d=await lasArbetsrum(projekt);

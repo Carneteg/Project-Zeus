@@ -1,0 +1,16 @@
+{
+  "id": "claude-kravprov-ratt-del-20261225",
+  "vad": "Kravprov skrivs först i den del där kravet prövas, granskaren får veta att Zeus bytt dem, och projektmallens .vercelignore-prov tillåter paketlistan i roten när projektet har ett byggskript. Pant del 1 stoppades tre gånger 25/12.",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "cloud/kravprov.py, cloud/projektpr.py (bara stycket om kravprov i granska), cloud/test_kravprov.py, cloud/test_reservgranskning_b9_b17.py, docs/zeus/KRAVPROV.md, projektmall/tests/vercelignore.js och kopiorna i projektmallar/, projektmallar/prov/verktyg.test.mjs",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, och Pants K1–K5 borttagna före del 11.",
+  "beroenden": "#1796 mergas först.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-g4jal4",
+  "pr": 1798,
+  "lage": "Koden klar 2026-12-25: #1798 mergad (bcc3be81), filerna är fria. Kvar i Pants eget repo, inte i den här reservationen: K1–K5 ska bort före del 11 (Pant-tråden)."
+}

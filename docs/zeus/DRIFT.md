@@ -7,6 +7,29 @@
 okej att den inte väntar på mig". Workflow: `.github/workflows/zeus-drift-godkand.yml`, kod:
 `scripts/zeus_drift_godkand.py`, prov: `tests/test_zeus_drift_godkand.py`.*
 
+## Ja och Nej i Kommandobryggan
+
+*Tobias 2026-12-25, "Ja, bygg knapparna".* Tobias kan ge sitt ja till en migration med knappen på Idag.
+
+1. Den som vill ha ett ja lägger `docs/zeus/driftfragor/NNN.json` i en PR: `fraga`, `varfor`, `ja`, `nej` och `rad` i
+   vardagssvenska och `sql_sha256` för exakt den SQL-fil som ligger på main. Skriv aldrig affärsdata där, repot är publikt.
+2. `scripts/agent_aktivitet.py` (workflowet zeus-agentaktivitet) ställer frågan i beslutskön när numret väntar och
+   summan stämmer. Ändras SQL-filen blir frågan inaktuell. Då krävs en ny förklaring och ett nytt svar.
+   Kontrollera före PR:en att migrationen går att installera i dag, till exempel att källorna den låser med md5 stämmer
+   med databasen. Annars lovar kortet något som inte går att göra.
+3. Svaret sparas i `zeus_agarbeslut` med vem och när. Ett nej tar bort kortet tills SQL-filen ändras. Ångrar Tobias sig ger han sitt ja i chatten.
+4. Ingen larmar om ett nytt ja: Claude läser svaren i `zeus_agarbeslut`. Efter ett ja för Claude in posten i `DRIFT_JA.json` med datum, citatet från kortet, frågans id och samma `sql_sha256`.
+   Kontrollera först att raden i `zeus_agarbeslut` har `status` ja, `svar_av` och samma summa i `detaljer`.
+
+Tar Tobias tillbaka ett ja installeras ändringen inte och posten tas bort ur `DRIFT_JA.json` om den hunnit dit. Avsluta
+frågan som inaktuell med `zeus_agarbeslut_verkstall` innan nästa rapport. Gör likadant med en öppen fråga vars
+förklaring rättas, eftersom skriptet bara jämför SQL-filens summa. Installera inom 24 timmar från svaret, annars
+loggar 253:s DDL-vakt ett incidentärende.
+
+Skriptet svarar aldrig och installerar aldrig. Granskning, torrkörning, självtester och grindarna nedan är oförändrade.
+
+## Körningen
+
 **Så körs det:** Claude startar workflowet med numret (Actions → Zeus drift efter godkännande → Run workflow,
 `migration` = `NNN` eller `NNN,MMM`). Ingen människa trycker på något: körningen väntar inte på ett godkännande.
 

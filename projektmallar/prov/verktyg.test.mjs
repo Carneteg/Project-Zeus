@@ -35,6 +35,26 @@ test('rött: läckor i .vercelignore, också i versaler och bortkommenterade', (
   eq(fel({ '.vercelignore': L + '# !/AGENTS.md' }), ut('AGENTS.md'));
 });
 
+test('paketlistan i roten får släppas ut när projektet har ett byggskript, annars inte', () => {
+  const P = JSON.stringify({ scripts: { build: 'node db/kor-migrationer.js' } });
+  const bas = { '.vercelignore': L + '!/package.json\n!/package-lock.json\n', 'package.json': P, 'package-lock.json': '{}' };
+  const bada = [...ut('package.json'), ...ut('package-lock.json')];
+  eq(fel(bas), []);
+  eq(fel({ ...bas, 'vercel.json': '{"headers":[]}' }), []);
+  for (const p of ['{}', '{"scripts":{}}', '{"scripts":{"build":" "}}', '{"scripts":{"build":1}}', 'trasig', LANK, null]) {
+    eq(fel({ ...bas, 'package.json': p }), bada, String(p));
+  }
+  for (const v of ['{"outputDirectory":"."}', '{"buildCommand":""}', '{"builds":[]}', 'trasig', 'null', LANK]) {
+    eq(fel({ ...bas, 'vercel.json': v }), bada, String(v));
+  }
+  for (const f of ['vercel.ts', 'now.json']) eq(fel({ ...bas, [f]: '' }), bada, f);
+  eq(fel({ ...bas, 'package-lock.json': LANK }), ut('package-lock.json'));
+  for (const n of ['Package.json', 'package.lock.json', 'AGENTS.md', '.env']) {
+    eq(fel({ ...bas, '.vercelignore': bas['.vercelignore'] + '!/' + n }), ut(n), n);
+  }
+  eq(fel({ ...bas, '.vercelignore': bas['.vercelignore'] + '!/bilder', 'bilder/package.json': P }), ut('bilder/package.json'));
+});
+
 test('rött: BOM, tabb, blanksteg och \\r', () => {
   ok(fel({ '.vercelignore': '﻿' + L }).includes('BOM först'));
   for (const v of ['\t' + L, L.replace('\n', '\r\n'), L + ' !/x.js', L + '!/a.js ']) {

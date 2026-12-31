@@ -27,20 +27,26 @@ function fragaRita(){
  vy.innerHTML=h;
 }
 async function vyFraga(){fragaRita();}
+// Ställer frågan och lägger svaret i historiken. Delas av Fråga Zeus och Zeus (63e-zeus.js). Kastar när något inte stämmer.
+async function fragaStall(text,kontexter){
+ const body={contract_version:1,question:text,contexts:kontexter,idempotency_key:'fraga-'+crypto.randomUUID()};
+ if(!schemaCheck(FRAGA_V3.fraga,body))throw new Error('frågan ska vara 10–4 000 tecken, och inget skickades');
+ const {data,error}=await sb.functions.invoke('zeus-dialog',{body});
+ if(error){let m='';try{m=(await error.context?.json?.())?.message||'';}catch{}throw new Error(m||'Zeus-dialogen svarade inte');}
+ if(!schemaCheck(FRAGA_V3.svar,data))throw new Error('Svaret följer inte kontraktet');
+ const rad={fraga:text,...data};
+ fragaLage.historik=[rad,...fragaLage.historik].slice(0,10);
+ return rad;
+}
 async function fragaSkicka(form){
  const l=fragaLage;if(l.upptagen)return;
  l.text=String(form.querySelector?.('[name="text"]')?.value??l.text).trim();
  l.kontexter=[...(form.querySelectorAll?.('[name="kontext"]:checked')||[])].map(x=>x.value);
  if(l.text.length<10){l.meddelande='Skriv minst 10 tecken.';fragaRita();return;}
  if(!l.kontexter.length){l.meddelande='Välj minst en.';fragaRita();return;}
- const body={contract_version:1,question:l.text,contexts:l.kontexter,idempotency_key:'fraga-'+crypto.randomUUID()};
- if(!schemaCheck(FRAGA_V3.fraga,body)){l.meddelande='10–4 000 tecken. Inget skickades.';fragaRita();return;}
  l.upptagen=true;l.meddelande='Zeus svarar…';fragaRita();
  try{
-  const {data,error}=await sb.functions.invoke('zeus-dialog',{body});
-  if(error){let m='';try{m=(await error.context?.json?.())?.message||'';}catch{}throw new Error(m||'Zeus-dialogen svarade inte');}
-  if(!schemaCheck(FRAGA_V3.svar,data))throw new Error('Svaret följer inte kontraktet');
-  l.historik.unshift({fraga:l.text,...data});l.historik=l.historik.slice(0,10);
+  await fragaStall(l.text,l.kontexter);
   l.text='';l.meddelande='';
  }catch(e){l.meddelande='Zeus kunde inte svara: '+String(e?.message||'okänt fel').slice(0,300)+'.';}
  finally{l.upptagen=false;if(!aktuellRutt||aktuellRutt.id==='fraga')fragaRita();}

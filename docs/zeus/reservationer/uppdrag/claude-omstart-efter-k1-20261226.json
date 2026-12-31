@@ -1,0 +1,16 @@
+{
+  "id": "claude-omstart-efter-k1-20261226",
+  "vad": "515: ägarens ja startar ett nytt försök också med en del som publiceringskontrollen (K1) har stoppat. Pants del 9 gav annars en ny plan som saknade två godkända delar.",
+  "kedjesteg": "rättning av fel som stoppar bygget",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "klar",
+  "skrivomrade": "supabase/migrations/515_omstart_efter_k1.sql, supabase/rollback/515_omstart_efter_k1.sql, supabase/migrations/vantar/515.json, tests/db/omstart_k1_515.sql, tests/test_migration_515.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, scripts/g0_repokvitto.sh, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias drift-ja, och ägaren har fått frågan om Pants del 9.",
+  "beroenden": "508 och 513 i drift.",
+  "kraver_tobias": "Drift-ja bundet till sha256.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": 1813,
+  "lage": "Mergad 2026-12-26 som 11c5ef88, i drift 15:09 UTC (kvitto #1815). Ägaren fick frågan om del 9 och svarade ja."
+}
