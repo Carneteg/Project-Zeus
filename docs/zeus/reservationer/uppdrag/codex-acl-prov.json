@@ -5,7 +5,7 @@
   "byggare": "codex",
   "granskare": "fristående Codex-underagent på exakt head",
   "reserv": "claude",
-  "lage": "Rättar nattprovet i #1885. Fullständigt PostgreSQL-prov och granskning återstår.",
+  "lage": "Provet är rättat i #1885. Claude tog över som reserv 2026-12-31 23:22 enligt fyratimmarsregeln: bara synk, granskning och merge.",
   "skrivomrade": "tests/db/nightly_isolation_probe.py, tests/test_nightly_isolation.py",
   "klart": "Provet kräver rätt avslag och resultat för just sitt körnings-id, med diagnostik vid avvikelse.",
   "beroenden": "Endast kastbar testmiljö. Inga ändringar på 518 eller i nattköraren.",

@@ -6,5 +6,6 @@
 - Gjort: Rättade lägesfältet och namnkonflikten. Kräver rätt körnings-id, catalog_changed, 0/1 och återställd katalog efter varje del. Misslyckad containerkontroll ger aldrig grönt. Form och DriftEvidence gröna lokalt.
 - Nästa steg: fristående granskning av slutversion och grön CI före merge.
 - Hinder: Docker krävs i CI. Återkontrollens integration väntar separat i #1243.
-- Senast uppdaterad: 2026-12-31 06:54 CET av codex
+- Reservbyte: Claude synkar, låter granska och mergar från 2026-12-31 23:22 CET. Provkoden är Codex.
+- Senast uppdaterad: 2026-12-31 23:25 CET av claude
 - Andel byggorder godkända på första försöket: 83 av 129 med forsok=0 (2026-12-31).
