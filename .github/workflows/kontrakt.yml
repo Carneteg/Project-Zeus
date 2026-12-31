@@ -1,7 +1,7 @@
 # Kontraktstester mot båda sidor av gränssnittet (spec v4 avsnitt 0.3).
 # Körs på main-pushar, varje pull request och varje natt. Ägare: Claude Code.
 # Databaskedjan (jobben databasvag, databasdel och databas) körs bara när ändringen rör det kedjan läser, och då i
-# fem parallella delar; regeln, delarna och hur man tvingar fram en full körning står i docs/zeus/CI.md.
+# nio parallella delar; regeln, delarna och hur man tvingar fram en full körning står i docs/zeus/CI.md.
 # Z0 (Tobias 28/11 och 29/11): på en pull request körs kedjan dessutom bara med etiketten klar-for-merge, och aldrig om
 # när exakt samma träd redan har varit grönt med alla delar (scripts/ci_databas_behovs.py, vag och bevis).
 # Tobias 2026-12-08: etiketten gäller bara i händelsen labeled (en ny push efter etiketten kör inte kedjan), och kedjan
@@ -223,7 +223,7 @@ jobs:
   # Databaskedjan i delar (2026-11-26): kedjan i ett jobb tog 70–112 minuter och avbröts vid 120 utan att något prov föll.
   # Tre jobb: databasvag avgör om kedjan behövs (snabbspåret), databasdel kör en del av kedjan per matrisrad, och databas
   # samlar utfallet under det obligatoriska kontrollnamnet. Delarna och vilka prov som hör till vilken del står i
-  # tests/db/selftest.sh (SELFTEST_DEL, SLUTPROV); tests/test_ci_databas_behovs.py håller matrisen och skriptet lika.
+  # tests/db/selftest.sh (SELFTEST_DEL, SLUTPROV, UNDERDEL); tests/test_ci_databas_behovs.py håller matrisen och skriptet lika.
   # Snabbspår (Tobias 2026-11-24, Geminis plan fas 2; 2026-11-26 punkt 1): en pull request eller en push till main som
   # bara ändrar filer som kedjan aldrig läser kör inga delar. Jobbet databas körs och slutar med success ändå, så
   # kvalitetskvittot och auto-mergen ser samma obligatoriska kontroller. Natten kör alltid hela kedjan.
@@ -331,7 +331,8 @@ jobs:
       # Alla delar körs klart, så att en röd körning visar varje prov som föll.
       fail-fast: false
       matrix:
-        del: [bas, slut-1, slut-2, slut-3, slut-4]
+        # 2026-12-30: varje slutdel i två (a, b), för att korta väntan. Proven är desamma (UNDERDEL i selftest.sh).
+        del: [bas, slut-1a, slut-1b, slut-2a, slut-2b, slut-3a, slut-3b, slut-4a, slut-4b]
     services:
       postgres:
         image: postgres:16
@@ -357,7 +358,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -c "alter system set fsync = off" -c "alter system set synchronous_commit = off"
           -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       - name: G0-mandatets ordinarie kö och attest (391)
-        if: matrix.del == 'slut-1'
+        if: matrix.del == 'slut-1a'
         run: bash scripts/g0_mandat.sh
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

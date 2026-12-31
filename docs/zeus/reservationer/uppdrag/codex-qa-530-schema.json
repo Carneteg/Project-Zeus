@@ -1,0 +1,15 @@
+{
+  "id": "codex-qa-530-schema",
+  "vad": "Rätta schemat för 530 före installation. Behåll de två avstämningarna och verifiera dem i självtestet.",
+  "kedjesteg": "K4: rökprovets QA efter merge, #1868 och #1243",
+  "byggare": "codex",
+  "granskare": "Fristående Codex på slutversion, separat granskning inför drift",
+  "reserv": "claude",
+  "lage": "Förberedelse inför drift. #1895 är pausad som utkast.",
+  "skrivomrade": "supabase/migrations/530_qa.sql, supabase/rollback/530_qa.sql, supabase/migrations/vantar/530.json, tests/db/qa_530.sql, docs/zeus/overlamning/codex-qa-530-schema.md",
+  "klart": "Båda dagliga jobben tolkas, avvikelser upptäcks och återställningen är verifierad.",
+  "beroenden": "341, 375, 376. Samordnad provtur på #1243.",
+  "kraver_tobias": "Ändrade kontrollsummor kräver nytt driftbeslut. Ingen installation här.",
+  "gren": "codex/qa-530-schema",
+  "pr": null
+}
