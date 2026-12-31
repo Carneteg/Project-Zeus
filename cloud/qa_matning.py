@@ -45,6 +45,8 @@ def _measurement_kind(text_value: str) -> tuple[str, str] | None:
     prefix = text_value[:match.start()].strip()
     if prefix.startswith("HTTP-status /"):
         return "http", prefix[len("HTTP-status /"):].strip()
+    if prefix.startswith("Priser /"):
+        return "priser", prefix[len("Priser /"):].strip()
     for label in ("HTML-text", "HTML-titel", "HTML-beskrivning"):
         marker = label + " /"
         if prefix.startswith(marker):
@@ -92,7 +94,8 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
             continue
         if path in ("fakta.http_status", "fakta.priser"):
             # 400 already preserves these numeric facts at the fixed top level.
-            if path == "fakta.http_status" and kind[0] == "http" and type(expected) is int:
+            if ((path == "fakta.http_status" and kind[0] == "http")
+                    or (path == "fakta.priser" and kind[0] == "priser")) and type(expected) is int:
                 continue
             result[f"qa_orsak_k{position}"] = "befintligt numeriskt fält har fel mätformat"
             continue
