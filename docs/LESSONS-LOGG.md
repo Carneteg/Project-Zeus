@@ -1822,3 +1822,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
   och ett nej till budgeten efter ett ja till planen (400).
 - En migration som kräver andra nya migrationer ska också hoppas över i `legacy_pass_probe.py`, annars faller
   `test_nightly_isolation` i CI. Sök efter förra migrationens nummer i hela repot, även i `docs/reviews/`.
+- 2026-12-30 (#1899): när ett jobb delas i fler matrisdelar behöver fyra ställen följa med: matrisen, `DELAR` i beviset, villkoret
+  för steg som bara ska köras en gång (391) och texterna som nämner antalet. Pröva oberoendet genom att köra varje prov ensamt
+  i ett nytt kluster innan delningen, och räkna proven i jobbens loggar efteråt.
