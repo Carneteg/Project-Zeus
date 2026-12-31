@@ -2908,6 +2908,28 @@ def rad_utlatande_for_schema(client, schedule_id, now=None):
     )
 
 
+def _check_board_resume(client, task, rad, experts, judges):
+    """Validate retained work on a token-limited retry before invoking the model."""
+    workspace = task.get("workspace_id")
+    idea = _rad_one(client, "zeus_ideer", "id", rad["ide_id"], "id,status,workspace_id")
+    if (not workspace or workspace != rad.get("workspace_id") or workspace != idea.get("workspace_id")
+            or idea.get("status") != "analys" or not rad.get("skills")):
+        raise ValueError("Styrelseomtag saknar aktuell idé eller matchande arbetsyta")
+    decisions = (client.table("zeus_ide_bedomningar").select("id")
+                 .eq("ide_id", idea["id"]).limit(1).execute().data)
+    councils = (client.table("zeus_rad").select("id,created_at").eq("ide_id", idea["id"]).execute().data)
+    boards = (client.table("agent_tasks").select("id").eq("rad_id", rad["id"])
+              .eq("rad_roll", "board").execute().data)
+    if (decisions != [] or not councils or not any(c["id"] == rad["id"] for c in councils)
+            or any(c["id"] != rad["id"] and c["created_at"] >= rad["created_at"] for c in councils)
+            or not boards or len(boards) != 1 or boards[0]["id"] != task["id"]):
+        raise ValueError("Styrelseomtag saknar entydigt råd utan beslut")
+    if (len(judges) != 1 or sorted(row["rad_skill"] for row in experts) != sorted(rad["skills"])
+            or any(row.get("workspace_id") != workspace or row.get("status") != "completed"
+                   or not (row.get("result") or "").strip() for row in experts + judges)):
+        raise ValueError("Styrelseomtag saknar komplett expert- eller domarunderlag")
+
+
 def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, agent_options=None):
     """Return (goal, tool_policy) for a validated council task.
 
@@ -2938,14 +2960,17 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
     experts = names = domare = None
     if task.get("rad_roll") in ("domare", "board"):
         experts = (client.table("agent_tasks")
-                   .select("id,rad_skill,status,result,error,created_at")
+                   .select("id,rad_skill,status,result,error,created_at,workspace_id")
                    .eq("rad_id", task["rad_id"]).eq("rad_roll", "expert")
                    .order("created_at").execute()).data or []
         names = {r["id"]: r["namn"] for r in (client.table("zeus_rad_skills")
                  .select("id,namn").execute()).data or []}
     if task.get("rad_roll") == "board":
-        rows = (client.table("agent_tasks").select("id,status,result,error")
+        rows = (client.table("agent_tasks").select("id,status,result,error,workspace_id")
                 .eq("rad_id", task["rad_id"]).eq("rad_roll", "domare").execute()).data or []
+        if (not panel and rad.get("ide_id") and task.get("felklass") == "max_tokens"
+                and task.get("rad_skill") == "the-board"):
+            _check_board_resume(client, task, rad, experts, rows)
         domare = rows[0] if rows else None
     lage = rad_lage(snapshot) if rad.get("schedule_id") and snapshot else None
     root = root or Path(__file__).resolve().parent
