@@ -13,7 +13,7 @@ class Driftpaket(unittest.TestCase):
     fall = {
         "522": ("budgetvakt", 4, {"488", "490", "526"}),
         "528": ("provbudget", 3, {"146", "180"}),
-        "529": ("utfallsvakt", 3, {"341", "343", "375", "526"}),
+        "529": ("utfallsvakt", 3, {"091", "210", "341", "343", "375", "376", "526"}),
     }
 
     def setUp(self):
@@ -27,6 +27,12 @@ class Driftpaket(unittest.TestCase):
             for nr in self.fall:
                 with self.subTest(nr=nr), self.assertRaisesRegex(z.Stopp, "Tobias ja saknas"):
                     z.forbered([nr], status=self.status)
+
+    def test_529_kraver_leveranskvitton(self):
+        self.status["i_drift"].remove("376")
+        with mock.patch.object(z, "las_drift_ja", return_value={"529": "prov"}):
+            with self.assertRaisesRegex(z.Stopp, "376"):
+                z.forbered(["529"], status=self.status)
 
     def test_alla_tre_med_separat_test_och_antal(self):
         with mock.patch.object(z, "las_drift_ja", return_value=dict.fromkeys(self.fall, "prov")):

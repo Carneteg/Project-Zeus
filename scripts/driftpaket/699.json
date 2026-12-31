@@ -157,15 +157,18 @@
       }
     },
     "529": {
-      "sql_sha256": "96de8f5b40e59a510e14bab417843ef29ef8fe749425769ab775bfcbc56f6327",
+      "sql_sha256": "bac9a6e6202cbcd67aadc406c68444dc48b4c4df5e408e9116995d799c534c5e",
       "kraver": [
+        "091",
+        "210",
         "341",
         "343",
         "375",
+        "376",
         "526"
       ],
       "testfil": "scripts/driftpaket/utfallsvakt_529.sql",
-      "test_sha256": "f178b8f5d01a568b125e180c32bed22f78eab8d3fb16e95866bb8d73f77a19d2",
+      "test_sha256": "53c8076db8010a80fbdfe57e96b7b6231f3ec488d42447c4c358cdb031474fee",
       "sjalvtester": [
         "zeus_selftest_utfallsvakt_529"
       ],

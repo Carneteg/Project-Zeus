@@ -31,7 +31,7 @@ insert into agent_schedules(name,goal,run_at,run_dow,workspace_id,enabled,budget
  select name,goal||' extra',run_at,run_dow,workspace_id,true,true from mall522 where name like 'GitHub%';
 create temp view nya522 as select t.* from agent_tasks t join agent_schedules s on s.id=t.schedule_id where s.enabled;
 do $$
-declare kvitto bigint; kopia uuid;
+declare kvitto bigint; kopia uuid; projekt uuid:=gen_random_uuid();
 begin
  if (select array_agg(zeus_budgetniva_522(x,100) order by x) from unnest(array[74,75,89,90,99,100]) x)
    <>array[0,75,75,90,90,100] then raise exception 'Fel varningsnivå'; end if;
@@ -74,6 +74,22 @@ begin
  perform dispatch_due_schedules();
  if (select count(*) from nya522)<>3 or (select data->'budgetstopp' from agent_events where event_type='budgetvakt_522' order by id desc limit 1)<>'[]'::jsonb
  then raise exception 'Återgång eller dubblett'; end if;
+ -- Verklig 526-kontroll på en syntetisk kampanj i den kastbara X7-databasen.
+ perform set_config('zeus.moln_dispatch_av','1',true);
+ set local session_replication_role = replica;
+ insert into board_projects(id,name,status) values(projekt,'prov522','aktiv');
+ insert into zeus_utskick_kampanjer(id,project_id,status) values(gen_random_uuid(),projekt,'utkast');
+ set local session_replication_role = origin;
+ if not zeus_utskick_har_arbete_526() then raise exception '522: kampanjen saknas'; end if;
+ update provtak set total=100;
+ perform dispatch_due_schedules();
+ if exists(select from nya522 where goal like '%[UTSKICK]%') then raise exception '522: kringgick tak'; end if;
+ update provtak set total=70;
+ perform dispatch_due_schedules();
+ perform dispatch_due_schedules();
+ if (select count(*) from nya522 where goal like '%[UTSKICK]%')<>1 then
+   raise exception '522: saknat eller dubbelt utskicksuppdrag';
+ end if;
  execute (select def from efter522);
 end $$;
 \ir ../../supabase/rollback/522_budgetvakt.sql

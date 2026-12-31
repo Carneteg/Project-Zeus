@@ -12,7 +12,7 @@ begin
       and not has_function_privilege('service_role',p.oid,'execute')),
     'Källa, sökväg och API-roller'
   from (values
-    ('public.zeus_utfall_529(timestamptz)'::regprocedure,'b3ffe0a41781bb31f332d6d58aee87d5'),
+    ('public.zeus_utfall_529(timestamptz)'::regprocedure,'c07a07664f011d085290f9cb2cd02f65'),
     ('public.zeus_utfallsvakt_529()'::regprocedure,'5603afcd1e3547f5faf69246d223426e')
   ) v(fn,src) join pg_proc p on p.oid=v.fn;
   return query select '529 exakt ett aktivt jobb',

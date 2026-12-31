@@ -63,6 +63,36 @@ begin
   if n is null or n<>(select max(id) from agent_events where event_type='utfall_529') then raise exception '529: dubbellarm'; end if;
   if has_function_privilege('service_role','zeus_utfallsvakt_529()','execute') then raise exception '529: API-roll'; end if;
 end $$;
+-- Prova samtidiga råd och föregående rond i kastbara kopior, utan att skapa skarpa uppdrag.
+alter table public.zeus_ideer rename to original_ideer_529;
+alter table public.zeus_rad rename to original_rad_529;
+alter table public.zeus_ide_bedomningar rename to original_bedomningar_529;
+alter table public.agent_tasks rename to original_tasks_529;
+create table public.zeus_ideer as select * from public.original_ideer_529 with no data;
+create table public.zeus_rad as select * from public.original_rad_529 with no data;
+create table public.zeus_ide_bedomningar as select * from public.original_bedomningar_529 with no data;
+create table public.agent_tasks as select * from public.original_tasks_529 with no data;
+do $$
+declare ide uuid:=gen_random_uuid(); gammal uuid:=gen_random_uuid(); aktuell uuid:=gen_random_uuid();
+begin
+ insert into zeus_ideer(id,status) values(ide,'analys');
+ insert into zeus_rad(id,ide_id,created_at) values(gammal,ide,now()),(aktuell,ide,now());
+ insert into agent_tasks(id,rad_id,rad_roll,status,i_felko)
+ values(gen_random_uuid(),aktuell,'board','failed',true);
+ insert into zeus_ide_bedomningar(ide_id,rad_id) values(ide,gammal);
+ if (select count(*) from zeus_utfall_529(now()) where ref=ide and kedja='idé')<>1 then
+   raise exception '529: samtidig rond dolde ett saknat beslut'; end if;
+ update zeus_rad set created_at=now()-interval '1 minute' where id=gammal;
+ if not exists(select from zeus_utfall_529(now()) where ref=ide) then
+   raise exception '529: tidigare beslut dolde ett nytt fel'; end if;
+ insert into zeus_ide_bedomningar(ide_id,rad_id) values(ide,aktuell);
+ if exists(select from zeus_utfall_529(now()) where ref=ide) then
+   raise exception '529: larm trots aktuellt beslut'; end if;
+ delete from zeus_ide_bedomningar where rad_id=aktuell;
+ update zeus_rad set created_at=now()-interval '2 minutes' where id=aktuell;
+ if exists(select from zeus_utfall_529(now()) where ref=ide) then
+   raise exception '529: ersatt råd gav larm'; end if;
+end $$;
 \ir ../../supabase/rollback/529_utfallsvakt.sql
 do $$
 begin
