@@ -852,6 +852,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
+  if [ "$(basename "$f")" = "529_utfallsvakt.sql" ]; then continue; fi  # Kräver 343 och 375 i X7
   if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi
   # 388 (G0: intaget och statusen) ersätter 357:s zeus_steg_auto_max och tre självtester, som 357 (ovan uppskjuten) först
   # lägger, och 385:s zeus_ide_underlag_skicka; den prövas sist, på en egen driftlik bas i driftens ordning med 385 före 388

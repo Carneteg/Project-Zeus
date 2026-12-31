@@ -153,6 +153,7 @@ mig "$DB" "$REPO"/supabase/migrations/523_*.sql || { tail -5 "$TMP/mig.err" >&2;
 $Q -d "$DB" -f "$DIR/planerarens_krav_524.sql" || fel "Planerarens krav 524"
 mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '524 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/budgetvakt_522.sql" || fel "Budgetvakt 522"
+$Q -d "$DB" -f "$DIR/utfallsvakt_529.sql" || fel "Utfallsvakt 529"
 $Q -d "$DB" -f "$DIR/planja_bara_agaren_527.sql" || fel "Plan-ja bara av ägaren 527"
 mig "$DB" "$REPO"/supabase/migrations/527_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '527 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/nattprov_519.sql" || fel "Nattprov 519"
