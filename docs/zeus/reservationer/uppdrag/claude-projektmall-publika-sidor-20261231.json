@@ -1,0 +1,16 @@
+{
+  "id": "claude-projektmall-publika-sidor-20261231",
+  "vad": "Regel 11 i projektmallens AGENTS.md: publika sidor talar till kunden, visar aldrig interna anteckningar och följer ägarens godkända skiss i docs/skiss/. Samma text i alla tre mallar.",
+  "kedjesteg": "Undantag R1: litet uppdrag från Tobias 2026-12-31, kvalitet i bygget",
+  "byggare": "claude",
+  "granskare": "fristående underagent på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "projektmall/AGENTS.md, projektmallar/supabase-app/AGENTS.md, projektmallar/vercel-api/AGENTS.md, .zeus/mall.json i de tre mallarna, projektmallar/mallar.json, docs/zeus/overlamning/claude-projektmall-publika-sidor-20261231.md, docs/zeus/reservationer/uppdrag/claude-projektmall-publika-sidor-20261231.json",
+  "klart": "Gröna prov och GODKÄNN på exakt head, sedan merge i sin tur i kön.",
+  "beroenden": "Inga kvar. #1717 och #1899 är mergade och intagna; mallversionen är 5.",
+  "kraver_tobias": "Nej. Ingen migration, ingen drift, ingen styrfil.",
+  "lage": "Byggd, väntar på granskning och plats i kön.",
+  "gren": "claude/project-thread-sjksd4",
+  "pr": 1905
+}
