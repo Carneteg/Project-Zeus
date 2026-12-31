@@ -43,7 +43,7 @@ declare
   p uuid; pl uuid; o uuid; tk uuid; t uuid; k uuid; a uuid; b uuid;
   ao uuid; bo uuid; atask uuid; btask uuid; ide uuid; markor text;
   svar jsonb; mal text; kvitto jsonb; uppdrag uuid;
-  vantat text; stycke text; grund text; ws uuid; gammal uuid;
+  vantat text; stycke text; langd int; ws uuid; gammal uuid;
   koder jsonb := '["ci_verifiering"]';
   gammalt constant text := 'Prov534KommentarTillPlanEtt';
   regler constant text := E'\n\nRegler: 1–20 delar i ordning.';
@@ -124,19 +124,23 @@ begin
     select id into strict ws from zeus_workspaces where slug='zeus';
     insert into agent_tasks(goal,status,workspace_id) values('[TEXTLÄGE] [BYGGPLAN '||a||'] Prov 534','completed',ws)
       returning id into t;
+    insert into agent_tasks(goal,status,workspace_id) values('Godtaget planförslag 534','completed',ws) returning id into tk;
     insert into agent_events(task_id,event_type,data) values
-      (t,'byggplan_forslag_nekat','{"orsak":"Prov 534"}'),(atask,'byggplan_foreslagen','{}');
+      (t,'byggplan_forslag_nekat','{"orsak":"Prov 534"}'),(tk,'byggplan_foreslagen','{}');
     insert into agent_events(event_type,data,created_at) values('modellval',
       jsonb_build_object('phase','ranking','klass','skriva','workspace_id',ws,'locked',false,
         'selected',jsonb_build_object('provider','openai','model','gpt-6-luna')),clock_timestamp());
     insert into zeus_vaxel_log(workspace_id,task_id,klass,provider,model,status,kostnad_sek,exekverare)
-      values(ws,t,'skriva','anthropic','claude-sonnet-5-5','reserverad',0,'selftest'),
-            (ws,atask,'skriva','openai','gpt-6-luna','reserverad',0,'selftest');
-    update zeus_vaxel_log set status='klar',tokens_in=10,tokens_out=10 where task_id in (t,atask);
+      values(ws,t,'skriva','anthropic','claude-sonnet-5-5','reserverad',0.5,'selftest'),
+            (ws,tk,'skriva','openai','gpt-6-luna','reserverad',0.5,'selftest');
+    update zeus_vaxel_log set status='klar',tokens_in=10,tokens_out=10 where task_id in (t,tk);
   elsif fall in ('grans','over') then
-    update board_projects set name='x' where id=a;
-    grund := zeus_byggplan_planeringsmal(a);
-    update board_projects set name=repeat('x',8001-length(grund)-length(rad)+(fall='over')::int) where id=a;
+    -- 425/524 kortar byggstoppen stegvis när målet växer. Mät om efter varje steg.
+    for steg in 1..8 loop
+      langd := length(zeus_byggplan_planeringsmal(a))+length(rad);
+      exit when langd=8000+(fall='over')::int;
+      update board_projects set name=repeat('x',length(name)+8000+(fall='over')::int-langd) where id=a;
+    end loop;
     if length(zeus_byggplan_planeringsmal(a))+length(rad) is distinct from 8000+(fall='over')::int then
       raise exception '534: felaktig gränsfixtur';
     end if;
