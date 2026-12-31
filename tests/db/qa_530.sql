@@ -1,8 +1,49 @@
 \set ON_ERROR_STOP on
 begin;
+-- X7:s kastbara bas har en tom schedule-stubb. Prova den verkliga
+-- installationen och återställningen mot en lokal jobblista i transaktionen.
 do $$
 begin
- if (select count(*) from public.zeus_selftest_qa_530() where ok)<>2 then raise exception '530: driftprov'; end if;
+ if to_regclass('cron.job') is not null or exists(select from pg_extension where extname='pg_cron') then
+   raise exception '530: endast X7 med cron-stubb';
+ end if;
+ if not exists(select from public.zeus_selftest_qa_530() where ok is false) then
+   raise exception '530: saknad jobblista gav grönt';
+ end if;
+end $$;
+\ir ../../supabase/rollback/530_qa.sql
+create table cron.job(jobname text primary key, schedule text, command text,
+  active boolean default true, database text default current_database());
+create or replace function cron.schedule(a text,b text,c text) returns bigint language sql as $$
+ insert into cron.job(jobname,schedule,command) values(a,b,c) returning 1::bigint
+$$;
+create function cron.unschedule(text) returns boolean language sql as $$
+ delete from cron.job where jobname=$1 returning true
+$$;
+\ir ../../supabase/migrations/530_qa.sql
+do $$
+begin
+ if (select count(*) from public.zeus_selftest_qa_530() where ok)<>3 then raise exception '530: installation'; end if;
+ update cron.job set schedule='12 5,7 * * *' where jobname='zeus-qa-530-05';
+ if not exists(select from public.zeus_selftest_qa_530() where ok is false) then raise exception '530: fel schema'; end if;
+ update cron.job set schedule='12 5 * * *' where jobname='zeus-qa-530-05';
+ update cron.job set active=false where jobname='zeus-qa-530-07';
+ if not exists(select from public.zeus_selftest_qa_530() where ok is false) then raise exception '530: inaktivt jobb'; end if;
+ update cron.job set active=true;
+ update cron.job set command='select 1' where jobname='zeus-qa-530-07';
+ if not exists(select from public.zeus_selftest_qa_530() where ok is false) then raise exception '530: fel kommando'; end if;
+ update cron.job set command='select public.zeus_qa_avstam_530()';
+end $$;
+\ir ../../supabase/rollback/530_qa.sql
+do $$
+begin
+ if exists(select from cron.job) or to_regprocedure('public.zeus_qa_avstam_530()') is not null
+    or to_regprocedure('public.zeus_selftest_qa_530()') is not null then raise exception '530: ofullständig återställning'; end if;
+end $$;
+\ir ../../supabase/migrations/530_qa.sql
+do $$
+begin
+ if (select count(*) from public.zeus_selftest_qa_530() where ok)<>3 then raise exception '530: driftprov'; end if;
  grant execute on function public.zeus_qa_avstam_530() to anon;
  if not exists(select from public.zeus_selftest_qa_530() where not ok) then raise exception '530: missad behörighet'; end if;
  revoke execute on function public.zeus_qa_avstam_530() from anon;
