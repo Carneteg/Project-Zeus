@@ -1,7 +1,7 @@
 # Kontraktstester mot båda sidor av gränssnittet (spec v4 avsnitt 0.3).
 # Körs på main-pushar, varje pull request och varje natt. Ägare: Claude Code.
 # Databaskedjan (jobben databasvag, databasdel och databas) körs bara när ändringen rör det kedjan läser, och då i
-# tretton parallella delar; regeln, delarna och hur man tvingar fram en full körning står i docs/zeus/CI.md.
+# nio parallella delar; regeln, delarna och hur man tvingar fram en full körning står i docs/zeus/CI.md.
 # Z0 (Tobias 28/11 och 29/11): på en pull request körs kedjan dessutom bara med etiketten klar-for-merge, och aldrig om
 # när exakt samma träd redan har varit grönt med alla delar (scripts/ci_databas_behovs.py, vag och bevis).
 # Tobias 2026-12-08: etiketten gäller bara i händelsen labeled (en ny push efter etiketten kör inte kedjan), och kedjan
@@ -331,8 +331,8 @@ jobs:
       # Alla delar körs klart, så att en röd körning visar varje prov som föll.
       fail-fast: false
       matrix:
-        # 2026-12-30: varje slutdel i tre (a, b, c), för att korta väntan. Proven är desamma (UNDERDEL i selftest.sh).
-        del: [bas, slut-1a, slut-1b, slut-1c, slut-2a, slut-2b, slut-2c, slut-3a, slut-3b, slut-3c, slut-4a, slut-4b, slut-4c]
+        # 2026-12-30: varje slutdel i två (a, b), för att korta väntan. Proven är desamma (UNDERDEL i selftest.sh).
+        del: [bas, slut-1a, slut-1b, slut-2a, slut-2b, slut-3a, slut-3b, slut-4a, slut-4b]
     services:
       postgres:
         image: postgres:16

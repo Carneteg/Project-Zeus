@@ -1,16 +1,16 @@
 {
   "id": "claude-ci-tolv-delar-20261230",
-  "vad": "Databaskedjans fyra slutdelar körs som tolv jobb (a, b och c i varje del) så att väntan per PR blir kortare. Samma 81 slutprov, inget läggs till eller tas bort.",
+  "vad": "Databaskedjans fyra slutdelar körs som åtta jobb (a och b i varje del) så att väntan per PR blir kortare. Samma 81 slutprov, inget läggs till eller tas bort.",
   "kedjesteg": "Drift (CI-tid)",
   "byggare": "claude",
   "granskare": "fristående granskare på exakt head",
   "reserv": "codex",
   "status": "oppen",
   "skrivomrade": ".github/workflows/kontrakt.yml, tests/db/selftest.sh, scripts/ci_databas_behovs.py, tests/test_ci_databas_behovs.py, tests/test_agarbeslut.py, docs/zeus/CI.md, docs/zeus/CI-BASBILD.md, docs/LESSONS-LOGG.md, docs/zeus/reservationer/uppdrag/claude-ci-tolv-delar-20261230.json (ny)",
-  "klart": "Alla 81 slutprov körs exakt en gång i de tolv delarna, kedjan grön på PR:en och tiden mätt.",
+  "klart": "Alla 81 slutprov körs exakt en gång i de åtta slutdelarna, kedjan grön på PR:en och tiden mätt.",
   "beroenden": [],
-  "kraver_tobias": "Ja: merge väntar på Tobias svar på beslutskortet.",
-  "lage": "Utkast. Förberett för beslut, läggs inte in utan Tobias ja.",
+  "kraver_tobias": "Ja, givet 2026-12-31: åtta delar.",
+  "lage": "Utkast. Beslutat åtta delar; väntar på testkön.",
   "gren": "claude/project-thread-r6upgy",
   "pr": 1899
 }

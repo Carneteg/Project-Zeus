@@ -364,15 +364,15 @@ class Delning(unittest.TestCase):
         self.assertEqual(delar, [str(i) for i in range(1, len(delar) + 1)])
         matris = self.jobb["databasdel"]["strategy"]["matrix"]
         self.assertEqual(list(matris), ["del"])
-        self.assertEqual(matris["del"], ["bas"] + ["slut-" + d + b for d in delar for b in "abc"])
-        # Beviset (cdb.DELAR) kräver var och en av de tretton delarna grön; ingen del får stå två gånger.
-        self.assertEqual(len(set(cdb.DELAR)), 13)
+        self.assertEqual(matris["del"], ["bas"] + ["slut-" + d + b for d in delar for b in "ab"])
+        # Beviset (cdb.DELAR) kräver var och en av de nio delarna grön; ingen del får stå två gånger.
+        self.assertEqual(len(set(cdb.DELAR)), 9)
         self.assertEqual(list(cdb.DELAR), matris["del"])
 
     def test_underdel_har_samma_prov_som_slutprov_en_gang_var(self):
         under = _underdel(self.text)
         self.assertEqual([n for n, _ in under], [n for n, _ in _slutprov(self.text)])
-        self.assertEqual({b for _, b in under}, set("abc"))
+        self.assertEqual({b for _, b in under}, set("ab"))
 
     def test_varje_slutprov_star_i_exakt_en_del(self):
         import re
@@ -432,8 +432,8 @@ class Delning(unittest.TestCase):
         import tempfile
         env = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
         env["PGHOST"] = "/finns-inte"
-        for d in ("slut-9", "slut-9a", "slut-", "slut-a", "slut-1x", "slut-1d", "slut-1ab", "slut-11", "slut-1A", "allt", "Bas",
-                  "slut-0", "slut-*", "slut-?a"):
+        for d in ("slut-9", "slut-9a", "slut-", "slut-a", "slut-1x", "slut-1c", "slut-1d", "slut-1ab", "slut-11", "slut-1A", "allt",
+                  "Bas", "slut-0", "slut-*", "slut-?a"):
             with self.subTest(d=d):
                 r = subprocess.run(["sh", str(SELFTEST)], env=dict(env, SELFTEST_DEL=d), capture_output=True, text=True)
                 self.assertEqual(r.returncode, 2, r.stderr)
@@ -446,10 +446,10 @@ class Delning(unittest.TestCase):
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn("står i mer än en del: 332", r.stderr)
         # UNDERDEL: ett prov som saknas, står två gånger, är okänt eller har fel bokstav stoppar i varje del.
-        forsta = re.search(r'^UNDERDEL="(332:[abc]) ', self.text, re.M).group(1)
+        forsta = re.search(r'^UNDERDEL="(332:[ab]) ', self.text, re.M).group(1)
         for ny, fel in (("", "en gång var: 332"), (forsta + " " + forsta + " ", "en gång var: 332"),
                         (forsta + " 999:a ", "en gång var: 999"),
-                        (forsta + " 999:a 999:a ", "en gång var: 999"), ("332:d ", "prov:c: 332:d"), ("332: ", "prov:c: 332:")):
+                        (forsta + " 999:a 999:a ", "en gång var: 999"), ("332:c ", "prov:b: 332:c"), ("332: ", "prov:b: 332:")):
             for d in ("alla", "bas", "slut-1", "slut-1a"):
                 with self.subTest(ny=ny, d=d), tempfile.TemporaryDirectory() as tmp:
                     kopia = pathlib.Path(tmp, "selftest.sh")
@@ -464,7 +464,7 @@ class Delning(unittest.TestCase):
         self.assertIn("kräver SELFTEST_BASBILD", r.stderr)
         with tempfile.TemporaryDirectory() as tmp:
             pathlib.Path(tmp, "kluster.sql").write_text("select 1;\n", encoding="utf-8")
-            for d in ("bas", "slut-1", "slut-1a", "slut-4c"):
+            for d in ("bas", "slut-1", "slut-1a", "slut-4b"):
                 r = subprocess.run(["sh", str(SELFTEST)], env=dict(env, SELFTEST_DEL=d, SELFTEST_BASBILD=tmp),
                                    capture_output=True, text=True)
                 self.assertEqual(r.returncode, 1, r.stderr)
@@ -500,7 +500,7 @@ class Delning(unittest.TestCase):
             union += korda
         self.assertEqual(sorted(union), sorted(alla))
         self.assertEqual(len(union), len(set(union)))
-        # Det CI kör: de tolv delarna i matrisen. Varje prov körs i exakt en av dem, och a, b och c ger tillsammans slut-N.
+        # Det CI kör: de åtta slutdelarna i matrisen. Varje prov körs i exakt en av dem, och a och b ger tillsammans slut-N.
         under = dict(_underdel(self.text))
         union = []
         for del_ in self.jobb["databasdel"]["strategy"]["matrix"]["del"]:
@@ -515,7 +515,7 @@ class Delning(unittest.TestCase):
         self.assertEqual(sorted(union), sorted(alla))
         self.assertEqual(len(union), len(set(union)))
         # Ett block utan rad i SLUTPROV körs i varje del och ger rött; en rad utan block ger rött.
-        for d in ("alla", "slut-1", "slut-2", "slut-1a", "slut-4c"):
+        for d in ("alla", "slut-1", "slut-2", "slut-1a", "slut-4b"):
             r, korda = kor(d, block + ["999"])
             self.assertEqual(r.returncode, 1, d)
             self.assertIn("999", korda)
@@ -851,7 +851,7 @@ class Bevis(unittest.TestCase):
         gh = FalskGitHub()
         korning, motiv = cdb.bevis(gh, REPO_NAMN, HEAD_SHA, TRAD)
         self.assertEqual(korning, KORNING)
-        self.assertIn("redan grönt med alla 13 delar i körning %d" % KORNING, motiv)
+        self.assertIn("redan grönt med alla 9 delar i körning %d" % KORNING, motiv)
         self.assertIn("filter=all", gh.anrop[0])
 
     def test_varje_avvikelse_ger_inget_bevis(self):

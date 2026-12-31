@@ -1473,7 +1473,7 @@ class KontraktNatten(unittest.TestCase):
         self.assertEqual(db["if"], "always()")
         delar = self.wf["jobs"]["databasdel"]
         self.assertLessEqual(delar["timeout-minutes"], 180)
-        self.assertEqual(delar["strategy"]["matrix"]["del"], ["bas"] + ["slut-%d%s" % (d, b) for d in range(1, 5) for b in "abc"])
+        self.assertEqual(delar["strategy"]["matrix"]["del"], ["bas"] + ["slut-%d%s" % (d, b) for d in range(1, 5) for b in "ab"])
         korningar = [s["run"] for s in delar["steps"] if s.get("run", "").startswith("sh ")]
         self.assertEqual(korningar, ["sh tests/db/selftest.sh", "sh tests/db/samtidighet_099.sh",
                                      "sh tests/db/larande_kontroll.sh", "sh tests/db/budget_5000_parallel.sh"])

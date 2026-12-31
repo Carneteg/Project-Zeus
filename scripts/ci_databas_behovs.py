@@ -170,10 +170,10 @@ NAMN = "Migrationer och självtester (Postgres 16 med Supabase-stubbar)"
 DELNAMN = "Databaskedjan, del %s"
 GRUNDNAMN = "Databaskedjan, grund"
 DELAR = ("bas",
-         "slut-1a", "slut-1b", "slut-1c",
-         "slut-2a", "slut-2b", "slut-2c",
-         "slut-3a", "slut-3b", "slut-3c",
-         "slut-4a", "slut-4b", "slut-4c")
+         "slut-1a", "slut-1b",
+         "slut-2a", "slut-2b",
+         "slut-3a", "slut-3b",
+         "slut-4a", "slut-4b")
 WORKFLOW = ".github/workflows/kontrakt.yml"
 # Notisen som jobbet databas skriver bara när alla delar kördes och var gröna (kontrakt.yml). Den blir en annotation på
 # jobbets check run, som GitHub lämnar ut via /check-runs/{id}/annotations.
