@@ -6,11 +6,11 @@
   "byggare": "codex",
   "granskare": "Fristående underagent från OpenAI på exakt head",
   "reserv": "claude",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "supabase/migrations/446_gap_steg.sql, supabase/migrations/vantar/446.json, supabase/rollback/446_gap_steg.sql, tests/db/gap_steg_446.sql, tests/test_migration_446.py, docs/zeus/reservationer/migrationer/446.json, docs/zeus/reservationer/uppdrag/codex-ideko-46-gap.json, docs/zeus/overlamning/codex-ideko-46-gap.md, docs/LESSONS.md",
   "klart": "Grön PG16-regression för Vatten v5 del 4, granskad och mergad PR, verifierat driftkvitto.",
   "beroenden": [],
   "kraver_tobias": "Enligt AGENTS.md och driftklassningen.",
-  "lage": "Tobias 2026-12-12, #1523. Ingen ändring av befintliga planer i migrationen.",
+  "lage": "Idékö 46, mergad i #1526. 446 i drift som 20261218083233, självtest 9/9. https://github.com/Carneteg/Project-Zeus/actions/runs/50257605385",
   "gren": "codex/ideko-46-gap"
 }

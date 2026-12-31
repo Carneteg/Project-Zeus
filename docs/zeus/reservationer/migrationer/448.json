@@ -2,7 +2,8 @@
   "nummer": 448,
   "agare": "codex",
   "gren": "codex/ideko-51-433",
-  "pr": null,
+  "pr": 1529,
   "syfte": "Idékö 51, uppföljning av #1443. Synliga förslagsstopp, korrekt kvitto, byggplats och notisflagga.",
-  "status": "reserverad"
+  "status": "klar",
+  "lage": "Idékö 51, mergad i #1529. 448 i drift som 20261218084959, självtest 2/2. https://github.com/Carneteg/Project-Zeus/actions/runs/50260199557"
 }
