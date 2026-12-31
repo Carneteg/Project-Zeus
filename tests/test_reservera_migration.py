@@ -48,6 +48,28 @@ class Nummerlas(unittest.TestCase):
         las.git(kund, "-c", "commit.gpgsign=false", "commit", "-m", "prov")
         las.git(kund, "push", "origin", "HEAD")
 
+    def test_ogiltigt_radformat(self):
+        for rad in ([], None, "fel", 534):
+            with self.subTest(rad=rad), self.assertRaisesRegex(ValueError, "ogiltig reservationsrad"):
+                las.identitet(rad, 534)
+
+    def test_inaktuell_bas_stoppar_fore_push(self):
+        las.git(self.b, "checkout", "main")
+        self.skriv(self.b, "ny.json", {})
+        self.pusha(self.b)
+        las.git(self.a, "fetch", "origin", "main")
+        with self.assertRaisesRegex(ValueError, "uppdaterad med main"):
+            las.reservera(self.a, 534)
+        self.assertEqual(las.referenser(self.a, las.LAS + "/*"), {})
+
+    def test_las_lases_fran_servern_i_annan_klon(self):
+        sha = las.reservera(self.a, 534)
+        rad = las.las_rad(self.b, sha, 534)
+        self.assertEqual(las.identitet(rad, 534), ("codex", "codex/a"))
+        self.assertEqual(las.git(self.b, "branch", "--show-current"), "claude/b")
+        with self.assertRaisesRegex(ValueError, "Ogiltig"):
+            las.las_rad(self.b, "fel", 534)
+
     def test_samtidig_bokning_och_omtag(self):
         start = threading.Barrier(2)
         original = las.git
@@ -110,7 +132,7 @@ class Nummerlas(unittest.TestCase):
         rad = json.loads(las.git(self.a, "show", f"{sha}:{las.RADER}/534.json"))
         with patch.object(las, "las_rad", return_value=rad) as lasare:
             las.kontrollera_pr(self.a, "codex/a")
-            lasare.assert_called_once_with(sha, 534)
+            lasare.assert_called_once_with(self.a, sha, 534)
             self.skriv(self.b, "supabase/migrations/534_annans.sql", {})
             self.pusha(self.b)
             with self.assertRaisesRegex(ValueError, "tillhör"):

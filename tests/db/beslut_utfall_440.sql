@@ -98,13 +98,15 @@ begin
    where project_id = p_projekt;
 end $$;
 
+-- Uppföljningen är ett dygn bort, så att den alltid ligger efter 03:46 samma dag. Med två timmar föll provet utan 440
+-- mellan 00:00 och 01:46 svensk tid.
 create function pg_temp.svara(p_task uuid, p_atgard text, p_belagg jsonb) returns void
 language plpgsql as $$
 begin
   update agent_tasks set status = 'completed', completed_at = now(),
     result = E'Motivering.\n```json\n' || jsonb_build_object('atgard', p_atgard, 'mal', 'Prov 440',
       'belagg', p_belagg, 'motivering', 'Prov 440: projektledarens val.', 'kostnad_sek', 0,
-      'uppfoljning_at', to_char((now() + interval '2 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))::text || E'\n```'
+      'uppfoljning_at', to_char((now() + interval '1 day') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))::text || E'\n```'
    where id = p_task;
 end $$;
 

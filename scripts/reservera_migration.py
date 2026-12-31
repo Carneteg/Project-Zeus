@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import urllib.request
 
 
 ROT = Path(__file__).resolve().parents[1]
@@ -28,6 +27,8 @@ def referenser(rot, *namn):
 
 
 def identitet(rad, n):
+    if not isinstance(rad, dict):
+        raise ValueError(f"{n}: ogiltig reservationsrad")
     gren = rad.get("gren")
     agare = rad.get("agare")
     if (rad.get("nummer") != n or agare not in ("codex", "claude", "cursor", "kimi")
@@ -77,7 +78,12 @@ def reservera(rot, n):
             return sha
         raise ValueError(f"{n}: redan låst vid {refs[ref]}")
     bas = refs["refs/heads/main"]
-    git(rot, "merge-base", "--is-ancestor", bas, sha)
+    try:
+        git(rot, "merge-base", "--is-ancestor", bas, sha)
+    except subprocess.CalledProcessError as fel:
+        if fel.returncode != 1:
+            raise
+        raise ValueError("Bygggrenen är inte uppdaterad med main. Ta in main före bokning.") from fel
     if n in upptagna(rot, bas):
         raise ValueError(f"{n}: upptaget på main")
     filer = git(rot, "ls-tree", "-r", "--name-only", sha, "--", "supabase/migrations", "supabase/rollback")
@@ -94,12 +100,12 @@ def reservera(rot, n):
     return sha
 
 
-def las_rad(sha, n):
+def las_rad(rot, sha, n):
     if not re.fullmatch("[0-9a-f]{40}", sha):
         raise ValueError("Ogiltig låsversion")
-    url = f"https://raw.githubusercontent.com/{REPO}/{sha}/{RADER}/{n}.json"
-    with urllib.request.urlopen(url, timeout=15) as svar:
-        return json.load(svar)
+    # Läs bara den version som ls-remote angav, utan att flytta lokala grenar.
+    git(rot, "fetch", "--no-tags", "--no-write-fetch-head", "--depth=1", URL, f"{LAS}/{n}")
+    return json.loads(git(rot, "show", f"{sha}:{RADER}/{n}.json"))
 
 
 def kontrollera_pr(rot, gren):
@@ -125,10 +131,10 @@ def kontrollera_pr(rot, gren):
         sha = refs.get(f"{LAS}/{n}")
         if not sha:
             raise ValueError(f"{n}: gemensamt nummerlås saknas")
-        ursprung = las_rad(sha, n)
+        ursprung = las_rad(rot, sha, n)
         rad = json.loads(git(rot, "show", f"HEAD:{RADER}/{n}.json"))
-        if (ursprung.get("status") != "reserverad" or rad.get("gren") != gren
-                or identitet(rad, n) != identitet(ursprung, n)):
+        if (identitet(rad, n) != identitet(ursprung, n)
+                or ursprung.get("status") != "reserverad" or rad.get("gren") != gren):
             raise ValueError(f"{n}: låset tillhör inte denna reservation och gren")
 
 
