@@ -23,3 +23,6 @@ projektmall, inte från repot. En ändring här ändrar alltså inte reglerna.
     som kriterierna nämner och ska svara 200 med JSON. En rad `WEBBPROV: id | text | <text>` eller
     `WEBBPROV: id | tal | <enhet>` i orderns klart-när prövas mot den synliga sidan. Mallens egen startsida räknas
     aldrig som levererad.
+11. Publika sidor talar till kunden. Visa där aldrig interna anteckningar, antaganden, intäktskalkyler eller interna
+    provresultat; de hör hemma i byggjournalen. Finns ägarens godkända skiss i `docs/skiss/` följer sidan den.
+    Kräver ordern uttryckligen något annat gäller ordern.
