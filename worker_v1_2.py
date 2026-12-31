@@ -691,12 +691,49 @@ def make_utskick_ops(client, task_id):
             "utskick_skicka": utskick_skicka}
 
 
+def _internal_findings(client, task_id):
+    # Read the completed receipt after writing. A started or unconfirmed step
+    # cannot serve as evidence, including on a resumed run.
+    rows = (client.table("zeus_sidoeffekter").select("nyckel,resultat")
+            .eq("task_id", task_id).eq("typ", "spaning_intern").eq("status", "klar")
+            .execute().data or [])
+    return {r["nyckel"]: r["resultat"]["kandidat"] for r in rows
+            if isinstance((r.get("resultat") or {}).get("kandidat"), dict)}
+
+
+def _internal_scout(client, task_id, args):
+    # Save a proposal for human review, never a verified lesson or installation.
+    github = args.get("github")
+    github = github if isinstance(github, dict) else {}
+    def field(value):
+        return value.strip() if isinstance(value, str) else ""
+    item = {key: field(args.get(key))[:500] for key in ("titel", "problem", "risker")}
+    item.update({k: field(github.get(k))[:500] for k in ("repo", "licens", "trend")})
+    if not item["titel"] or not item["problem"] or not item["risker"]:
+        return {"success": False, "message": "Intern kandidat kräver titel, problem och risker."}
+    if args.get("github") is not None and not (
+            re.fullmatch(r"https://github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?", item["repo"])
+            and item["licens"] and item["trend"]):
+        return {"success": False, "message": "Ange repo, licens och trend för intern granskning."}
+    identity = {"ref": (item["repo"] or item["titel"]).rstrip("/").casefold()}
+    key = side_effect_key(task_id, "spaning_intern", identity)
+    receipt = {"success": True, "kandidat": item, "klass": "zeus_formaga",
+               "message": "Kandidat för intern granskning. Ingen affärsidé eller godkänd lärdom."}
+    result = idempotent(client, task_id, "spaning_intern", lambda _: receipt)(identity)
+    if not result.get("success"):
+        return result
+    if _internal_findings(client, task_id).get(key) != item:
+        return {"success": False, "message": "Matchande kvitto saknas. Kontrollera tidigare fynd."}
+    return result
+
+
 def idea_verification_evidence(client, task_id):
     """Compact, authoritative state for resumed scouting-task verification.
 
     The verifier must count durable rows for this exact task, not only tool
     calls that happen to remain in the current attempt's short history.
     """
+    internal = _internal_findings(client, task_id)
     rows = (client.table("zeus_ideer")
             .select("id,titel,status,kort,created_at")
             .eq("bevakning_task_id", task_id)
@@ -729,15 +766,25 @@ def idea_verification_evidence(client, task_id):
     return {
         "source": "zeus_ideer",
         "task_id": task_id,
+        "internal_review_candidates": list(internal.values()),
         "count": len(ideas),
         "ideas": ideas,
     }
 
 
-def make_idea_ops(client, task_id):
+def make_idea_ops(client, task_id, *, github_required=False):
     """{"idea_submit": fn} for a scouting task. The card is checked again by
     zeus_ide_skapa; a refusal is an answer for the agent, not a crash."""
-    return {"idea_submit": idempotent(client, task_id, "idea_submit", _idea_submit_fn(client, task_id))}
+    business = idempotent(client, task_id, "idea_submit", _idea_submit_fn(client, task_id))
+
+    def submit(args):
+        if args.get("anvandning") == "zeus_formaga":
+            if github_required and not isinstance(args.get("github"), dict):
+                return {"success": False, "message": "GitHub-bevakning kräver repo, licens och trend."}
+            return _internal_scout(client, task_id, args)
+        return business(args)
+
+    return {"idea_submit": submit}
 
 
 def _idea_submit_fn(client, task_id):
@@ -4630,7 +4677,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                                if fordelning_underlag and not task.get("rad_id")
                                else make_fordelning_beslut_ops(client, beslut_underlag["bild_id"], beslut_underlag["forslag"]["id"], fordelning_kvitto)
                                if beslut_underlag and not task.get("rad_id")
-                               else make_idea_ops(client, task_id)
+                               else make_idea_ops(client, task_id, github_required="[GITHUB]" in routing_goal)
                                if IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
                                and not task.get("rad_id")
                                else make_utskick_ops(client, task_id)
