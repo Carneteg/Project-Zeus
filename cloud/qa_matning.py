@@ -96,7 +96,12 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
             if kind[1] not in ("", "status"):
                 result[f"qa_orsak_k{position}"] = "HTTP-kravet har en okänd del"
                 continue
-            actual: Any = status if type(status) is int else None
+            if type(status) is not int:
+                actual = None
+            elif type(expected) is bool:
+                actual = status == 200
+            else:
+                actual = status
         elif kind[0] == "HTML-titel":
             title = _TITLE.search(source)
             actual = title is not None and _visible(title.group(1)) == kind[1]
