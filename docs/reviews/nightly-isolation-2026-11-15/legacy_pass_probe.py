@@ -557,6 +557,9 @@ def main():
             if number == 536:
                 # Requires 531. Covered in X7 by tests/db/supportprov_godkannande_536.sql.
                 continue
+            if number == 538:
+                # Requires 476. Covered in X7 by tests/db/leadregister_538.sql.
+                continue
             if number == 532:
                 # 532 (fewer unnecessary owner questions) requires 497, 505, 519 and 524, which are absent here. It is
                 # tested on an X7 production-shaped base (tests/db/farre_onodiga_fragor_532.sql).

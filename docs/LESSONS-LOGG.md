@@ -1832,3 +1832,8 @@ Mutationen blev utan verkan och kedjan röd för alla databasändringar. Ett mut
 värde självtestet läser. Samma prisbyte gjorde `old_gemini` i 285 grön: det gamla felet syns bara med det gamla priset,
 så den uppställningen låser priset. Kedjan har fler datumfällor: `zeus_selftest_moln_kokopplad` blir falskt röd första dryga
 timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter bakåt.
+
+2027-01-01, 538 (leadregistret, Claude): personuppgifter läcker till loggen genom databasens egna felrader ("Failing row contains ..."). Pröva
+all text före skrivningen och byt oväntade fel mot en fast kod med bara sqlstate. Bevisa det med ett prov som framkallar ett fel i skrivningen
+och läser både meddelandet och detaljen, och sök ett unikt märke i alla tabeller före och efter raderingen. Ett påhittat projekt i ett prov
+skapas i fasen Validering: 481 nekar Bygge utan startunderlag. Upprepning i ett Postgres-mönster går högst till 255.
