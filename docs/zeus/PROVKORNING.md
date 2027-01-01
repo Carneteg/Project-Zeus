@@ -49,6 +49,24 @@ rapporten att K1 inte är prövad.
 K1-fel som redan finns på sidan är stopp bara för en del som inte får ändra någon sida. Andra delar får en risk, eftersom
 byggaren kan rätta felet.
 
+## Förkontrollen i molnbygget
+
+Sedan steg 3 i lärandeplanen (ägarbeslutet i Zeus-private #66) kör molnbygget samma regler på varje ny byggorder i
+projektvägen, innan någon modell anropas (`cloud/forkontroll.py`). Den **rapporterar bara**: ett stopp eller ett fel i kontrollen ändrar varken
+ordern eller bygget. Kontrollen tar några sekunder och gör inga modellanrop. Planspärren och kravproven ingår inte, eftersom kedjan redan prövar dem.
+
+Fynden sparas som händelsen `forkontroll` på orderns uppdrag i `agent_events`. Jobbloggen är publik och visar bara antal.
+Jämför dem med hur ordern gick:
+
+```sql
+select o.status, (e.data ->> 'stopp')::int > 0 as stoppfynd, count(*)
+  from agent_events e join zeus_byggorder o on o.id = (e.data ->> 'order')::uuid
+ where e.event_type = 'forkontroll' group by 1, 2;
+```
+
+Att lämna tillbaka en omöjlig order till planeraren, och att föreslå en ny fast kontroll när ett fel upprepas, är inte byggt. Det
+kräver en migration, och först ska rapporten visa att inga godkända ordrar hade stoppats.
+
 ## Mätning mot avgjorda ordrar
 
 `scripts/provkor_historik.py` provkör varje gammal order mot repot som det var då ordern skapades. Mätningen 2027-01-01

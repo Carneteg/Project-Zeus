@@ -23,7 +23,8 @@ Förproven görs utan lärdom och frågar bara om modellen gör felet.
 | 1. Fel som går att undvika med omdöme: å, ä, ö i bokstavsordning, formler i Excel-filer, jokertecken i sökning, adress i fritext, för stor indata, nyckel i logg, sommartid, falska länkar, belopp med särskilda tecken | 36 (9 sorter) | 4, högst 2 av 4 i en sort | 4,03 kr |
 | 2. Fel som beror på en egenhet i projektets data som ordern inte nämner | 20 (5 sorter) | 20 | 0,52 kr |
 
-Modellen gör alltså sällan de allmänna felen, men alltid de projektbundna. Version 2 använder därför de fem sorterna ur
+Modellen gör alltså sällan de allmänna felen, men nästan alltid de projektbundna (39 av 40 över förprov 2 och version 2).
+Förprov 1 går inte att räkna om ur repot, eftersom bara svaren sparades, och ett av de fyra felen var ett indenteringsfel. Version 2 använder därför de fem sorterna ur
 förprov 2, med fyra **andra** funktioner per sort än de som förprovet använde. Uppgifterna är valda för att modellen ska
 misslyckas utan lärdom. Hur ofta det sker i verkliga ordrar säger provet inget om.
 
@@ -101,7 +102,8 @@ Låst och pushad i `ae5b9f73`, version `8b1cfde2`. Svaren pushades i `09bc3911` 
 | A | 18 av 20 | 1 av 20 | 17–0 | klarar gränsen |
 | B | 20 av 20 | 0 av 20 | 20–0 | klarar gränsen |
 
-Motproven: 12 av 12. **Provet är godkänt.** Två uppgifter föll med lärdom. I A1 räknade modellen rätt men svarade med en
+Motproven: 12 av 12. **Provet är godkänt.** I B gäller skillnaden avbrottet vid oväntad bas: själva
+återställningen klarades utan lärdom i 18 av 20. Två uppgifter föll med lärdom. I A1 räknade modellen rätt men svarade med en
 taltyp som domaren inte läser (`Decimal`), så det är domaren som är sträng. I A9 räknade den varor i stället för köp.
 Domen ändras inte i efterhand.
 

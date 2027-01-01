@@ -547,7 +547,9 @@ def underlag_i_ordern(r, delar, kvar, repo, repofiler):
         elif 'verktyget betallank' in t and not finns:
             r.lagg('risk', [d['nr']], 'underlag', 'betallänken ska komma från verktyget betallank. Svarar det inte '
                    'stannar delen')
-        if re.search(r'40[- ]tecken\w* (lång )?commit-SHA|exakt commit-SHA', t, re.I) and not SHA40.search(t):
+        kraver_sha = any(re.search(r'40[- ]tecken\w* (lång )?commit-SHA|exakt commit-SHA', led, re.I)
+                         and not NEKAD.search(led) for led in re.split(r'[\n.;,]', t))
+        if kraver_sha and not SHA40.search(t):
             r.lagg('stopp', [d['nr']], 'underlag', 'delen kräver en exakt commit-SHA som inte står i ordern. Byggmiljön '
                    'har inget git och en commit kan inte innehålla sin egen SHA')
 
@@ -584,16 +586,19 @@ def befintliga_prov(r, delar, kvar, repo, repofiler):
 
 # ------------------------------------------------------------------ körning
 
-def provkor(u, repo, klara=None, k1_fel=kor_k1):
-    """Hela provkörningen: {'plan', 'klara', 'fynd', 'vantar'}. k1_fel ger K1:s fel (byts i proven)."""
+def provkor(u, repo, klara=None, k1_fel=kor_k1, repofiler=None):
+    """Hela provkörningen: {'plan', 'klara', 'fynd', 'vantar'}. k1_fel ger K1:s fel (byts i proven). repofiler anges när
+    repo är en arbetskatalog utan egen .git (molnbygget)."""
     r = Rapport()
     delar = [d for d in (u.get('plan') or {}).get('delar') or [] if isinstance(d, dict)]
     planform(r, delar)
     delar = [d for d in delar if type(d.get('nr')) is int]
     klara = sorted(u.get('klara') or [] if klara is None else klara)
     kvar = [d['nr'] for d in delar if d['nr'] not in klara]
-    ut = subprocess.run(['git', '-C', str(repo), 'ls-files', '-z'], check=True, capture_output=True, text=True).stdout
-    repofiler = {f for f in ut.split('\0') if f and (Path(repo) / f).is_file()}
+    if repofiler is None:
+        repofiler = subprocess.run(['git', '-C', str(repo), 'ls-files', '-z'], check=True, capture_output=True,
+                                   text=True).stdout.split('\0')
+    repofiler = {f for f in repofiler if f and (Path(repo) / f).is_file()}
     databas(r, u, kvar)
     if not (u.get('plan') or {}).get('id'):
         filer_finns(r, delar, kvar, repofiler)
