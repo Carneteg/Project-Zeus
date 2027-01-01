@@ -5,12 +5,12 @@
   "byggare": "codex",
   "granskare": "fristående Codex-underagent",
   "reserv": "claude",
-  "status": "pågår",
+  "status": "mergad",
   "skrivomrade": "475 migration, rollback och väntelista, ärendetrappa och prov",
   "klart": "V3 Ärenden utan mottagare med mutation och återställning.",
   "beroenden": "261, 269, 426, 472",
   "kraver_tobias": "Ja, drift-ja",
-  "lage": "Lokalt prov, ingen drift.",
+  "lage": "Koduppdraget mergat i #1612. Skrivreservationen avslutad enligt #1243/8285562103. Drift bedöms separat.",
   "gren": "codex/v3-leveranskvittens",
-  "pr": null
+  "pr": 1612
 }
