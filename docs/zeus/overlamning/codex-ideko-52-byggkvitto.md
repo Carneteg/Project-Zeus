@@ -67,7 +67,7 @@ godkännandet gäller fd5fd443 och täcker inte den nya versionen.
 
 ## Återstår
 
-Fristående bedömning på exakt version, tilldelad provtur enligt #1243
-efter #1925 och driftposten för 528, hela databaskedjan och G0-simulering.
-Kontrollera även samtidig körning, svarstid, återkallade källor och
-databasens triggers före drift. Utkast utan etikett eller driftbeslut.
+Den extra granskningen är godkänd på 9c9c7092. Claude synkar, låter granska
+deltan, kör hela databaskedjan med G0-simulering och mergar. Koden är Codex
+och oförändrad. Kontrollera svarstid, återkallade källor och databasens
+triggers före aktivering. Inget drift- eller aktiveringsbeslut finns.

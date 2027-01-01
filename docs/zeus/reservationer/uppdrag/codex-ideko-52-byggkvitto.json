@@ -16,6 +16,6 @@
     "518"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "Efter #1908 på 8fce62ca enligt #1243/8282103583. Endast 535 i delade provfiler före 538. Utkast utan etikett.",
+  "lage": "Byggt av Codex, granskat i Tobias extra runda på 9c9c7092. Överlämnat i PR-texten: Claude gör synk, databaskedja och merge från 2027-01-01 15:55. Ingen drift eller aktivering.",
   "gren": "codex/ideko-52-byggkvitto-535"
 }
