@@ -1829,5 +1829,6 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 2027-01-01, prov 244 och årsskiftet (Claude, orsaken hittad av Codex i #1243): mutationsprov E tömde bara
 `zeus_model_prices`, men självtestet läser dagens pris, och från 2027-01-01 kommer det ur `zeus_model_price_schedule`.
 Mutationen blev utan verkan och kedjan röd för alla databasändringar. Ett mutationsprov ska först visa att mutationen ändrade det
-värde självtestet läser. Kedjan har fler datumfällor: `zeus_selftest_moln_kokopplad` blir falskt röd första dryga
+värde självtestet läser. Samma prisbyte gjorde `old_gemini` i 285 grön: det gamla felet syns bara med det gamla priset,
+så den uppställningen låser priset. Kedjan har fler datumfällor: `zeus_selftest_moln_kokopplad` blir falskt röd första dryga
 timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter bakåt.
