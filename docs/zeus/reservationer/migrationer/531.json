@@ -3,6 +3,7 @@
   "agare": "claude",
   "gren": "claude/project-thread-kuy9b9",
   "syfte": "Privat, tidsbegränsat supportprov för ett pausat projekt (ägarbeslut 2026-12-29)",
-  "status": "reserverad",
-  "pr": 1882
+  "status": "i_drift",
+  "pr": 1882,
+  "lage": "Mergad och i drift via #1882/#1900; version 20261231052536."
 }

@@ -4,5 +4,6 @@
   "agare": "claude",
   "gren": "claude/project-thread-kuy9b9",
   "syfte": "Supportprovets uppdrag säger vem som har godkänt åtgärden (531).",
-  "status": "reserverad"
+  "status": "i_drift",
+  "lage": "Mergad och i drift via #1914/#1916; version 20261231203633, självtest 4/4."
 }
