@@ -47,6 +47,7 @@ if str(ROOT) not in sys.path:
 import safety_v2  # noqa: E402
 from scripts import publiceringsgrind as k1
 from cloud import github_app  # noqa: E402
+from cloud.byggkvitto_535 import Byggkvitto  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
@@ -115,7 +116,7 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441',
        'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
        # 514: provarens krav (null när provarloop.aktiv är av).
-       'zeus_provarloop_underlag_514')
+       'zeus_provarloop_underlag_514', 'zeus_byggkvitto_535')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -731,7 +732,7 @@ def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
     return funna
 
 
-def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
+def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, qa_krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
     509: formulär, betalning och inloggning får också finnas på de undersidor som kravet gäller.
@@ -762,6 +763,28 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
+        if qa_krav:
+            try:
+                from cloud import qa_matning
+                extra = qa_matning.mat(qa_krav, status, dom)
+                webb = dict(resultat['webbprov'])
+                markorer = dict(resultat['markorer'])
+                for key, value in extra.items():
+                    if type(value) is bool:
+                        if key not in webb and len(webb) < 5:
+                            webb[key] = value
+                            continue
+                        value = 'webbprov fullt eller upptaget'
+                    orsak = 'qa-orsak-' + key.rsplit('_', 1)[-1]
+                    if len(markorer) < 20 and orsak not in markorer:
+                        markorer[orsak] = value[:80]
+                    else:
+                        print(f'QA: {orsak} kunde inte sparas i markörfältet', file=sys.stderr)
+                resultat.update(webbprov=webb, markorer=markorer)
+            except Avbruten:
+                raise
+            except Exception:
+                print('QA: mätning uteblev, ordinarie prov fortsätter', file=sys.stderr)
         for k in krav if isinstance(krav, list) else []:
             # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
             if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
@@ -928,16 +951,24 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
               file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
+    # Samma ordning som 415/482. Molnet får redan kriterierna från byggordern.
+    texter = order.get('klart_nar')
+    qa_krav = None
+    if krav is not None and isinstance(texter, list) and any(
+            isinstance(t, str) and '[QA ' in t for t in texter[:5]):
+        qa_krav = [{'id': f'K{i}', 'text': t} for i, t in enumerate(texter[:5], 1)]
 
     def ett_prov():
-        if krav is None:
+        if qa_krav is not None:
+            resultat = prov(adress_med_markor, krav=krav or [], qa_krav=qa_krav)
+        elif krav is None:
             resultat = prov(adress_med_markor)
         else:
             resultat = prov(adress_med_markor, krav=krav)
         if not isinstance(resultat, dict):
             resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
         gick = resultat.get('gick') is True
-        if krav is None:
+        if krav is None and qa_krav is None:
             priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
             exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
             kv = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
@@ -1343,7 +1374,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None, provning=None):
+              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None, provning=None,
+              byggkvitto_535=False):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -1514,8 +1546,11 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         extra_s = provning.utrymme(tak.get('min')) if provning is not None and hasattr(provning, 'utrymme') else 0
         provkontroll.vantetid = lambda: (krav.dom_tid, min(krav.dom_tid, extra_s)) if krav is not None else (0, 0)
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
+    brief = order['brief']
+    if byggkvitto_535 and automerge:  # Endast projektvägen efter installation av 535.
+        byggare = Byggkvitto(byggare, order, imp, run_id, db, Avbruten, brief=brief)
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
-                     brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
+                     brief=brief, journal=journal, importkontext=imp, provkontroll=provkontroll,
                      # 13/12: betallänken bara i projektvägen (inte import eller självbygge).
                      betallank=betallank if imp is None and automerge else None)
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
@@ -2089,6 +2124,7 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
                                             order['task_id'])
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
+                                byggkvitto_535=env.get('ZEUS_BYGGKVITTO_535') == '1',
                                 run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)
             if res.get('verifieringsarbete') in ('reservgranskare_saknas', 'provare_saknas'):
                 utfall, orsak, code = 'misslyckad', res['verifieringsarbete'], 1

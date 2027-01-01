@@ -1,0 +1,21 @@
+{
+  "pr": 1912,
+  "id": "codex-ideko-52-byggkvitto",
+  "vad": "Idékö 52 (#1540), följ planeringsråd till första byggaranropet.",
+  "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/535_byggkvitto.sql, supabase/rollback/535_byggkvitto.sql, supabase/migrations/vantar/535.json, tests/db/byggkvitto_535.sql, cloud/byggkvitto_535.py, cloud/test_byggkvitto_535.py, docs/zeus/reservationer/migrationer/535.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-byggkvitto.json, docs/zeus/overlamning/codex-ideko-52-byggkvitto.md, cloud/projektpr.py, cloud/test_projektpr.py, cloud/test_kravprov.py, README.md, tests/db/selftest.sh, tests/db/incidentprov_907.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Kvitto för rätt plan och order vid första modellsvar. Negativa kontroller, rollback och granskning.",
+  "beroenden": [
+    "324",
+    "510",
+    "516",
+    "518"
+  ],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Byggt av Codex, granskat i Tobias extra runda på 9c9c7092. Överlämnat i PR-texten: Claude gör synk, databaskedja och merge från 2027-01-01 15:55. Ingen drift eller aktivering.",
+  "gren": "codex/ideko-52-byggkvitto-535"
+}

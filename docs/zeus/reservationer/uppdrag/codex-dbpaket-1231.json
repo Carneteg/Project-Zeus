@@ -1,0 +1,15 @@
+{
+  "id": "codex-dbpaket-1231",
+  "vad": "Samla och rätta godkända ändringar från #1848, #1863, #1866",
+  "kedjesteg": "K4: uppdrag och verifiering, samordning i #1243",
+  "byggare": "codex",
+  "granskare": "Fristående Codex på slutversionen. Separat riskgranskning före merge.",
+  "reserv": "claude",
+  "lage": "Byggt och granskat i #1907. Claude tog över som reserv 2027-01-01 10:35 enligt fyratimmarsregeln: bara synk, granskning och merge.",
+  "skrivomrade": "docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, docs/zeus/overlamning/codex-budgetvakt-1228.md, docs/zeus/overlamning/codex-drift-1229.md, docs/zeus/overlamning/codex-provbudget-1229.md, docs/zeus/reservationer/migrationer/522.json, docs/zeus/reservationer/migrationer/528.json, docs/zeus/reservationer/migrationer/529.json, docs/zeus/reservationer/uppdrag/codex-budgetvakt-1228.json, docs/zeus/reservationer/uppdrag/codex-drift-1229.json, docs/zeus/reservationer/uppdrag/codex-provbudget-1229.json, scripts/g0_repokvitto.sh, supabase/migrations/522_budgetvakt.sql, supabase/migrations/528_provbudget.sql, supabase/migrations/529_utfallsvakt.sql, supabase/migrations/vantar/522.json, supabase/migrations/vantar/528.json, supabase/migrations/vantar/529.json, supabase/rollback/522_budgetvakt.sql, supabase/rollback/528_provbudget.sql, supabase/rollback/529_utfallsvakt.sql, tests/db/budgetvakt_522.sql, tests/db/incidentprov_907.sh, tests/db/provbudget_528.sql, tests/db/selftest.sh, tests/db/utfallsvakt_529.sql, tests/db/x7_lage.py, tests/test_g0_migrationsordning.py, tests/test_migration_522.py, scripts/driftpaket/699.json, scripts/driftpaket/provbudget_528.sql, scripts/driftpaket/budgetvakt_522.sql, scripts/driftpaket/utfallsvakt_529.sql, tests/test_driftpaket_522_528_529.py, docs/zeus/overlamning/codex-dbpaket-1231.md",
+  "klart": "Gemensamma prov och oberoende granskning av hela paketet på aktuell main.",
+  "beroenden": "Samordnad tur #1243, separata driftbeslut där de krävs.",
+  "kraver_tobias": "Ingen drift eller ändring av mandat i paketet.",
+  "gren": "codex/dbpaket-1231",
+  "pr": 1907
+}
