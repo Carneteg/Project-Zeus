@@ -1863,3 +1863,9 @@ inte kan påverka. Provkörningen av planen sa "K1 inte kört", och det lästes 
 en plan får ja, ett rött prov som bara läser filer utanför delen är ett stopp i väntan. En domare som får flytta provet fritt citerar
 gärna kodrader som delen sedan skriver om; säg vilka filer den inte får citera. Pröva instruktionen med den riktiga modellen på det
 verkliga fallet, flera gånger, innan den enda omstarten används.
+
+2027-01-01, ett krav på bevis som delen inte kunde ta fram (Pants plan 15 del 2, försök 2): ordern krävde prov mot ett riktigt
+DOM-träd, men paketlistan låg utanför delens filer. Byggaren skrev en egen DOM-modell och granskaren underkände den med rätta.
+Sänk då inte kravet och mjuka inte upp granskaren. Låt Zeus lägga in verktyget före bygget, som databasgrunden. Visa att beviset går
+att ta fram innan nästa betalda försök: samma sju prov kördes med jsdom mot den underkända koden och var gröna. Kontrollera också
+alltid i planen att varje klart-när går att bevisa med filerna som delen får ändra.
