@@ -6,10 +6,10 @@
   "byggare": "codex",
   "granskare": "Fristående Codex på slutversion före klartecken",
   "reserv": "claude",
-  "lage": "Utkast efter #1907 som ersatte #1866. Inget drift-ja.",
+  "lage": "Efter #1907, som ersatte #1866. Claude tog över som reserv 2027-01-01 22:52 svensk tid (fyratimmarsregeln) för main-intag och provtur. Inget drift-ja.",
   "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-utfall-529-omforsok.json, docs/zeus/reservationer/migrationer/529.json, supabase/migrations/529_utfallsvakt.sql, supabase/migrations/vantar/529.json, tests/db/utfallsvakt_529.sql, scripts/driftpaket/699.json, scripts/driftpaket/utfallsvakt_529.sql",
   "klart": "Lokala positiva och negativa prov samt utkast och kvittens i #1243.",
   "beroenden": "Separat tur för databaskedjan och grenprov senare.",
-  "kraver_tobias": "Ingen tung CI, merge eller drift ingår.",
+  "kraver_tobias": "Drift kräver grenprov och eget ja.",
   "gren": "codex/utfall-529-omforsok"
 }
