@@ -1837,3 +1837,4 @@ timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter 
 all text före skrivningen och byt oväntade fel mot en fast kod med bara sqlstate. Bevisa det med ett prov som framkallar ett fel i skrivningen
 och läser både meddelandet och detaljen, och sök ett unikt märke i alla tabeller före och efter raderingen. Ett påhittat projekt i ett prov
 skapas i fasen Validering: 481 nekar Bygge utan startunderlag. Upprepning i ett Postgres-mönster går högst till 255.
+- 2027-01-01 (538, #1921): Skriv `create policy` utskrivet per tabell, inte i en slinga med `format()`. `scripts/advisors_kontrakt.py` ser aktivering av RLS i en slinga men inte policyer, och räknade fyra tabeller som saknade policy. Kör `tests.test_advisors_kontrakt` före push av varje ny migration; provet låg utanför de riktade proven och föll först i Kontrakt efter 9 minuter.

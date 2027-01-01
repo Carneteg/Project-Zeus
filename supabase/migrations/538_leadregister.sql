@@ -127,10 +127,14 @@ begin
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on table public.%I from public, anon, authenticated, service_role', t);
     execute format('grant select on table public.%I to authenticated', t);
-    execute format('create policy %I on public.%I for select to authenticated using (public.is_admin())', t || '_agare', t);
   end loop;
   revoke all on sequence public.zeus_lead_handelse_id_seq from public, anon, authenticated, service_role;
 end $rls538$;
+-- Utskrivna en och en: förprovet scripts/advisors_kontrakt.py ser inte policyer som skapas i en slinga.
+create policy zeus_lead_projekt_agare on public.zeus_lead_projekt for select to authenticated using (public.is_admin());
+create policy zeus_lead_agare on public.zeus_lead for select to authenticated using (public.is_admin());
+create policy zeus_lead_meddelande_agare on public.zeus_lead_meddelande for select to authenticated using (public.is_admin());
+create policy zeus_lead_handelse_agare on public.zeus_lead_handelse for select to authenticated using (public.is_admin());
 
 -- Det som måste finnas före öppning. Hela raden skrivs; null tar bort ett värde, utom när projektet har
 -- öppnats, då tabellen nekar.
