@@ -47,6 +47,7 @@ if str(ROOT) not in sys.path:
 import safety_v2  # noqa: E402
 from scripts import publiceringsgrind as k1
 from cloud import github_app  # noqa: E402
+from cloud.byggkvitto_535 import Byggkvitto  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
@@ -115,7 +116,7 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441',
        'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
        # 514: provarens krav (null när provarloop.aktiv är av).
-       'zeus_provarloop_underlag_514')
+       'zeus_provarloop_underlag_514', 'zeus_byggkvitto_535')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -1373,7 +1374,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
               sandbox=pb.run_in_sandbox, run=subprocess.run, sleep=time.sleep, forbedom=None,
               bevis=bv.skarmdumpar, automerge=True, branch=None, github=None, vakt=None, orderfil_i_pr=True,
               ws_factory=pb.Arbetskatalog, tak_max_min=None, ci_timeout=CI_VANTA_S, prov=None, importkontext=None,
-              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None, provning=None):
+              granskarfamiljer=None, publicering=None, granskning_typad=False, betallank=None, provning=None,
+              byggkvitto_535=False):
     """Hela ordern. Returnerar ett utfall {'steg', 'ok', 'text', ...}. Kastar ByggFel när ordern
     inte kunde lämnas in (då lämnas den tillbaka som planerad via uppdragets fel).
 
@@ -1544,8 +1546,11 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         extra_s = provning.utrymme(tak.get('min')) if provning is not None and hasattr(provning, 'utrymme') else 0
         provkontroll.vantetid = lambda: (krav.dom_tid, min(krav.dom_tid, extra_s)) if krav is not None else (0, 0)
     byggare = vaxel_factory(order['klass'], 'zeus_projektbygge_v1')
+    brief = order['brief']
+    if byggkvitto_535 and automerge:  # Endast projektvägen efter installation av 535.
+        byggare = Byggkvitto(byggare, order, imp, run_id, db, Avbruten, brief=brief)
     utfall = pb.bygg(order, byggare, ws, sandbox=sandbox, tidigare=tidigare, tak=tak, skydd=skydd,
-                     brief=order['brief'], journal=journal, importkontext=imp, provkontroll=provkontroll,
+                     brief=brief, journal=journal, importkontext=imp, provkontroll=provkontroll,
                      # 13/12: betallänken bara i projektvägen (inte import eller självbygge).
                      betallank=betallank if imp is None and automerge else None)
     historik.update({'steg': utfall['varv'], 'verktyg': utfall.get('verktyg') or {},
@@ -2119,6 +2124,7 @@ def kor_korning(env=None, *, make_client=None, forbered, version):
                                             order['task_id'])
             with tempfile.TemporaryDirectory(prefix='zeus-bygg-') as tmp:
                 res = run_order(order, db=db, vaxel_factory=vaxel_factory, workroot=tmp,
+                                byggkvitto_535=env.get('ZEUS_BYGGKVITTO_535') == '1',
                                 run_id=run_id, forbedom=forbedom, betallank=betallank, **extra)
             if res.get('verifieringsarbete') in ('reservgranskare_saknas', 'provare_saknas'):
                 utfall, orsak, code = 'misslyckad', res['verifieringsarbete'], 1
