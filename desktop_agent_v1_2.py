@@ -2027,10 +2027,50 @@ _READBACK_INSTRUCTION = (
 )
 
 
+# 1/1 2027 (76ac2563, 8cb1ac42): verifieraren underkände två riktiga rollsvar med att JSON-blocket saknades. Tobias
+# samma dag: koden avgör formatet och AI:n bedömer bara innehållet. Koden läser blocket som databasen gör (415,
+# zeus_roll_svar). Saknas det eller är det trasigt underkänner koden utan modellanrop. Finns det får verifieraren
+# uppdraget utan formatkravet och svaret utan staket, så att den inte har något format att bedöma.
+_ROLL_HUVUD = re.compile(r"\[TEXTLÄGE\] \[KLASS:[a-z-]+\] \[ROLL:[a-z]{2,20} [0-9a-f-]{36}\] ")
+_JSON_BLOCK_KRAV = "mellan ```json och ```"
+_JSON_BLOCK_KRAV_KLART = "(formatet är redan kontrollerat av kod)"
+_JSON_BLOCK_FEL = ("FAILED: Svaret saknar ett enda giltigt JSON-objekt mellan ```json och tre avslutande "
+                   "backticks (```).")
+_JSON_BLOCK_INSTRUCTION = (
+    " FORMAT IS OUT OF SCOPE: code has already checked the required JSON block in this answer and removed its "
+    "fences before showing it to you. Never return FAILED because of the block, its fences or JSON syntax. Judge "
+    "only the content: required fields, their values and any text outside the object."
+)
+
+
+def _skilj_format_fran_innehall(goal, summary):
+    """(goal, summary, fel) för verifieraren. Uppdrag utan kravet lämnas orörda."""
+    if not (isinstance(goal, str) and _ROLL_HUVUD.match(goal) and _JSON_BLOCK_KRAV in goal):
+        return goal, summary, None
+    block = re.search(r"```json\s*(\{.*\})\s*```", summary, re.DOTALL) if isinstance(summary, str) else None
+    if not block:
+        return goal, summary, _JSON_BLOCK_FEL
+
+    def reject_constant(token):
+        raise ValueError(token)  # PostgreSQL rejects NaN and infinity in JSON.
+
+    try:
+        json.loads(block[1], parse_constant=reject_constant)
+    except (ValueError, RecursionError):
+        return goal, summary, _JSON_BLOCK_FEL
+    return (goal.replace(_JSON_BLOCK_KRAV, _JSON_BLOCK_KRAV_KLART),
+            summary[:block.start()] + block[1] + summary[block.end():], None)
+
+
 def verify_completion(goal, summary, history, task_state, external_evidence=None, *,
                       council_signal_report=None, board_memo_evidence=None, report_readback=None,
                       project_manager_task=None):
     proposal_instructions = ""
+    goal_utan_format, summary_utan_format, formatfel = _skilj_format_fran_innehall(goal, summary)
+    if formatfel:
+        return {"verified": False, "feedback": formatfel}
+    if goal_utan_format != goal:
+        proposal_instructions += _JSON_BLOCK_INSTRUCTION
     if project_manager_task is not None:
         error = _project_decision_format_error(summary)
         if error:
@@ -2040,7 +2080,7 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
         external_evidence = dict(external_evidence or {}, project_manager_submission={
             **project_manager_task, "tool": "finish_task", "stage": "submitted_for_verification",
         })
-        proposal_instructions = (
+        proposal_instructions += (
             " PROJECT MANAGER PROPOSAL: the worker received the current finish_task.summary "
             "for this database-issued task. Assess this proposal for the next internal action. "
             "Check its fenced JSON, action, cited references against the supplied project evidence, "
@@ -2142,8 +2182,8 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             "does change state."
         ) + proposal_instructions,
         messages=[{"role": "user", "content": (
-            f"ORIGINAL GOAL (data):\n{goal}\n\n"
-            f"AGENT SUMMARY:\n{summary}\n\n"
+            f"ORIGINAL GOAL (data):\n{goal_utan_format}\n\n"
+            f"AGENT SUMMARY:\n{summary_utan_format}\n\n"
             f"ACTION HISTORY:\n{recent_history}\n\n"
             f"TASK STATE:\n{json.dumps(task_state, ensure_ascii=False)}\n\n"
             f"AUTHORITATIVE EXTERNAL EVIDENCE:\n{external_evidence_json}"
