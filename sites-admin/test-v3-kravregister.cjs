@@ -4,30 +4,30 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const las = fil => fs.readFileSync(path.join(__dirname, 'v3/src/js', fil), 'utf8');
-const {lasRegister, html, r2} = vm.runInNewContext([
+const {lasRegister, html, r3} = vm.runInNewContext([
   las('09b-kravregister.js'), las('09c-kravunderlag.js'),
-  '({lasRegister: kbKravregister, html: kbKravregisterHtml, r2: kbKravR2})'
+  '({lasRegister: kbKravregister, html: kbKravregisterHtml, r3: kbKravR3})'
 ].join('\n'));
 let antal = 0;
 function lika(a, b) { assert.deepEqual(a, b); antal++; }
 
-lika(r2.version, 'R2');
-lika(r2.faststallande, null);
-const fore = JSON.stringify(r2);
-const v = lasRegister(r2);
-lika(v.rader.length, 67);
-lika({...v.antal}, {verifierat:0, delprov:35, aterstar:24, okant:5, undantag:2, separat:1});
+lika(r3.version, 'R3');
+lika(r3.faststallande, null);
+const fore = JSON.stringify(r3);
+const v = lasRegister(r3);
+lika(v.rader.length, 105);
+lika({...v.antal}, {verifierat:0, delprov:32, aterstar:27, okant:43, undantag:2, separat:1});
 lika(v.tackning, null);
-lika(new Set(v.rader.map(r => r.detalj)).size, 67);
-lika(html(r2).includes('Täckning: okänd'), true);
-lika(html(r2).includes('#z046'), true);
-lika(html(r2), html(structuredClone(r2)));
-lika(JSON.stringify(r2), fore);
-lika(v.rader.filter(r => r.status === 'okant').map(r => r.id).join(','), 'Z011,Z018,Z034,Z054,Z058');
+lika(new Set(v.rader.map(r => r.detalj)).size, 105);
+lika(html(r3).includes('Täckning: okänd'), true);
+lika(html(r3).includes('#z046'), true);
+lika(html(r3), html(structuredClone(r3)));
+lika(JSON.stringify(r3), fore);
+lika(v.rader.filter(r => r.status === 'okant').map(r => r.id).join(','), 'Z011,Z013,Z018,Z027,Z034,Z051,Z054,Z055,Z058,Z068,Z069,Z070,Z071,Z072,Z073,Z074,Z077,Z078,Z079,Z080,Z081,Z082,Z083,Z084,Z085,Z086,Z087,Z088,Z089,Z090,Z091,Z093,Z094,Z095,Z096,Z097,Z098,Z100,Z101,Z102,Z103,Z104,Z105');
 lika(v.rader.filter(r => r.status === 'undantag').map(r => r.id).join(','), 'Z012,Z047');
-lika(v.rader.every(r => r.detalj.endsWith('/ZEUS-R2.md#'+r.id.toLowerCase())), true);
+lika(v.rader.every(r => r.detalj.endsWith('/ZEUS-R3.md#'+r.id.toLowerCase())), true);
 lika(v.rader.filter(r => r.status === 'undantag').every(r => !!r.belagg), true);
-for (const rad of r2.rader) {
+for (const rad of r3.rader) {
   assert.ok(Object.keys(rad).every(k => ['id','revision','status','beslut'].includes(k)));
 }
 
@@ -79,15 +79,21 @@ const separat = fall(d => {
 });
 lika(lasRegister(separat).tackning, '1 av 2');
 lika(lasRegister(separat).antal.separat, 1);
-lika(lasRegister(r2).rader.find(r => r.id === 'Z046').revision, 2);
-lika(lasRegister(r2).rader.find(r => r.id === 'Z047').status, 'undantag');
-lika(html(r2).includes('Separat mål'), true);
+lika(lasRegister(r3).rader.find(r => r.id === 'Z046').revision, 2);
+lika(lasRegister(r3).rader.find(r => r.id === 'Z047').status, 'undantag');
+lika(html(r3).includes('Separat mål'), true);
 separat.faststallande.nycklar.pop();
 lika(lasRegister(separat).tackning, null);
 separat.rader.at(-1).beslut = null;
 lika(lasRegister(separat), null);
 separat.rader.at(-1).status = 'aterstar';
-const felklassad = structuredClone(r2);
+const felklassad = structuredClone(r3);
 felklassad.rader.find(r => r.id === 'Z046').status = 'aterstar';
 lika(lasRegister(felklassad), null);
+for (const version of ['R2', 'R3', 'R4', 'R99']) {
+  lika(lasRegister({...separat, version}), null);
+}
+for (const [id, status] of Object.entries({
+  Z024:'aterstar', Z026:'aterstar', Z027:'okant', Z055:'okant', Z062:'aterstar', Z064:'delprov'
+})) lika(v.rader.find(r => r.id === id).status, status);
 console.log(antal, 'registerkontroller godkända');
