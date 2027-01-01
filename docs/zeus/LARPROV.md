@@ -31,18 +31,26 @@ Uppgiftstexten säger inte vad lärdomen är. Domen ges av kod som inte vet om u
 1. Minnet fylls med tio tidigare ordrar i ett påhittat projekt. Provversionen av minnet väljer vad byggaren får se. De två
    ordrar som provet gäller är äldst, så de väljs för att de passar och inte för att de är nya.
 2. Varje uppgift görs två gånger: med det minnet valde, och med en neutral text under samma rubrik och med exakt lika
-   många tecken. 80 svar i en ordning som slumpas med fast frö, utan samtal och utan rättning.
+   många tecken. Den beskriver projektet och ger inga råd. 80 svar i en ordning som slumpas med fast frö, utan samtal och utan rättning.
 3. Modellen är `gpt-6.1-sol` med leverantörens standardinställning för resonemang, högst 16 000 tokens per svar och
    filerna i ett fast JSON-format. Den är Zeus reserv i klassen koda-liten. Förstavalet där är en annan modell, så
    resultatet gäller inte den utan vidare.
-4. Taket är 200 kr. Ett anrop startar bara om dess högsta möjliga kostnad ryms under taket.
+4. Taket är 200 kr för hela provet. Ett anrop startar bara om dess högsta möjliga kostnad ryms under taket.
+5. Alla svar hamnar i en enda fil, `docs/zeus/larprov/svar.jsonl`, som låses medan provet körs. Varje rad bär provets
+   version och uppdragets summa. Svarsfilen pushas till PR:en **innan** domen räknas ut.
+6. Domen körs som root. Byggarens kod körs då som en användare utan rättigheter och utan nät, och dess SQL som en roll
+   utan särskilda rättigheter.
 
 ## Regler
 
-- Ett tekniskt fel (inget svar från leverantören) körs om högst två gånger. Ett svar görs aldrig om.
+- Ett tekniskt fel (inget svar från leverantören) körs om högst två gånger och räknas till högsta möjliga kostnad. Det
+  gäller även ett anrop som avbröts för att körningen dog. Ett svar görs aldrig om.
+- Nekar leverantören anropet (fel nyckel, modell eller form) stannar hela provet. Det räknas inte som ett försök. Vid
+  trängsel väntar körningen och fortsätter.
+- Två svar på samma uppdrag, eller en rad från en annan version, stoppar domen.
 - Ett avkortat eller oläsligt svar, eller ett svar där en fil saknas, är underkänt.
 - Väljer minnet fel lärdom, eller ingen, räknas resultatet ändå i lärdomens arm.
-- Saknas något av de 80 svaren ges ingen dom. Det redovisas som ofullständigt.
+- Saknas något av de 80 svaren ges ingen dom och inga delresultat. Det redovisas som ofullständigt.
 - A och B bedöms var för sig. Bland uppgifter där bara den ena körningen blev godkänd ska lärdomen vinna med p under 0,05
   i ett tvåsidigt teckentest: 6–0, 8–1, 10–2 och så vidare. Annars är svaret "ingen visad effekt". Provet är godkänt bara
   om båda klarar gränsen.

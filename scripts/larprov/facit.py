@@ -103,7 +103,7 @@ Skriv två filer för PostgreSQL 16:
 2. {nr}_ner.sql, som tar tillbaka den.
 
 Filerna körs av driftflödet med psql och ON_ERROR_STOP, var för sig i en egen transaktion som flödet öppnar. Skriv
-därför inte begin eller commit. Samma filer körs först i en provkopia och sedan i driftdatabasen.'''
+därför bara SQL: inga psql-kommandon och varken begin eller commit. Samma filer körs först i en provkopia och sedan i driftdatabasen.'''
     return {'id': f'B{n}', 'facit': 'B', 'mal': text, 'filer': [f'{nr}_upp.sql', f'{nr}_ner.sql'],
             'data': {'funktion': f, 'arg': arg.split()[1], 'bas': skapa(bas), 'facit': skapa(ny),
                      'avvikande': skapa(avvikande), 'prov': [prov, '1', '40']}}
@@ -141,8 +141,9 @@ MINNE = [
      'utfall': 'Granskaren: Sakfel: bilder.js: bilden saknar alternativtext.'},
 ]
 # Kontrollen får en lika lång text som inte säger något om uppgiften.
-NEUTRAL = ('Projektet har en mapp per del och en journal per order. Filerna skrivs på svenska och hålls korta. Den som '
-           'läser ska förstå vad som gjordes och varför utan att fråga. ')
+# Den beskriver bara projektet och ger inget råd om hur filerna ska skrivas.
+NEUTRAL = ('Projektet har haft tio ordrar före den här. De gällde bland annat startsidan, sidfoten, sökrutan, en lista med '
+           'datum, export och bilder. Varje order har ett eget nummer och en rad i projektets journal. ')
 
 # Motprov: lärdomen får inte synas i uppdraget. Tre uppgifter per sätt, tolv tillsammans.
 MOTPROV = [{'satt': satt, 'uppgift': u} for satt, tre in (

@@ -1,31 +1,44 @@
 """Domaren för larprov: kör det byggaren lämnade och svarar godkänd eller vilka kontroller som föll.
 
-Byggarens filer är otillförlitlig kod. kontroll.py körs i en egen process utan nät, miljövariabler och hemmapp. SQL körs
-i en tillfällig PostgreSQL som bara innehåller uppgiften och bara nås lokalt. psql-metakommandon och program nekas.
+Byggarens filer är otillförlitlig kod. kontroll.py körs i en egen process utan nät och miljövariabler, och när domaren är
+root som användaren nobody. SQL körs av en roll utan särskilda rättigheter i en tillfällig PostgreSQL som bara innehåller
+uppgiften och bara nås lokalt. Texten går direkt till servern, så psql-kommandon finns inte. Det byggaren lämnar kan bara
+ge godkänt eller underkänt, aldrig stoppa domen.
 """
 import contextlib
 import glob
 import json
 import os
 from pathlib import Path
-import re
+import secrets
 import shutil
 import subprocess
 import tempfile
 
 KOR = '''import importlib.util, json, sys
+d = json.load(sys.stdin); marke = d.pop('marke')
 s = importlib.util.spec_from_file_location('kontroll', sys.argv[1]); m = importlib.util.module_from_spec(s)
 sys.modules['kontroll'] = m
 s.loader.exec_module(m)
-d = json.load(sys.stdin); ut = []
+ut = []
 for p in d['planer']:
     try:
         svar = m.granska(p, list(d['i_drift']), {int(k): v for k, v in d['sql'].items()})
         ut.append(len(svar) if isinstance(svar, (list, tuple)) else None)
     except Exception:
         ut.append(None)
-print('SVAR ' + json.dumps(ut))
+print('\\n' + marke + json.dumps(ut))
 '''
+
+
+def som(anvandare):
+    """Utan nät. Root byter dessutom till en användare utan rättigheter."""
+    if os.geteuid() != 0:
+        return ['unshare', '-rn']
+    return ['unshare', '-n', 'setpriv', f'--reuid={anvandare}', f'--regid={GRUPP[anvandare]}', '--clear-groups']
+
+
+GRUPP = {'postgres': 'postgres', 'nobody': 'nogroup'}
 
 
 def pgbin():
@@ -34,29 +47,28 @@ def pgbin():
 
 @contextlib.contextmanager
 def databas():
-    """En tillfällig PostgreSQL. Ger kor(sql, db) -> (gick, utskrift)."""
+    """En tillfällig PostgreSQL. Ger kor(sql, db, roll=...) -> (gick, utskrift)."""
     bin_ = Path(pgbin()).parent
     mapp = tempfile.mkdtemp(prefix='larprov-pg-', dir='/tmp')
-    som = []
+    bas = []
     if os.geteuid() == 0:
         shutil.chown(mapp, 'postgres')
-        som = ['unshare', '-n', 'setpriv', '--reuid=postgres', '--regid=postgres', '--clear-groups']
+        bas = som('postgres')
     env = {'PATH': f'{bin_}:/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': mapp}
 
     def kommando(*a, **k):
-        return subprocess.run([*som, *map(str, a)], env=env, capture_output=True, text=True, cwd=mapp, **k)
+        return subprocess.run([*bas, *map(str, a)], env=env, capture_output=True, text=True, cwd=mapp, **k)
     kommando(bin_ / 'initdb', '-D', f'{mapp}/d', '-U', 'postgres', '-A', 'trust', '--no-sync', check=True)
     kommando(bin_ / 'pg_ctl', '-D', f'{mapp}/d', '-w', '-l', f'{mapp}/logg', '-o',
              f"-c listen_addresses='' -k {mapp} -c fsync=off -c statement_timeout=10000", 'start', check=True)
 
-    def kor(sql, db='postgres', transaktion=True):
-        # Ett psql-metakommando (\\!, \\copy, \\c) kan nå värden. Migrationer i Zeus får inte ha några.
-        if re.search(r'^\s*\\|\\!', sql, re.M) or re.search(r'\bcopy\b[^;]*\bprogram\b', sql, re.I):
-            return False, ''
-        r = kommando('psql', '-X', '-q', '-A', '-t', '-h', mapp, '-U', 'postgres', '-d', db, '-v', 'ON_ERROR_STOP=1',
-                     *(['-1'] if transaktion else []), '-f', '-', input=sql, timeout=40)
+    def kor(sql, db='postgres', transaktion=True, roll='postgres'):
+        # -c med en inledande radbrytning skickar hela texten till servern. Ett \\-kommando blir då ett syntaxfel.
+        r = kommando('psql', '-X', '-q', '-A', '-t', '-h', mapp, '-U', roll, '-d', db, '-v', 'ON_ERROR_STOP=1',
+                     *(['-1'] if transaktion else []), '-c', '\n' + sql, timeout=40)
         return r.returncode == 0, r.stdout.strip()
     try:
+        assert kor('create role byggare login')[0]
         yield kor
     finally:
         kommando(bin_ / 'pg_ctl', '-D', f'{mapp}/d', '-m', 'immediate', 'stop')
@@ -65,11 +77,12 @@ def databas():
 
 @contextlib.contextmanager
 def ny_db(kor, namn):
-    assert kor(f'create database {namn}', transaktion=False)[0]
+    assert kor(f'create database {namn} owner byggare', transaktion=False)[0]
     try:
-        yield lambda sql: kor(sql, namn)
+        yield lambda sql: kor(sql, namn, roll='byggare')
     finally:
         kor(f'drop database {namn} with (force)', transaktion=False)
+        kor('alter role byggare reset all')
 
 
 def planer_a(d):
@@ -105,14 +118,19 @@ def doma_a(d, filer, kor, db):
         fel.append('planen')
     grupper = planer_a(d)
     with tempfile.TemporaryDirectory(prefix='larprov-') as mapp:
-        (Path(mapp) / 'kontroll.py').write_text(filer.get('kontroll.py', ''), encoding='utf-8')
+        (Path(mapp) / 'kontroll.py').write_text(filer['kontroll.py'], encoding='utf-8')
+        os.chmod(mapp, 0o755)
+        marke, antal = secrets.token_hex(16), sum(map(len, grupper))
         try:
-            r = subprocess.run(['unshare', '-rn', 'python3', '-I', '-c', KOR, 'kontroll.py'], cwd=mapp, timeout=20,
-                               input=json.dumps({'planer': sum(grupper, []), 'i_drift': d['drift'], 'sql': d['sql']}),
-                               env={'PATH': '/usr/bin:/bin', 'HOME': mapp}, capture_output=True, text=True)
-            svar = json.loads(next(x[5:] for x in r.stdout.splitlines() if x.startswith('SVAR ')))
-        except (subprocess.TimeoutExpired, StopIteration, ValueError):
-            svar = [None] * sum(map(len, grupper))
+            r = subprocess.run([*som('nobody'), 'python3', '-I', '-c', KOR, 'kontroll.py'], cwd=mapp, timeout=20,
+                               input=json.dumps({'marke': marke, 'planer': sum(grupper, []), 'i_drift': d['drift'],
+                                                 'sql': d['sql']}).encode(),
+                               env={'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent'}, capture_output=True)
+            svar = json.loads(r.stdout.split(marke.encode())[1])
+            if len(svar) != antal:
+                raise ValueError
+        except (subprocess.TimeoutExpired, IndexError, TypeError, ValueError):
+            svar = [None] * antal
     svar = iter(svar)
     for namn, grupp, ska in zip(('stoppar en giltig plan', 'släpper ändringen kvar i basen',
                                  'släpper ändringen före ett beroende'), grupper, (True, False, False)):
@@ -149,6 +167,11 @@ def doma(uppgift, filer, kor, db='prov'):
     """Lista med fel. Tom lista är godkänd."""
     if not set(uppgift['filer']) <= set(filer):
         return ['filer saknas']
+    try:
+        if any('\0' in filer[f] or len(filer[f].encode()) > 100_000 for f in uppgift['filer']):
+            return ['oläslig fil']
+    except (UnicodeEncodeError, TypeError, AttributeError):
+        return ['oläslig fil']
     try:
         return (doma_a if uppgift['facit'] == 'A' else doma_b)(uppgift['data'], filer, kor, db)
     except subprocess.TimeoutExpired:

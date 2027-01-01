@@ -1,13 +1,16 @@
 """Simuleringen av Zeus lärande, fas 1 (#1243). Reglerna står i docs/zeus/LARPROV.md och är låsta före första körningen.
 
   python3 -m scripts.larprov.kor motprov
-  python3 -m scripts.larprov.kor modell --ut svar.jsonl     80 anrop, högst TAK_SEK
-  python3 -m scripts.larprov.kor dom --ut svar.jsonl        domen, utan modell
+  python3 -m scripts.larprov.kor modell      80 svar till FIL, högst TAK_SEK
+  python3 -m scripts.larprov.kor dom         domen, utan modell
 
-svar.jsonl har en rad per avslutat anrop. En avbruten körning fortsätter där den slutade och gör aldrig om ett svar.
+FIL är provets enda svarsfil. Varje anrop ger en startrad med högsta kostnad och sedan en rad med svaret eller felet. En
+avbruten körning fortsätter där den slutade. Ett anrop utan slutrad räknas som ett försök till högsta kostnad.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
+import hashlib
 import json
 from math import comb
 import os
@@ -27,6 +30,7 @@ MAX_UT = 16000                   # tokens i svaret, resonemanget inräknat
 TAK_SEK = 200
 FORSOK = 3                       # ett anrop och högst två omkörningar vid tekniskt fel
 FRO = 20270101
+FIL = Path(__file__).resolve().parents[2] / 'docs/zeus/larprov/svar.jsonl'
 PROJEKT, ANNAT = (uuid.uuid5(uuid.NAMESPACE_URL, f'larprov/{x}') for x in ('projekt', 'annat'))
 
 SYSTEM = ('Du bygger en del i ett programvaruprojekt. Gör det som ordern säger och inget annat. '
@@ -134,42 +138,86 @@ def varst(text):
     return (len(text) + 2000) * SEK_IN + MAX_UT * SEK_UT        # högst en token per tecken
 
 
-def kor_modell(lista, fil, anrop=anropa, vanta=20):
-    """Gör de anrop som saknas. Ett anrop startar bara om dess högsta möjliga kostnad ryms under taket."""
-    rader = las(fil)
-    klara = {(r['uppgift'], r['arm']) for r in rader if 'text' in r}
-    las_, kostnad, bundet = threading.Lock(), [sum(r['sek'] for r in rader)], [0.0]
-
-    def en(post):
-        uid, arm, text = post
-        gjorda = sum((r['uppgift'], r['arm']) == (uid, arm) for r in rader)
-        for nr in range(gjorda, FORSOK):
-            time.sleep(vanta * nr)
-            with las_:
-                if kostnad[0] + bundet[0] + varst(text) > TAK_SEK:
-                    return
-                bundet[0] += varst(text)
-            try:
-                s = anrop(text)
-                rad = s | {'sek': s['in'] * SEK_IN + s['ut'] * SEK_UT}
-            except urllib.error.HTTPError as e:                  # nekat anrop, inget svar och ingen kostnad
-                rad = {'tekniskt_fel': f'HTTP {e.code}', 'sek': 0}
-            except (OSError, ValueError, KeyError, IndexError, TypeError) as e:   # kan ha kostat: räkna det högsta
-                rad = {'tekniskt_fel': type(e).__name__, 'sek': varst(text)}
-            with las_:
-                bundet[0] -= varst(text)
-                kostnad[0] += rad['sek']
-                with open(fil, 'a', encoding='utf-8') as f:
-                    f.write(json.dumps({'uppgift': uid, 'arm': arm} | rad, ensure_ascii=False) + '\n')
-            if 'text' in rad:
-                return
-    with ThreadPoolExecutor(8) as pool:
-        list(pool.map(en, [p for p in lista if p[:2] not in klara]))
-    return kostnad[0]
+def version():
+    """Summan av allt som är låst. Den står i varje rad, så svar från olika versioner kan inte blandas."""
+    mapp = Path(__file__).parent
+    delar = [facit.summa()] + [hashlib.sha256((mapp / f).read_bytes()).hexdigest() for f in ('domare.py', 'kor.py', 'minne.sql')]
+    return hashlib.sha256(' '.join(delar).encode()).hexdigest()
 
 
 def las(fil):
-    return [json.loads(x) for x in Path(fil).read_text(encoding='utf-8').splitlines()] if Path(fil).exists() else []
+    """{anrop: rad}, där raden är startraden följd av slutraden. Fel version, dubbla svar eller trasig rad stoppar."""
+    anrop = {}
+    for x in Path(fil).read_text(encoding='utf-8').splitlines() if Path(fil).exists() else []:
+        r = json.loads(x)
+        if r['version'] != version():
+            raise SystemExit('svarsfilen hör till en annan version av provet')
+        if ('start' in r) == (r['anrop'] in anrop) or 'klar' in anrop.get(r['anrop'], {}):
+            raise SystemExit('svarsfilen har en rad för mycket')
+        anrop[r['anrop']] = anrop.get(r['anrop'], {}) | r
+    svar = [(r['uppgift'], r['arm']) for r in anrop.values() if 'text' in r]
+    if len(svar) != len(set(svar)):
+        raise SystemExit('svarsfilen har två svar på samma uppdrag')
+    return anrop
+
+
+def kor_modell(lista, fil, anrop=anropa, vanta=20):
+    """Gör de anrop som saknas. Ett anrop startar bara om dess högsta möjliga kostnad ryms under taket."""
+    Path(fil).parent.mkdir(parents=True, exist_ok=True)
+    with open(fil, 'a', encoding='utf-8') as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise SystemExit('en annan körning pågår') from None
+        return _kor(lista, las(fil), f, anrop, vanta)
+
+
+def _kor(lista, rader, f, anrop, vanta):
+    mutex, stopp, v = threading.Lock(), threading.Event(), version()
+
+    def skriv(aid, rad):
+        rader[aid] = rader.get(aid, {}) | rad
+        f.write(json.dumps({'version': v, 'anrop': aid} | rad, ensure_ascii=False) + '\n')
+        f.flush()
+        os.fsync(f.fileno())
+
+    def en(post):
+        uid, arm, text = post
+        trangsel = 0
+        while not stopp.is_set():
+            with mutex:
+                egna = [r for r in rader.values() if (r['uppgift'], r['arm']) == (uid, arm)]
+                raknas = sum(not r.get('nekat') for r in egna)
+                if any('text' in r for r in egna) or raknas >= FORSOK or kostnad(rader) + varst(text) > TAK_SEK:
+                    return
+                aid = f'{uid} {arm} {len(egna) + 1}'
+                skriv(aid, {'start': True, 'uppgift': uid, 'arm': arm, 'sek': varst(text),
+                            'uppdrag': hashlib.sha256(text.encode()).hexdigest()})
+            try:
+                s = anrop(text)
+                rad = s | {'sek': s['in'] * SEK_IN + s['ut'] * SEK_UT}
+            except urllib.error.HTTPError as e:
+                # 4xx är ett nekat anrop: inget svar, ingen kostnad och inget försök. Allt annat kan ha kostat.
+                rad = {'tekniskt_fel': f'HTTP {e.code}'} | ({'nekat': True, 'sek': 0} if 400 <= e.code < 500 else {})
+            except Exception as e:  # noqa: BLE001  (ett avbrutet svar får aldrig försvinna ur räkningen)
+                rad = {'tekniskt_fel': type(e).__name__}
+            with mutex:
+                skriv(aid, {'klar': True} | rad)
+            if rad.get('nekat'):
+                trangsel += 1
+                # Fel nyckel, modell eller uppdrag blir inte bättre av fler anrop. Trängsel (429) kan släppa.
+                if rad['tekniskt_fel'] != 'HTTP 429' or trangsel > 5:
+                    stopp.set()
+                    return
+            if 'text' not in rad:
+                stopp.wait(vanta * 2 ** trangsel)
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(en, lista))
+    return kostnad(rader), stopp.is_set()
+
+
+def kostnad(rader):
+    return sum(r['sek'] for r in rader.values())
 
 
 def filer(rad):
@@ -189,22 +237,23 @@ def tecken(vinst, forlust):
 
 
 def dom(rader, motprov_, doma):
-    svar = {(r['uppgift'], r['arm']): r for r in rader if 'text' in r}
+    svar = {(r['uppgift'], r['arm']): r for r in rader.values() if 'text' in r}
     alla = facit.uppgifter()
-    fel = {(u['id'], arm): doma(u, filer(svar[u['id'], arm])) for u in alla for arm in ('lardom', 'neutral')
-           if (u['id'], arm) in svar}
-    ut = {'kostnad_sek': round(sum(r['sek'] for r in rader), 2), 'svar': len(svar),
-          'tekniska_fel': sum('text' not in r for r in rader), 'motprov_ratt': sum(x[2] for x in motprov_),
-          'fel': {' '.join(k): v for k, v in sorted(fel.items()) if v}}
+    ut = {'kostnad_sek': round(kostnad(rader), 2), 'svar': len(svar),
+          'tekniska_fel': sum('text' not in r for r in rader.values()), 'motprov_ratt': sum(x[2] for x in motprov_),
+          'modell': sorted({r['modell'] for r in svar.values()})}
+    if set(svar) != {(u['id'], arm) for u in alla for arm in ('lardom', 'neutral')}:
+        return ut | {'resultat': 'ofullständigt, ingen dom'}
+    fel = {(u['id'], arm): doma(u, filer(svar[u['id'], arm])) for u in alla for arm in ('lardom', 'neutral')}
+    ut['fel'] = {' '.join(k): v for k, v in sorted(fel.items()) if v}
     for f in 'AB':
         ids = [u['id'] for u in alla if u['facit'] == f]
-        ok = {arm: {i for i in ids if fel.get((i, arm)) == []} for arm in ('lardom', 'neutral')}
+        ok = {arm: {i for i in ids if not fel[i, arm]} for arm in ('lardom', 'neutral')}
         vinst, forlust = len(ok['lardom'] - ok['neutral']), len(ok['neutral'] - ok['lardom'])
         p = tecken(vinst, forlust)
         ut[f] = {'med lärdom': len(ok['lardom']), 'utan': len(ok['neutral']), 'vinst': vinst, 'förlust': forlust,
                  'p': round(p, 4), 'effekt': vinst > forlust and p < .05}
-    hel = len(svar) == 2 * len(alla)
-    ut['resultat'] = ('ofullständigt, ingen dom' if not hel else 'motproven föll' if ut['motprov_ratt'] != len(motprov_)
+    ut['resultat'] = ('motproven föll' if ut['motprov_ratt'] != len(motprov_)
                       else 'godkänt' if ut['A']['effekt'] and ut['B']['effekt'] else 'ingen visad effekt i båda')
     return ut
 
@@ -212,19 +261,23 @@ def dom(rader, motprov_, doma):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('steg', choices=['motprov', 'modell', 'dom'])
-    p.add_argument('--ut', default='svar.jsonl')
-    a = p.parse_args()
+    steg = p.parse_args().steg
+    if steg == 'dom' and os.geteuid() != 0:
+        raise SystemExit('domen körs som root, så att byggarens kod kan köras som en användare utan rättigheter')
     with domare.databas() as kor:
         if not (kor('create database minne', transaktion=False)[0] and kor(minnet(), 'minne')[0]):
             raise SystemExit('minnet gick inte att skapa')
         m = motprov(kor, 'minne')
-        if a.steg == 'modell':
-            if not all(x[2] for x in m):
-                raise SystemExit('motproven föll, inga modellanrop görs')
-            print(f"{kor_modell(korningar(kor, 'minne'), a.ut):.2f} kr")
+        if steg == 'motprov':
+            print(json.dumps(m, ensure_ascii=False, indent=1))
+        elif steg == 'dom':
+            print(json.dumps({'svarsfil_sha256': hashlib.sha256(FIL.read_bytes()).hexdigest(), 'version': version()}
+                             | dom(las(FIL), m, lambda u, f: domare.doma(u, f, kor)), ensure_ascii=False, indent=1))
+        elif all(x[2] for x in m):
+            sek, stopp = kor_modell(korningar(kor, 'minne'), FIL)
+            print(f"{sek:.2f} kr" + (', stoppad: leverantören nekar anropen' if stopp else ''))
         else:
-            print(json.dumps(m if a.steg == 'motprov' else dom(las(a.ut), m, lambda u, f: domare.doma(u, f, kor)),
-                             ensure_ascii=False, indent=1))
+            raise SystemExit('motproven föll, inga modellanrop görs')
 
 
 if __name__ == '__main__':

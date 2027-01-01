@@ -1,18 +1,21 @@
 """Facit och domare för simuleringen av Zeus lärande (docs/zeus/LARPROV.md)."""
 import hashlib
+import http.client
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 
 from scripts.larprov import domare, facit, kor
 
-LAST = '91c4fdda37163f8805ca2ac259203be31ea5c7ee16914730b3a2a72d5d45ca9b'
+LAST = '85c753771dff6989a6448921096e3088588a561d27f9646bffd2de7791ed24b3'
 LASTA_FILER = {
-    'domare.py': '49936e58b02cfcfaba3dca25445ace0217a904a83618b43b4d17731a1b17532c',
-    'kor.py': 'a2c539b478559b293eb1a418ce4ca0fca029b4d449272c221187aa48aad1f392',
+    'domare.py': '1b7b916103edbb68689241dd70943c469c3510ab4e385ae135ba377e1eec1f20',
+    'kor.py': 'f100e9b59caf2e30a3ebd4cbf7e238f7af4b3fa403b3b757b959a02eb54ab063',
     'minne.sql': '1192d8728142c9565fb0b471effa774d8a9b83c1596dda00988eaa93b9b7a950',
 }
 
@@ -88,24 +91,81 @@ class Protokoll(unittest.TestCase):
         self.addCleanup(mapp.cleanup)
         self.fil = Path(mapp.name) / 'svar.jsonl'
 
+    def kor(self, lista, anrop):
+        return kor.kor_modell(lista, self.fil, anrop, vanta=0)
+
+    def rader(self):
+        return list(kor.las(self.fil).values())
+
     def test_tekniskt_fel_tva_omkorningar_och_svar_gors_aldrig_om(self):
         anrop = []
+        for fel in (TimeoutError(), http.client.IncompleteRead(b''), AttributeError(),
+                    urllib.error.HTTPError('', 503, '', {}, None)):
+            anrop.clear()
+            uid = type(fel).__name__
 
-        def faller(text):
-            anrop.append(text)
-            raise TimeoutError
+            def faller(text, fel=fel):
+                anrop.append(text)
+                raise fel
+            for _ in range(2):
+                self.kor([(uid, 'lardom', 'x')], faller)
+            self.assertEqual(len(anrop), 3, uid)
+            self.assertTrue(all(r['sek'] == kor.varst('x') for r in self.rader()))   # kan ha kostat
+        anrop.clear()
         for _ in range(2):
-            kor.kor_modell([('A1', 'lardom', 'x')], self.fil, faller, vanta=0)
-        self.assertEqual(len(anrop), 3)
-        for _ in range(2):
-            kor.kor_modell([('A2', 'lardom', 'y')], self.fil, lambda t: anrop.append(t) or svar(), vanta=0)
-        self.assertEqual(anrop, ['x', 'x', 'x', 'y'])
+            self.kor([('A2', 'lardom', 'y')], lambda t: anrop.append(t) or svar())
+        self.assertEqual(anrop, ['y'])
+
+    def test_nekat_anrop_stoppar_allt_utan_att_rakna_forsok(self):
+        def nekar(text):
+            raise urllib.error.HTTPError('', 401, '', {}, None)
+        for _ in range(4):
+            sek, stoppad = self.kor([('A1', 'lardom', 'x'), ('A2', 'lardom', 'x')], nekar)
+            self.assertEqual((sek, stoppad), (0, True))
+        self.assertFalse(self.kor([('A1', 'lardom', 'x')], lambda t: svar())[1])
+        self.assertEqual(sum('text' in r for r in self.rader()), 1)
+
+    def test_trangsel_vantar_och_fortsatter(self):
+        kvar = [1, 1, 1, 1]
+
+        def trangt(text):
+            if kvar:
+                kvar.pop()
+                raise urllib.error.HTTPError('', 429, '', {}, None)
+            return svar()
+        self.assertFalse(self.kor([('A1', 'lardom', 'x')], trangt)[1])
+        self.assertEqual(sum('text' in r for r in self.rader()), 1)
+
+    def test_avbruten_process_raknas_som_forsok_till_hogsta_kostnad(self):
+        self.kor([('A1', 'lardom', 'x')], lambda t: svar())
+        start = self.fil.read_text().splitlines()[0]
+        self.fil.write_text(start + '\n')
+        self.assertEqual(kor.kostnad(kor.las(self.fil)), kor.varst('x'))
+        self.kor([('A1', 'lardom', 'x')], lambda t: svar())
+        self.assertEqual(len(self.rader()), 2)
+
+    def test_dubbla_svar_fel_version_och_samtidig_korning_stoppar(self):
+        self.kor([('A1', 'lardom', 'x')], lambda t: svar())
+        text = self.fil.read_text()
+        for innehall, fel in ((text + text.replace('lardom 1', 'lardom 2'), 'två svar'), (text + text, 'för mycket'),
+                              (text.replace(kor.version(), 'x'), 'annan version')):
+            self.fil.write_text(innehall)
+            with self.assertRaisesRegex(SystemExit, fel):
+                kor.las(self.fil)
+        self.fil.write_text('')
+
+        def under(t):
+            with self.assertRaisesRegex(SystemExit, 'pågår'):
+                self.kor([], None)
+            return svar()
+        self.kor([('A1', 'lardom', 'x')], under)
+        self.assertEqual(sum('text' in r for r in self.rader()), 1)
 
     def test_taket_halls_aven_nar_svaren_ar_som_dyrast(self):
         dyrt = svar() | {'in': 2000, 'ut': kor.MAX_UT}
         lista = [(f'A{n}', 'lardom', 'x') for n in range(300)]
-        self.assertLessEqual(kor.kor_modell(lista, self.fil, lambda t: dyrt, vanta=0), kor.TAK_SEK)
-        self.assertLess(len(kor.las(self.fil)), 300)
+        self.assertLessEqual(self.kor(lista, lambda t: dyrt)[0], kor.TAK_SEK)
+        self.assertLess(len(self.rader()), 300)
 
     def test_avkortat_och_olasligt_svar_ger_inga_filer(self):
         self.assertEqual(kor.filer(svar({'a': 'b'})), {'a': 'b'})
@@ -124,12 +184,16 @@ class Protokoll(unittest.TestCase):
 
         def doma(u, filer):
             return [] if filer else ['fel']
-        self.assertEqual(kor.dom(rader, prov, doma)['resultat'], 'godkänt')
-        self.assertEqual(kor.dom(rader[1:], prov, doma)['resultat'], 'ofullständigt, ingen dom')
-        self.assertEqual(kor.dom(rader, [('x', 'A1', False)], doma)['resultat'], 'motproven föll')
-        self.assertEqual(kor.dom(rader, prov, lambda u, f: [])['resultat'], 'ingen visad effekt i båda')
+
+        def dom(rader, prov, doma):
+            return kor.dom(dict(enumerate(rader)), prov, doma)
+        self.assertEqual(dom(rader, prov, doma)['resultat'], 'godkänt')
+        self.assertEqual(dom(rader[1:], prov, doma)['resultat'], 'ofullständigt, ingen dom')
+        self.assertNotIn('A', dom(rader[1:], prov, doma))
+        self.assertEqual(dom(rader, [('x', 'A1', False)], doma)['resultat'], 'motproven föll')
+        self.assertEqual(dom(rader, prov, lambda u, f: [])['resultat'], 'ingen visad effekt i båda')
         bara_a = [r | ({} if r['uppgift'][0] == 'A' else svar()) for r in rader]
-        self.assertEqual(kor.dom(bara_a, prov, doma)['resultat'], 'ingen visad effekt i båda')
+        self.assertEqual(dom(bara_a, prov, doma)['resultat'], 'ingen visad effekt i båda')
 
 
 def kan_isolera():
@@ -212,9 +276,42 @@ class Domare(unittest.TestCase):
                              ['stoppar en giltig plan', 'släpper ändringen före ett beroende'])
             self.assertEqual(self.doma(u, losning_a(u['data'], klass + KONTROLL.replace('import re', 'import re', 1))), [])
 
-    def test_sql_nar_inte_vardens_skal(self):
-        for sql in ('\\! id', 'select 1; \\! id', "copy (select 1) to program 'id'"):
-            self.assertEqual(self.kor(sql), (False, ''), sql)
+    def test_byggarens_sql_nar_inte_vardens_skal(self):
+        gomd = "do $$ begin execute 'copy (select 1) to pro' || 'gram ''id'''; end $$"
+        with domare.ny_db(self.kor, 'skal') as k:
+            for sql in ('\\! id', 'select 1; \\! id', 'select 1 \\g |id', "copy (select 1) to program 'id'",
+                        "copy (select 1) to /* ; */ program 'id'", gomd, "copy (select 1) to '/tmp/x'",
+                        'set role postgres'):
+                self.assertFalse(k(sql)[0], sql)
+            self.assertEqual(k("select regexp_replace('a  b', '\\s+', '_')"), (True, 'a_b'))
+
+    @unittest.skipUnless(os.geteuid() == 0, 'bara root kan byta användare')
+    def test_kontrollen_kor_utan_rattigheter(self):
+        u = self.alla['A1']
+        with tempfile.TemporaryDirectory() as mapp:
+            os.chmod(mapp, 0o755)
+            kod = KONTROLL + f'''
+import os
+assert os.getuid() == 65534
+for vag in ({mapp!r}, '.'):
+    try: open(vag + '/x', 'w')
+    except OSError: continue
+    raise SystemExit
+'''
+            self.assertEqual(self.doma(u, losning_a(u['data'], kod)), [])
+
+    def test_udda_filer_underkanns_utan_krasch(self):
+        for bokstav in 'AB':
+            u = self.alla[bokstav + '1']
+            ratt = losning_a(u['data']) if bokstav == 'A' else losning_b(u)
+            for skrap in ('\ud83d', 'a\0b', 'x' * 100_001, None):
+                self.assertEqual(self.doma(u, ratt | {u['filer'][1]: skrap}), ['oläslig fil'])
+        u = self.alla['A1']
+        for kod in ('print("SVAR []")', 'print("SVAR [0,0,0,0,1,1,1,1,1,1]"); raise SystemExit',
+                    'import sys; sys.stdout.buffer.write(b"\\xff")'):
+            self.assertEqual(len(self.doma(u, losning_a(u['data'], kod))), 3, kod)
+        for plan in ('[]', 'null', '{"kandidat": 1, "bas": 3, "ordning": [' + '9' * 5000 + ']}'):
+            self.assertIn('planen', self.doma(u, losning_a(u['data']) | {'plan.json': plan}))
 
     def test_b_utan_vakt_och_fel_aterstallning(self):
         for n in range(1, 5):
