@@ -1,0 +1,15 @@
+{
+  "pr": null,
+  "id": "codex-utkast-etikettgrind",
+  "vad": "Undanta utkast från etikettlarmet och behåll uppföljning efter 24 timmar",
+  "kedjesteg": "K4, uppföljning av PR enligt #1243/8287047804",
+  "byggare": "codex",
+  "granskare": "claude",
+  "reserv": "claude",
+  "lage": "På egen gren för granskning",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-utkast-etikettgrind.json, scripts/inget_fastnar.py, tests/test_inget_fastnar.py",
+  "klart": "Utkast, redo och 24 timmar lokalt verifierade samt överlämnat till Claude.",
+  "beroenden": "Ingen delad provkö.",
+  "kraver_tobias": "Ingen merge eller drift ingår.",
+  "gren": "codex/utkast-etikettgrind"
+}
