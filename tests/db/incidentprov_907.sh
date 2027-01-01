@@ -62,7 +62,7 @@ for m in 343_rokprov_natt 356_plan_omforsok 365_rokprov_inlamning_sha; do
   grep -q "^supabase/migrations/$m.sql\$" "$TMP/ordning" || fel "basen saknar $m"
 done
 while read -r f; do
-  case "$f" in */518_insamling.sql|*/519_nattprov.sql) continue ;; esac
+  case "$f" in */522_budgetvakt.sql|*/518_insamling.sql|*/519_nattprov.sql) continue ;; esac
   # 474 ligger redan i basen. Behåll ordinarie kedja med 456 och pröva
   # också 464 utan 456 både före och efter 472–473 i en kastbar kopia.
   case "$f" in
@@ -152,6 +152,8 @@ $Q -d "$DB" -f "$DIR/provarstopp_523.sql" || fel "Provarens stopp 523"
 mig "$DB" "$REPO"/supabase/migrations/523_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '523 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/planerarens_krav_524.sql" || fel "Planerarens krav 524"
 mig "$DB" "$REPO"/supabase/migrations/524_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '524 gick inte att köra i basen'; }
+$Q -d "$DB" -f "$DIR/budgetvakt_522.sql" || fel "Budgetvakt 522"
+$Q -d "$DB" -f "$DIR/utfallsvakt_529.sql" || fel "Utfallsvakt 529"
 $Q -d "$DB" -f "$DIR/planja_bara_agaren_527.sql" || fel "Plan-ja bara av ägaren 527"
 mig "$DB" "$REPO"/supabase/migrations/527_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '527 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/nattprov_519.sql" || fel "Nattprov 519"

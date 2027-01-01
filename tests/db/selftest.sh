@@ -633,6 +633,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "456_projektlardomar.sql" ]; then continue; fi
   if [ "$(basename "$f")" = "516_planeringsrad.sql" ]; then continue; fi  # X7 efter 506 och 510
   if [ "$(basename "$f")" = "518_insamling.sql" ]; then continue; fi  # X7 efter 516
+  if [ "$(basename "$f")" = "522_budgetvakt.sql" ]; then continue; fi  # X7
   if [ "$(basename "$f")" = "519_nattprov.sql" ]; then continue; fi  # X7 efter 513
   if [ "$(basename "$f")" = "533_granskat_racker.sql" ]; then continue; fi  # X7 efter 518
   if [ "$(basename "$f")" = "520_planering_med_fable.sql" ]; then continue; fi  # X7: kräver 363 och 428
@@ -870,6 +871,7 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 375 (roll-loggen) lägger triggrar på 343:s zeus_rokprov, som bara finns i kastbara kopior och i driftlika baser; den
   # prövas sist, på en egen driftlik bas i driftens ordning, med nattpasset för alla sviter före och efter
   # (tests/db/rollogg_375.sh).
+  if [ "$(basename "$f")" = "529_utfallsvakt.sql" ]; then continue; fi  # Kräver 343 och 375 i X7
   if [ "$(basename "$f")" = "375_rollhandelse.sql" ]; then m375="$f"; continue; fi
   # 388 (G0: intaget och statusen) ersätter 357:s zeus_steg_auto_max och tre självtester, som 357 (ovan uppskjuten) först
   # lägger, och 385:s zeus_ide_underlag_skicka; den prövas sist, på en egen driftlik bas i driftens ordning med 385 före 388
@@ -919,6 +921,9 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   # 525 (idékö 21): tre modellval som aldrig kan köras (claude-code, codex, jules) tas bort ur koda-stor. Provet rullas tillbaka.
   if [ "$(basename "$f")" = "525_routning_utan_agentrader.sql" ]; then
     $Q -d "$DB" -f "$DIR/routning_525.sql"
+  fi
+  if [ "$(basename "$f")" = "528_provbudget.sql" ]; then
+    $Q -d "$DB" -f "$DIR/provbudget_528.sql"
   fi
   # 526 (idékö 19): det dagliga utskicksuppdraget skapas bara när en kampanj väntar på arbete. Provet rullas tillbaka.
   if [ "$(basename "$f")" = "526_utskick_bara_med_kampanj.sql" ]; then
