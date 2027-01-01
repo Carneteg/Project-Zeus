@@ -864,6 +864,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "534_omplanering_rad.sql" ]; then continue; fi  # X7
   # 536 kräver 531 och provas i X7 (tests/db/supportprov_godkannande_536.sql).
   if [ "$(basename "$f")" = "536_supportprov_godkannande.sql" ]; then continue; fi  # X7
+  # 535 kräver 516 och 518. Installation och återställning provas i X7.
+  if [ "$(basename "$f")" = "535_byggkvitto.sql" ]; then continue; fi  # X7
   # 537 kräver 536 och provas i X7 (tests/db/supportprov_svarstext_537.sql).
   if [ "$(basename "$f")" = "537_supportprov_svarstext.sql" ]; then continue; fi  # X7
   # 540 kräver 450, 485 och 499 och provas i X7 (tests/db/forslagspanel_pm_540.sql).

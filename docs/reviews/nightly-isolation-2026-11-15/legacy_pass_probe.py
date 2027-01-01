@@ -561,6 +561,9 @@ def main():
             if number == 536:
                 # Requires 531. Covered in X7 by tests/db/supportprov_godkannande_536.sql.
                 continue
+            if number == 535:
+                # Requires 516 and 518. Installation and rollback are tested in X7.
+                continue
             if number == 537:
                 # Requires 536. Covered in X7 by tests/db/supportprov_svarstext_537.sql.
                 continue
