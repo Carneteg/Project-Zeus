@@ -16,6 +16,8 @@ from math import comb
 import os
 from pathlib import Path
 import random
+import re
+import socket
 import threading
 import time
 import urllib.error
@@ -148,7 +150,9 @@ def version():
 def las(fil):
     """{anrop: rad}, där raden är startraden följd av slutraden. Fel version, dubbla svar eller trasig rad stoppar."""
     anrop = {}
-    for x in Path(fil).read_text(encoding='utf-8').splitlines() if Path(fil).exists() else []:
+    for x in Path(fil).read_text(encoding='utf-8').split('\n') if Path(fil).exists() else []:
+        if not x:
+            continue
         r = json.loads(x)
         if r['version'] != version():
             raise SystemExit('svarsfilen hör till en annan version av provet')
@@ -177,7 +181,7 @@ def _kor(lista, rader, f, anrop, vanta):
 
     def skriv(aid, rad):
         rader[aid] = rader.get(aid, {}) | rad
-        f.write(json.dumps({'version': v, 'anrop': aid} | rad, ensure_ascii=False) + '\n')
+        f.write(json.dumps({'version': v, 'anrop': aid} | rad) + '\n')
         f.flush()
         os.fsync(f.fileno())
 
@@ -199,6 +203,14 @@ def _kor(lista, rader, f, anrop, vanta):
             except urllib.error.HTTPError as e:
                 # 4xx är ett nekat anrop: inget svar, ingen kostnad och inget försök. Allt annat kan ha kostat.
                 rad = {'tekniskt_fel': f'HTTP {e.code}'} | ({'nekat': True, 'sek': 0} if 400 <= e.code < 500 else {})
+            except urllib.error.URLError as e:
+                # Anslutningen kom aldrig fram till leverantören: proxyn, namnuppslaget eller porten nekade.
+                text_ = str(e.reason)
+                if isinstance(e.reason, (ConnectionRefusedError, socket.gaierror)) or 'Tunnel connection failed' in text_:
+                    vantar = not re.search(r'failed: 40', text_)
+                    rad = {'tekniskt_fel': 'HTTP 429' if vantar else 'anslutningen nekas', 'nekat': True, 'sek': 0}
+                else:
+                    rad = {'tekniskt_fel': type(e.reason).__name__}
             except Exception as e:  # noqa: BLE001  (ett avbrutet svar får aldrig försvinna ur räkningen)
                 rad = {'tekniskt_fel': type(e).__name__}
             with mutex:
@@ -226,7 +238,7 @@ def filer(rad):
         return {}
     try:
         return {f['sokvag']: f['innehall'] for f in json.loads(rad['text'])['filer']}
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
         return {}
 
 

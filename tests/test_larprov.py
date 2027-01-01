@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -14,8 +15,8 @@ from scripts.larprov import domare, facit, kor
 
 LAST = '85c753771dff6989a6448921096e3088588a561d27f9646bffd2de7791ed24b3'
 LASTA_FILER = {
-    'domare.py': '1b7b916103edbb68689241dd70943c469c3510ab4e385ae135ba377e1eec1f20',
-    'kor.py': 'f100e9b59caf2e30a3ebd4cbf7e238f7af4b3fa403b3b757b959a02eb54ab063',
+    'domare.py': '72bb04370770d6e93adc0e9282f84c189fb53d85fda7c5e4889d1b59e7ed8094',
+    'kor.py': '05f221aa9d8823639a41910b1a08628625f90bd78420316e64ef98ca871852a5',
     'minne.sql': '1192d8728142c9565fb0b471effa774d8a9b83c1596dda00988eaa93b9b7a950',
 }
 
@@ -167,6 +168,22 @@ class Protokoll(unittest.TestCase):
         self.assertLessEqual(self.kor(lista, lambda t: dyrt)[0], kor.TAK_SEK)
         self.assertLess(len(self.rader()), 300)
 
+    def test_natfel_fore_leverantoren_ar_inget_forsok(self):
+        def fel(orsak):
+            def anrop(text):
+                raise urllib.error.URLError(orsak)
+            return anrop
+        lista = [('A1', 'lardom', 'x')]
+        for orsak in ('Tunnel connection failed: 403 Forbidden', 'Tunnel connection failed: 407 x',
+                      'Tunnel connection failed: 503 x', 'Tunnel connection failed: 429 x',
+                      ConnectionRefusedError(), socket.gaierror()):
+            self.assertEqual(self.kor(lista, fel(orsak if isinstance(orsak, Exception) else OSError(orsak))), (0, True))
+        self.assertEqual(self.kor(lista, fel(TimeoutError())), (3 * kor.varst('x'), False))   # kan ha kommit fram
+
+    def test_svar_med_udda_tecken_gar_att_lasa_igen(self):
+        self.kor([('A1', 'lardom', 'x')], lambda t: svar() | {'text': 'a\u2028b\x85c\ud83d'})
+        self.assertEqual(self.rader()[0]['text'], 'a\u2028b\x85c\ud83d')
+
     def test_avkortat_och_olasligt_svar_ger_inga_filer(self):
         self.assertEqual(kor.filer(svar({'a': 'b'})), {'a': 'b'})
         self.assertEqual(kor.filer(svar({'a': 'b'}, 'length')), {})
@@ -312,6 +329,12 @@ for vag in ({mapp!r}, '.'):
             self.assertEqual(len(self.doma(u, losning_a(u['data'], kod))), 3, kod)
         for plan in ('[]', 'null', '{"kandidat": 1, "bas": 3, "ordning": [' + '9' * 5000 + ']}'):
             self.assertIn('planen', self.doma(u, losning_a(u['data']) | {'plan.json': plan}))
+
+    def test_extra_filer_och_teckenkodning_stor_inte(self):
+        u = self.alla['B1']
+        self.assertEqual(self.doma(u, {'docs/x_upp.sql': 'a\0'} | losning_b(u)), [])
+        sql = "set client_encoding = 'latin1'; do $$ begin raise exception 'åäö'; end $$"
+        self.assertEqual(len(self.doma(u, losning_b(u) | {u['filer'][0]: sql})), 1)
 
     def test_b_utan_vakt_och_fel_aterstallning(self):
         for n in range(1, 5):

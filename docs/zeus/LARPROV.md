@@ -45,7 +45,7 @@ Uppgiftstexten säger inte vad lärdomen är. Domen ges av kod som inte vet om u
 
 - Ett tekniskt fel (inget svar från leverantören) körs om högst två gånger och räknas till högsta möjliga kostnad. Det
   gäller även ett anrop som avbröts för att körningen dog. Ett svar görs aldrig om.
-- Nekar leverantören anropet (fel nyckel, modell eller form) stannar hela provet. Det räknas inte som ett försök. Vid
+- Nekas anropet (fel nyckel, modell eller form, eller stopp i nätet på vägen dit) stannar hela provet. Det räknas inte som ett försök. Vid
   trängsel väntar körningen och fortsätter.
 - Två svar på samma uppdrag, eller en rad från en annan version, stoppar domen.
 - Ett avkortat eller oläsligt svar, eller ett svar där en fil saknas, är underkänt.

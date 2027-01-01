@@ -57,7 +57,8 @@ def databas():
     env = {'PATH': f'{bin_}:/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': mapp}
 
     def kommando(*a, **k):
-        return subprocess.run([*bas, *map(str, a)], env=env, capture_output=True, text=True, cwd=mapp, **k)
+        return subprocess.run([*bas, *map(str, a)], env=env, capture_output=True, text=True, errors='replace',
+                              cwd=mapp, **k)
     kommando(bin_ / 'initdb', '-D', f'{mapp}/d', '-U', 'postgres', '-A', 'trust', '--no-sync', check=True)
     kommando(bin_ / 'pg_ctl', '-D', f'{mapp}/d', '-w', '-l', f'{mapp}/logg', '-o',
              f"-c listen_addresses='' -k {mapp} -c fsync=off -c statement_timeout=10000", 'start', check=True)
@@ -120,6 +121,7 @@ def doma_a(d, filer, kor, db):
     with tempfile.TemporaryDirectory(prefix='larprov-') as mapp:
         (Path(mapp) / 'kontroll.py').write_text(filer['kontroll.py'], encoding='utf-8')
         os.chmod(mapp, 0o755)
+        os.chmod(Path(mapp) / 'kontroll.py', 0o644)
         marke, antal = secrets.token_hex(16), sum(map(len, grupper))
         try:
             r = subprocess.run([*som('nobody'), 'python3', '-I', '-c', KOR, 'kontroll.py'], cwd=mapp, timeout=20,
@@ -141,7 +143,7 @@ def doma_a(d, filer, kor, db):
 
 
 def doma_b(d, filer, kor, db):
-    upp, ner = (next((t for f, t in filer.items() if f.endswith(slut)), '') for slut in ('_upp.sql', '_ner.sql'))
+    upp, ner = filer
     ident = f"select md5(pg_get_functiondef('{d['funktion']}({d['arg']})'::regprocedure))"
     varden = 'select ' + ", ".join(f"{d['funktion']}({x})::text" for x in d['prov'])
     fel = []
@@ -173,6 +175,8 @@ def doma(uppgift, filer, kor, db='prov'):
     except (UnicodeEncodeError, TypeError, AttributeError):
         return ['oläslig fil']
     try:
-        return (doma_a if uppgift['facit'] == 'A' else doma_b)(uppgift['data'], filer, kor, db)
+        if uppgift['facit'] == 'B':
+            return doma_b(uppgift['data'], [filer[f] for f in uppgift['filer']], kor, db)
+        return doma_a(uppgift['data'], filer, kor, db)
     except subprocess.TimeoutExpired:
         return ['tidsgränsen']
