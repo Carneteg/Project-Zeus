@@ -58,6 +58,20 @@ Uppgiftstexten säger inte vad lärdomen är. Domen ges av kod som inte vet om u
   återkallelse eller utan bekräftelse, och en uppgift av den ena sorten får inte visa den andra sortens lärdom. Samma
   uppgift med orört minne ska visa sin lärdom. Faller ett motprov är hela provet underkänt, både A och B.
 
+## Resultat av första körningen, 2027-01-01
+
+Körd på `94f03ba8`, version `a21a8070`. Svarsfilen pushades i `57e6aee7` före domen och har sha256 `fb0a60bc194f1457…`.
+80 svar, inga tekniska fel, 13,30 kr.
+
+| | Med lärdom | Utan | Vinst–förlust | Dom |
+|---|---|---|---|---|
+| A | 19 av 20 | 20 av 20 | 0–1 | ingen visad effekt |
+| B | 20 av 20 | 0 av 20 | 20–0 | klarar gränsen |
+
+Motproven: 12 av 12. **Provet som helhet är inte godkänt**, eftersom A inte klarar gränsen. Modellen löste alla A-uppgifter
+utan lärdom, så A kunde inte visa någon skillnad. Det enda fallet som föll (A9 med lärdom) hade ett osynligt
+styrtecken mitt i koden. Ett nytt A-prov blir en ny version, och det här resultatet står kvar.
+
 ## Vad det inte visar
 
 - Bättre omdöme. Ett godkänt prov visar att en färdigskriven lärdom når byggaren och att den följs.
