@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "mall": "supabase-app",
-  "version": 4,
+  "version": 5,
   "miljovariabler": [
     "SUPABASE_URL",
     "SUPABASE_ANON_KEY"

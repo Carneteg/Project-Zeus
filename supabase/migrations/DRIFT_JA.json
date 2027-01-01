@@ -1595,6 +1595,13 @@
       "kalla": "Zeus-private #61, merge a7a1da0850367fcce6029f5cc9e117acabfd9c27, docs/zeus/AGARBESLUT.md. Tobias band godkännandet till båda filerna genom egen merge. Enbart 534 efter 532. Project-Zeus #1901, head da54055313d621f01bd927c4fbc5c60cee182d84, merge 4590fe062f31215179fc33792f856b3ce4f552c6, fristående GODKÄNN 8239043890, Kontrakt 52889265643 och G0 52889265644. Bevarar verifierade råd vid omplanering av en stoppad byggdel. Ändras filerna krävs nytt beslut.",
       "sql_sha256": "d5a4d3c3bf5acd3dfc54ae8721ba15ae6c496787c3534dee7fed8f6fb5ad16ba",
       "rollback_sha256": "dd5a99c6870c42be75ebcba592d3ab0d6ceda9594b6e240c57aa4a561561ce87"
+    },
+    "536": {
+      "datum": "2026-12-31",
+      "citat": "Ja, tillståndet räcker",
+      "kalla": "Tobias kortsvar 2026-12-31 17:28 svensk tid. Kortet angav att ändringen sätts i drift en gång, när den är granskad och alla prov är gröna. Zeus-private #64, merge a62125dd8f8ab60631559c06726d7a41af37eb09, docs/zeus/AGARBESLUT.md, binder båda filerna. 536 byter en funktion, zeus_support_prov_regel_531: uppdragstexten i det privata supportprovet säger att ägaren har godkänt åtgärden i provtillståndet och att supportchefen bedömer svaret. Rättigheter, grindar och utfall är oförändrade. PR #1914, head 668aebb91603485c4e222e678e8905ae39045379, squash-merge db8dc1a15d8c30b4122e13c900fb2fcaf60eaad8, fristående GODKÄNN 8260253941 på exakt head, grön obligatorisk CI med databaskedjan (körning 53003835230). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "1b38afd0611311476e7c8ea4a28facc5dec4019e593b99a64345f80799523956",
+      "rollback_sha256": "f1e3da81cfd6897b2a1b2e889d6653ee51079a609a9599f73e085b483d86c83d"
     }
   },
   "readback_environment_audit": {
