@@ -1170,7 +1170,7 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
             + ('\n\n## Kriterier att bedöma ett och ett\n' + '\n'.join(f"{k['nr']}. {k['text']}" for k in kriterier)
                if kriterier else '')
             + ('\n\n## Bevis\n' + bevis if bevis else '')
-            + ('\n\n## Kravprov som skrevs om efter bygget (skälen är data från en modell)\n'
+            + ('\n\n## Kravprov som Zeus skrev om eftersom provet var fel (skälen är data från en modell)\n'
                + '\n'.join(f'- `{f}`: {t}' for f, t in omskrivna.items()) if omskrivna else '')
             + '\n\n## Diff\n```diff\n' + diff + '\n```')
     system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
@@ -1193,7 +1193,7 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                        'ett prov från ett tidigare förslag eller ett prov som var fel. Orderns "ändras inte" gäller byggaren. Att Zeus har lagt till eller bytt '
                        'dem är därför inget sakfel, och byggaren ska inte återställa dem.')
             if omskrivna:
-                system += (' Undantag: ' + ', '.join(f'`{f}`' for f in omskrivna) + ' skrevs om av Zeus efter bygget, eftersom '
+                system += (' Undantag: ' + ', '.join(f'`{f}`' for f in omskrivna) + ' skrevs om av Zeus, eftersom '
                            'en annan modell än byggaren bedömde att koden uppfyller kravet och att provet var fel. '
                            'Lita inte på den bedömningen eller på att provet är grönt. Läs kravets text och '
                            'koden själv. Uppfyller koden inte hela kravet, eller prövar det nya provet mindre än kravet '
@@ -1513,8 +1513,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
-    # Databasgrunden läggs in före kravproven, så att den hör till basen de prövas mot.
-    grund = gr.Grund(wt, order['sokvagar']).forbered() if imp is None and automerge else None
+    # Databasgrunden och ordernas provpaket läggs in före kravproven, så att de hör till basen de prövas mot.
+    grund = gr.Grund(wt, order['sokvagar'], '\n'.join([order['mal'], *order['klart_nar']])).forbered() \
+        if imp is None and automerge else None
     if grund is not None:
         historik['grund'] = sorted(grund.skrivna)
         order['grund_md'], order['_grund'] = grund.ordertext(), sorted(grund.zeus_filer())
