@@ -101,8 +101,12 @@ def lista(d, falt):
     return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
 
 
+# En order som görs om bär förra försökets fel sist i målet. Det är en lärdom till byggaren, inget krav i ordern.
+RATTNING = re.compile(r'\n\nRättning \d+ av \d+\. .*?(?=\n\n|\Z)', re.S)
+
+
 def text(d):
-    return '\n'.join([str(d.get('titel') or ''), str(d.get('mal') or ''), *lista(d, 'klart_nar')])
+    return '\n'.join([str(d.get('titel') or ''), RATTNING.sub('', str(d.get('mal') or '')), *lista(d, 'klart_nar')])
 
 
 # ------------------------------------------------------------------ databasens regler
@@ -461,11 +465,17 @@ def k1fynd(r, u, delar, kvar, fel, borta):
     hard = pr.k1_nya_fel(fel, list(fel), (u.get('projekt') or {}).get('k1'))
     kvarvarande = [d for d in delar if d['nr'] in kvar]
     # Felet finns redan i koden, så varje del ärver det tills en del rättar det.
+    andrar_sidan = {d['nr'] for d in kvarvarande if any(
+        s.endswith(('.html', '.css', '/', '*')) for s in lista(d, 'sokvagar'))}
     for f in hard:
         rattar = [d['nr'] for d in kvarvarande if f.split(' ')[0].lower() in text(d).lower()]
         drabbade = [n for n in kvar if not rattar or n < min(rattar)]
-        if drabbade:
-            r.lagg('stopp', drabbade, 'publiceringsgrinden (K1)', f'"{f}" finns redan i koden och stoppar varje del '
+        # En del som får ändra sidan kan rätta felet själv: lärdomen når byggaren, så det är en risk och inget stopp.
+        for niva, nr in (('stopp', [n for n in drabbade if n not in andrar_sidan]),
+                         ('risk', [n for n in drabbade if n in andrar_sidan])):
+            if not nr:
+                continue
+            r.lagg(niva, nr, 'publiceringsgrinden (K1)', f'"{f}" finns redan i koden och stoppar varje del '
                    'tills det är rättat; ' + ('ingen del nämner det' if not rattar else f'del {min(rattar)} nämner det'))
     skrivbart = [s for d in kvarvarande for s in lista(d, 'sokvagar')]
     utan = sorted(f for f in {x.rsplit(' /', 1)[0] if x.split(' /')[0] == 'säkerhetsheaders' else x for x in fel}
@@ -482,13 +492,14 @@ def k1fynd(r, u, delar, kvar, fel, borta):
 # ------------------------------------------------------------------ underlag som bara ägaren har
 
 UPPGIFTER = {
-    'företagsnamn': (r'företagsnamn|bolagsnamn|\bavsändaren?\b', r'\b[A-ZÅÄÖ][\wåäöÅÄÖ-]+ AB\b'),
-    'postadress': (r'postadress', r'\b\d{3} ?\d{2} [A-ZÅÄÖ][a-zåäö]+'),
+    # Avsändaren kommer ur ZEUS_AVSANDARE och prövas i nya_sidor.
+    'företagsnamn': (r'företagsnamn|bolagsnamn', r'\b[A-ZÅÄÖ][\wåäöÅÄÖ-]+ AB\b'),
+    'postadress': (r'(?<![\w-])postadress', r'\b\d{3} ?\d{2} [A-ZÅÄÖ][a-zåäö]+'),
     'organisationsnummer': (r'organisationsnummer|org\.?nr', r'\b\d{6}-\d{4}\b'),
     'kontaktväg': (r'kontakt\.html|/kontakt\b|kontaktadress|kontaktmejl', r'[\w.+-]+@[\w-]+\.[a-z]{2,}'),
 }
 # "Ingen postadress hittas på", "utan avsändare" och "avsändaren via miljövariabel" är inget krav på uppgiften i repot.
-NEKAD = re.compile(r'\b(ingen|inga|inget|inte|utan|aldrig|miljövariabeln?)\b', re.I)
+NEKAD = re.compile(r'\b(ingen|inga|inget|inte|utan|aldrig|miljövariabeln?|öppen fråga)\b', re.I)
 MILJO = re.compile(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b')
 
 
@@ -500,7 +511,9 @@ def agaruppgifter(r, delar, kvar, repo, repofiler):
     for d in delar:
         if d['nr'] not in kvar:
             continue
-        t = '\n'.join(led for led in re.split(r'[\n,;]', text(d)) if not NEKAD.search(led))
+        # "En markerad plats för säljarens namn, organisationsnummer och adress" är en lucka, inget krav på uppgiften.
+        utan_luckor = re.sub(r'markerad plats för [^\n;.]*', '', text(d))
+        t = '\n'.join(led for led in re.split(r'[\n,;]', utan_luckor) if not NEKAD.search(led))
         saknas = [namn for namn, (behov, finns) in UPPGIFTER.items()
                   if re.search(behov, t, re.I) and not re.search(finns, t) and not re.search(finns, repotext)]
         for niva, namn in (('stopp', [x for x in saknas if x != 'kontaktväg']),
@@ -513,6 +526,29 @@ def agaruppgifter(r, delar, kvar, repo, repofiler):
         if miljo:
             r.lagg('info', [d['nr']], 'ägaruppgifter', 'fungerar först när de här är inställda i Vercel: '
                    + ', '.join(miljo))
+
+
+STRIPE = re.compile(r'https://buy\.stripe\.com/\w{8,}')
+SHA40 = re.compile(r'\b[0-9a-f]{40}\b')
+
+
+def underlag_i_ordern(r, delar, kvar, repo, repofiler):
+    """Uppgifter som ordern säger att den bär med sig eller som byggaren inte kan ta fram i sin miljö."""
+    finns = any(STRIPE.search((Path(repo) / f).read_text(encoding='utf-8', errors='replace')) for f in repofiler
+                if f.endswith(('.html', '.md', '.js', '.json')) and not (Path(repo) / f).is_symlink())
+    for d in delar:
+        if d['nr'] not in kvar:
+            continue
+        t = text(d)
+        if re.search(r'betallänken\b[^\n.;]*\bordagrant i ordern', t, re.I) and not STRIPE.search(t) and not finns:
+            r.lagg('stopp', [d['nr']], 'underlag', 'ordern säger att betallänken står ordagrant i den, men där finns '
+                   'ingen Stripe-adress')
+        elif 'verktyget betallank' in t and not finns:
+            r.lagg('risk', [d['nr']], 'underlag', 'betallänken ska komma från verktyget betallank. Svarar det inte '
+                   'stannar delen')
+        if re.search(r'40 tecken\w* (lång )?commit-SHA|exakt commit', t, re.I) and not SHA40.search(t):
+            r.lagg('stopp', [d['nr']], 'underlag', 'delen kräver en exakt commit-SHA som inte står i ordern. Byggmiljön '
+                   'har inget git och en commit kan inte innehålla sin egen SHA')
 
 
 def kod_saknas(r, delar, kvar):
@@ -561,6 +597,7 @@ def provkor(u, repo, klara=None, k1_fel=kor_k1):
     if not (u.get('plan') or {}).get('id'):
         filer_finns(r, delar, kvar, repofiler)
     agaruppgifter(r, delar, kvar, repo, repofiler)
+    underlag_i_ordern(r, delar, kvar, repo, repofiler)
     kod_saknas(r, delar, kvar)
     kravprov(r, u, delar, kvar, repo)
     borta = publicering(r, u, delar, kvar, repo, repofiler)

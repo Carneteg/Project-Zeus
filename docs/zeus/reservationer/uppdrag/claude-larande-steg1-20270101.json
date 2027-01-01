@@ -1,0 +1,16 @@
+{
+  "id": "claude-larande-steg1-20270101",
+  "vad": "Zeus lärande steg 1 (#1243, krav 5): låst facit och domare för simuleringen, provkörningen av byggplaner mätt mot avgjorda ordrar och rättad från falska stopp. Ingen databasändring.",
+  "kedjesteg": "K4 (bygge)",
+  "byggare": "claude",
+  "granskare": "fristående underagent",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "scripts/larprov/, scripts/provkor_plan.py, scripts/provkor_historik.py, tests/test_larprov.py, tests/test_provkor_plan.py, tests/test_provkor_historik.py, docs/zeus/LARPROV.md, docs/zeus/PROVKORNING.md, egen uppdragsrad",
+  "klart": "GODKÄNN på exakt head, grön CI och merge. Facit är låst före första modellkörningen.",
+  "beroenden": "Ägarbeslutet i Zeus-private #66. Slutprovet för idékö 52 hålls i #1540 och rörs inte.",
+  "kraver_tobias": "Merge av Zeus-private #66",
+  "lage": "Byggt 2027-01-01. Steg 2 (minnet, migration efter 535) är ett eget uppdrag.",
+  "gren": "claude/project-thread-0h7gih",
+  "pr": null
+}
