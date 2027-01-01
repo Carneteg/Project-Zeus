@@ -16,7 +16,7 @@ lika(r2.faststallande, null);
 const fore = JSON.stringify(r2);
 const v = lasRegister(r2);
 lika(v.rader.length, 67);
-lika({...v.antal}, {verifierat:0, delprov:35, aterstar:24, okant:5, undantag:3});
+lika({...v.antal}, {verifierat:0, delprov:35, aterstar:24, okant:5, undantag:2, separat:1});
 lika(v.tackning, null);
 lika(new Set(v.rader.map(r => r.detalj)).size, 67);
 lika(html(r2).includes('Täckning: okänd'), true);
@@ -24,7 +24,7 @@ lika(html(r2).includes('#z046'), true);
 lika(html(r2), html(structuredClone(r2)));
 lika(JSON.stringify(r2), fore);
 lika(v.rader.filter(r => r.status === 'okant').map(r => r.id).join(','), 'Z011,Z018,Z034,Z054,Z058');
-lika(v.rader.filter(r => r.status === 'undantag').map(r => r.id).join(','), 'Z012,Z046,Z047');
+lika(v.rader.filter(r => r.status === 'undantag').map(r => r.id).join(','), 'Z012,Z047');
 lika(v.rader.every(r => r.detalj.endsWith('/ZEUS-R2.md#'+r.id.toLowerCase())), true);
 lika(v.rader.filter(r => r.status === 'undantag').every(r => !!r.belagg), true);
 for (const rad of r2.rader) {
@@ -73,4 +73,21 @@ for (const d of [null, {}, fall(d => d.rader.push(d.rader[0])),
   assert.match(html(d), /kunde inte läsas/);
 }
 lika(html(fall(d => d.rader = [])).includes('Inga registrerade krav'), true);
+const separat = fall(d => {
+  d.rader.push({id:'Z046', revision:2, status:'separat', beslut});
+  d.faststallande.nycklar.push('Z046@2:separat');
+});
+lika(lasRegister(separat).tackning, '1 av 2');
+lika(lasRegister(separat).antal.separat, 1);
+lika(lasRegister(r2).rader.find(r => r.id === 'Z046').revision, 2);
+lika(lasRegister(r2).rader.find(r => r.id === 'Z047').status, 'undantag');
+lika(html(r2).includes('Separat mål'), true);
+separat.faststallande.nycklar.pop();
+lika(lasRegister(separat).tackning, null);
+separat.rader.at(-1).beslut = null;
+lika(lasRegister(separat), null);
+separat.rader.at(-1).status = 'aterstar';
+const felklassad = structuredClone(r2);
+felklassad.rader.find(r => r.id === 'Z046').status = 'aterstar';
+lika(lasRegister(felklassad), null);
 console.log(antal, 'registerkontroller godkända');
