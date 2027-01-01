@@ -2027,6 +2027,36 @@ _READBACK_INSTRUCTION = (
 )
 
 
+# 1/1 2027 (76ac2563, 8cb1ac42): verifieraren underkände två riktiga rollsvar med att JSON-blocket saknades. Om
+# blocket finns kan koden avgöra, så den lämnar ett kvitto. Kvittot godkänner inget: saknas blocket, är det trasigt
+# eller finns det flera lämnas inget kvitto, och innehållet bedöms alltid av verifieraren.
+_JSON_BLOCK_KRAV = "mellan ```json och ```"
+_JSON_BLOCK_INSTRUCTION = (
+    " JSON BLOCK RECEIPT: json_block_receipt in the external evidence was computed by code from the exact current "
+    "AGENT SUMMARY. The summary contains exactly one block opened by ```json and closed by ```, and it parses as a "
+    "JSON object with the listed fields. Do not return FAILED because the block or its fences are missing. The "
+    "receipt says nothing about the values, about fields that are not listed, or about text outside the block: "
+    "check all of that against the goal."
+)
+
+
+def _json_block_receipt(goal, summary):
+    if _JSON_BLOCK_KRAV not in str(goal) or not isinstance(summary, str) or summary.count("```") != 2:
+        return None
+    block = re.search(r"```json\s*(\{.*\})\s*```", summary, re.DOTALL)
+    if not block:
+        return None
+
+    def reject_constant(token):
+        raise ValueError(token)  # PostgreSQL rejects NaN and infinity in JSON.
+
+    try:
+        value = json.loads(block[1], parse_constant=reject_constant)
+    except (ValueError, RecursionError):
+        return None
+    return {"blocks": 1, "parses_as": "object", "fields": sorted(value)}
+
+
 def verify_completion(goal, summary, history, task_state, external_evidence=None, *,
                       council_signal_report=None, board_memo_evidence=None, report_readback=None,
                       project_manager_task=None):
@@ -2064,6 +2094,10 @@ def verify_completion(goal, summary, history, task_state, external_evidence=None
             return {"verified": False, "feedback": "FAILED: " + receipt["error"]}
         external_evidence = dict(external_evidence or {}, report_readback=receipt)
         proposal_instructions += _READBACK_INSTRUCTION.format(key="report_readback")
+    block_receipt = _json_block_receipt(goal, summary)
+    if block_receipt is not None:
+        external_evidence = dict(external_evidence or {}, json_block_receipt=block_receipt)
+        proposal_instructions += _JSON_BLOCK_INSTRUCTION
     recent_history = json.dumps(
         _verification_history(history, council_signal_report),
         ensure_ascii=False,

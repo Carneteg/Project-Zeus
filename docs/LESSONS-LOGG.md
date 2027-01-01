@@ -1832,3 +1832,8 @@ Mutationen blev utan verkan och kedjan röd för alla databasändringar. Ett mut
 värde självtestet läser. Samma prisbyte gjorde `old_gemini` i 285 grön: det gamla felet syns bara med det gamla priset,
 så den uppställningen låser priset. Kedjan har fler datumfällor: `zeus_selftest_moln_kokopplad` blir falskt röd första dryga
 timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter bakåt.
+
+2027-01-01, formatkrav och verifieraren: två rätta supportsvar underkändes med att JSON-blocket saknades, fast det fanns.
+Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Låt koden avgöra det som kod kan avgöra (här: att
+exakt ett block finns och går att tolka) och ge verifieraren det som kvitto. Ge inget kvitto i tveksamma fall, och låt aldrig
+kvittot ersätta bedömningen av innehållet.

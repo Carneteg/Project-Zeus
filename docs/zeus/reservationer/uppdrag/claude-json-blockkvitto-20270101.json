@@ -1,0 +1,16 @@
+{
+  "id": "claude-json-blockkvitto-20270101",
+  "vad": "Koden intygar för verifieraren att det begärda JSON-blocket finns, så att rätt formaterade rollsvar inte underkänns.",
+  "kedjesteg": "8 Support",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "desktop_agent_v1_2.py, tests/test_json_block_kvitto.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, och en ny påhittad hämtning i supportprovet har gått till kvittens.",
+  "beroenden": "537 i drift.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": null,
+  "lage": "Två rätta supportsvar underkändes 2027-01-01 (uppdrag 76ac2563 och 8cb1ac42) med att blocket saknades."
+}
