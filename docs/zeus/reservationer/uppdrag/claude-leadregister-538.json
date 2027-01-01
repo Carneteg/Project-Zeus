@@ -1,0 +1,15 @@
+{
+  "id": "claude-leadregister-538",
+  "vad": "538: leadregister per projekt med läge, mottagning, radering och gallring. Inget formulär, mejl eller modellanrop.",
+  "kedjesteg": "7 Erbjudande och betalning",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/538_leadregister.sql, supabase/rollback/538_leadregister.sql, supabase/migrations/vantar/538.json, tests/db/leadregister_538.sql, tests/test_migration_538.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och självtestet grönt i drift.",
+  "beroenden": "077, 431 och 476 i drift. Mergas först när det privata supportprovet är klart.",
+  "kraver_tobias": "Ja till gallringsregeln och till drift.",
+  "gren": "claude/project-thread-puqq72",
+  "lage": "Påbörjad 2027-01-01."
+}
