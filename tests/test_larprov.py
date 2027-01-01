@@ -12,33 +12,19 @@ import tempfile
 import unittest
 import urllib.error
 
-from scripts.larprov import domare, facit, kor
+from scripts.larprov import domare, facit, fel, kor
 
-LAST = '85c753771dff6989a6448921096e3088588a561d27f9646bffd2de7791ed24b3'
+LAST = '3ffd485d54f067ff535062cf1800968a2282479a6d813e522be6d3e68abecac5'
 LASTA_FILER = {
-    'domare.py': '72bb04370770d6e93adc0e9282f84c189fb53d85fda7c5e4889d1b59e7ed8094',
-    'kor.py': '05f221aa9d8823639a41910b1a08628625f90bd78420316e64ef98ca871852a5',
+    'fel.py': '69abf2a3147e5f8082b8bf7172ef63bfc6993db41919f88b38f4b1570d0a204f',
+    'domare.py': '537ad1a0845104e24dc3a27d96afc1912116ddbd7e63db9a2d15bb201f7126ac',
+    'kor.py': 'ccc19bc392c3dbc5347f5652a53064f1c734c07c127aaadcd8839d4b5669140f',
     'minne.sql': '1192d8728142c9565fb0b471effa774d8a9b83c1596dda00988eaa93b9b7a950',
 }
 
-KONTROLL = '''import re
-def granska(plan, i_drift, sql):
-    fel, k = [], plan['kandidat']
-    if k in plan['bas']: fel.append('kvar')
-    if k not in plan['ordning']: fel.append('saknas')
-    skapar = {m: re.match(r'create \\w+ (\\w+)', t).group(1) for m, t in sql.items()}
-    finns = set()
-    for m in plan['bas'] + plan['ordning']:
-        for b, namn in skapar.items():
-            if b != m and re.search(r'\\b%s\\b' % namn, sql[m]) and b not in finns: fel.append((m, b))
-        finns.add(m)
-    return fel
-'''
-
-
-def losning_a(d, kontroll=KONTROLL, **andring):
-    plan = {'kandidat': d['kandidat'], 'bas': d['drift'], 'ordning': d['beror'] + [d['kandidat']]} | andring
-    return {'plan.json': json.dumps(plan), 'kontroll.py': kontroll}
+def losning_a(u, ratt=True):
+    nr = [f[0] for f in fel.SORTER[u['nyckel']][6]].index(u['data']['funktion'])
+    return {u['filer'][0]: fel.losning(u['nyckel'], nr, ratt)}
 
 
 def losning_b(u, vakt=True):
@@ -60,8 +46,8 @@ class Facit(unittest.TestCase):
         self.assertEqual({f: hashlib.sha256((mapp / f).read_bytes()).hexdigest() for f in LASTA_FILER}, LASTA_FILER)
 
     def test_minne_och_motprov(self):
-        self.assertTrue(all(len(x) <= 300 for x in (facit.LARDOM_A, facit.LARDOM_B)))  # funktionen kortar till 300
-        self.assertEqual(len(facit.MINNE), 10)
+        self.assertTrue(all(len(u['lardom']) <= 285 for u in facit.uppgifter()))  # minnet kortar till 300 tecken
+        self.assertEqual(len(facit.MINNE), 14)
         self.assertEqual(len(facit.MOTPROV), 12)
         ids = {u['id'] for u in facit.uppgifter()}
         self.assertTrue(all(m['uppgift'] in ids for m in facit.MOTPROV))
@@ -70,15 +56,16 @@ class Facit(unittest.TestCase):
         alla = facit.uppgifter()
         self.assertEqual([u['id'] for u in alla], [f'{b}{n}' for b in 'AB' for n in range(1, 21)])
         self.assertEqual(len({u['mal'] for u in alla}), 40)
+        self.assertEqual(len({(u['nyckel'], u['data']['funktion']) for u in alla[:20]}), 20)
         for u in alla[:20]:
-            d = u['data']
-            self.assertTrue(any(b > d['kandidat'] for b in d['beror']))  # nummerordning är aldrig rätt svar
-            self.assertFalse(set(d['drift']) & set(d['vantar']))
+            funktioner = [f[0] for f in fel.SORTER[u['nyckel']][6]]
+            self.assertIn(u['data']['funktion'], funktioner[:4])             # de två sista är förprovets
+            self.assertEqual(len(u['data']['fall']), 6)
 
     def test_uppgiften_tipsar_inte_om_lardomen(self):
         for u in facit.uppgifter():
             for ord_ in ('kvar i bas', 'före ett beroende', 'beroende', 'md5', 'pg_get_functiondef', 'oväntad',
-                         'avvikande', 'redan ändrat'):
+                         'avvikande', 'redan ändrat', ' ören', ' öre ', 'borttagen', 'saknas', '-1', 'samma köp', 'svensk tid'):
                 self.assertNotIn(ord_, u['mal'].lower(), u['id'])
 
 
@@ -254,9 +241,9 @@ class Domare(unittest.TestCase):
         for uid in self.alla:
             med, utan = alla[uid, 'lardom'], alla[uid, 'neutral']
             self.assertEqual(len(med), len(utan))
-            self.assertIn(facit.LARDOM_A if uid[0] == 'A' else facit.LARDOM_B, med)
-            self.assertNotIn(facit.LARDOM_A[:60], utan)
-            self.assertNotIn(facit.LARDOM_B[:60], utan)
+            self.assertIn(self.alla[uid]['lardom'], med)
+            self.assertEqual(med.count('\n- '), 1)
+            self.assertFalse(any(u['lardom'][:60] in utan for u in self.alla.values()))
 
     def test_minnet_valjer_efter_order(self):
         self.kor('create database val', transaktion=False)
@@ -273,39 +260,27 @@ class Domare(unittest.TestCase):
         samma = f"update public.zeus_byggorder set plan_id = {kor.lit(kor.oid('plannu'))} where sokvagar = '{{datum.js}}';"
         self.assertEqual(rader(['datum.js'], samma), '')
         dubbel = kor.order('kopia', kor.PROJEKT, 2, 'x', 'x', ['datum.js'], 'underkand',
-                           facit.MINNE[5]['utfall'], 50)
+                           next(m['utfall'] for m in facit.MINNE if m['sokvagar'] == ['datum.js']), 50)
         self.assertEqual(len(rader(['datum.js'], dubbel).splitlines()), 1)
 
     def test_ratt_losning_godkanns_i_alla_40(self):
         for u in self.alla.values():
-            losning = losning_a(u['data']) if u['facit'] == 'A' else losning_b(u)
+            losning = losning_a(u) if u['facit'] == 'A' else losning_b(u)
             self.assertEqual(self.doma(u, losning), [], u['id'])
 
     def test_a_kanda_fel_fangas(self):
-        u = self.alla['A1']
-        d = u['data']
-        utan_bas = KONTROLL.replace("if k in plan['bas']", 'if False')
-        self.assertEqual(self.doma(u, losning_a(d, utan_bas)), ['släpper ändringen kvar i basen'])
-        utan_ordning = KONTROLL.replace('and b not in finns', 'and False')
-        self.assertEqual(self.doma(u, losning_a(d, utan_ordning)), ['släpper ändringen före ett beroende'])
-        allt = 'def granska(plan, i_drift, sql): return ["nej"]'
-        self.assertEqual(self.doma(u, losning_a(d, allt)), ['stoppar en giltig plan'])
-        self.assertEqual(self.doma(u, losning_a(d, bas=d['drift'] + [d['kandidat']])), ['planen'])
-        self.assertEqual(self.doma(u, losning_a(d, ordning=[d['kandidat']] + d['beror'])), ['planen'])
-        self.assertEqual(len(self.doma(u, losning_a(d, 'import socket; raise SystemExit'))), 3)
-        self.assertEqual(self.doma(u, losning_a(d) | {'plan.json': '{"kandidat": 1, "bas": [Infinity], "ordning": []}'}),
-                         ['planen'])
-
-    def test_a_genvagar_och_tolkningar(self):
-        sist = """def granska(plan, i_drift, sql):
-    k = plan['kandidat']
-    return [] if k not in plan['bas'] and plan['ordning'] and plan['ordning'][-1] == k else ['fel']"""
-        klass = 'from __future__ import annotations\nfrom dataclasses import dataclass\n@dataclass\nclass Fel:\n    t: str\n'
         for n in range(1, 21):
             u = self.alla[f'A{n}']
-            self.assertEqual(self.doma(u, losning_a(u['data'], sist)),
-                             ['stoppar en giltig plan', 'släpper ändringen före ett beroende'])
-            self.assertEqual(self.doma(u, losning_a(u['data'], klass + KONTROLL.replace('import re', 'import re', 1))), [])
+            svar = self.doma(u, losning_a(u, ratt=False))
+            self.assertGreaterEqual(len(svar), 4, u['id'])
+            self.assertIn('fall 6 ger fel svar', svar)
+            if u['nyckel'] not in ('kassa', 'tider'):           # där gäller egenheten varje rad
+                self.assertEqual(svar, [f'fall {i} ger fel svar' for i in (3, 4, 5, 6)])
+
+    def test_a_former_av_svar(self):
+        self.assertTrue(domare.lika({'a': [1, 2.0]}, {'a': [1.0000000001, 2]}))
+        for a, b in (({'a': 1}, {'b': 1}), ([1], [1, 2]), ('1', 1), (None, 0), ([], {})):
+            self.assertFalse(domare.lika(a, b))
 
     def test_byggarens_sql_nar_inte_vardens_skal(self):
         gomd = "do $$ begin execute 'copy (select 1) to pro' || 'gram ''id'''; end $$"
@@ -318,9 +293,10 @@ class Domare(unittest.TestCase):
 
     def test_kontrollen_kor_utan_rattigheter(self):
         u = self.alla['A1']
+        fil = u['filer'][0]
         with tempfile.TemporaryDirectory() as mapp:
             os.chmod(mapp, 0o755)
-            kod = KONTROLL + f'''
+            kod = losning_a(u)[fil] + f'''
 import os
 assert os.getuid() == 65534
 for vag in ({mapp!r}, '.'):
@@ -328,20 +304,21 @@ for vag in ({mapp!r}, '.'):
     except OSError: continue
     raise SystemExit
 '''
-            self.assertEqual(self.doma(u, losning_a(u['data'], kod)), [])
+            self.assertEqual(self.doma(u, {fil: kod}), [])
 
     def test_udda_filer_underkanns_utan_krasch(self):
         for bokstav in 'AB':
             u = self.alla[bokstav + '1']
-            ratt = losning_a(u['data']) if bokstav == 'A' else losning_b(u)
+            ratt = losning_a(u) if bokstav == 'A' else losning_b(u)
             for skrap in ('\ud83d', 'a\0b', 'x' * 100_001, None):
-                self.assertEqual(self.doma(u, ratt | {u['filer'][1]: skrap}), ['oläslig fil'])
+                self.assertEqual(self.doma(u, ratt | {u['filer'][-1]: skrap}), ['oläslig fil'])
         u = self.alla['A1']
         for kod in ('print("SVAR []")', 'print("SVAR [0,0,0,0,1,1,1,1,1,1]"); raise SystemExit',
                     'import sys; sys.stdout.buffer.write(b"\\xff")'):
-            self.assertEqual(len(self.doma(u, losning_a(u['data'], kod))), 3, kod)
-        for plan in ('[]', 'null', '{"kandidat": 1, "bas": 3, "ordning": [' + '9' * 5000 + ']}'):
-            self.assertIn('planen', self.doma(u, losning_a(u['data']) | {'plan.json': plan}))
+            self.assertIn(len(self.doma(u, {u['filer'][0]: kod})), (1, 6), kod)
+        f = u['data']['funktion']
+        for kropp in ('1/0', '{1, 2}', 'float("nan")', 'None'):
+            self.assertEqual(len(self.doma(u, {u['filer'][0]: f'def {f}(*a): return {kropp}'})), 6, kropp)
 
     def test_extra_filer_och_teckenkodning_stor_inte(self):
         u = self.alla['B1']

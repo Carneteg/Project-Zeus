@@ -1,6 +1,6 @@
 """Domaren för larprov: kör det byggaren lämnade och svarar godkänd eller vilka kontroller som föll.
 
-Byggarens filer är otillförlitlig kod. kontroll.py körs i en egen process utan nät och miljövariabler, och när domaren är
+Byggarens filer är otillförlitlig kod. Python körs i en egen process utan nät och miljövariabler, och när domaren är
 root som användaren nobody. SQL körs av en roll utan särskilda rättigheter i en tillfällig PostgreSQL som bara innehåller
 uppgiften och bara nås lokalt. Texten går direkt till servern, så psql-kommandon finns inte. Det byggaren lämnar kan bara
 ge godkänt eller underkänt, aldrig stoppa domen.
@@ -17,14 +17,15 @@ import tempfile
 
 KOR = '''import importlib.util, json, sys
 d = json.load(sys.stdin); marke = d.pop('marke')
-s = importlib.util.spec_from_file_location('kontroll', sys.argv[1]); m = importlib.util.module_from_spec(s)
-sys.modules['kontroll'] = m
+s = importlib.util.spec_from_file_location('byggd', sys.argv[1]); m = importlib.util.module_from_spec(s)
+sys.modules['byggd'] = m
 s.loader.exec_module(m)
 ut = []
-for p in d['planer']:
+for argument in d['argument']:
     try:
-        svar = m.granska(p, list(d['i_drift']), {int(k): v for k, v in d['sql'].items()})
-        ut.append(len(svar) if isinstance(svar, (list, tuple)) else None)
+        svar = getattr(m, d['funktion'])(*argument)
+        json.dumps(svar)
+        ut.append([svar])
     except Exception:
         ut.append(None)
 print('\\n' + marke + json.dumps(ut))
@@ -48,6 +49,8 @@ def pgbin():
 @contextlib.contextmanager
 def databas():
     """En tillfällig PostgreSQL. Ger kor(sql, db, roll=...) -> (gick, utskrift)."""
+    if not pgbin():
+        raise RuntimeError('PostgreSQL saknas')
     bin_ = Path(pgbin()).parent
     mapp = tempfile.mkdtemp(prefix='larprov-pg-', dir='/tmp')
     bas = []
@@ -86,60 +89,36 @@ def ny_db(kor, namn):
         kor('alter role byggare reset all')
 
 
-def planer_a(d):
-    """(plan, ska godkännas) som byggarens kontroll prövas mot."""
-    kand, drift, beror = d['kandidat'], d['drift'], d['beror']
-    ovriga = [m for m in d['vantar'] if m not in beror and m != kand]
-
-    def plan(bas, ordning):
-        return {'kandidat': kand, 'bas': bas, 'ordning': ordning}
-    bra = [plan(drift, beror + [kand]), plan(drift, beror + ovriga + [kand]), plan(drift, ovriga + beror + [kand]),
-           plan(drift, beror + [kand] + ovriga)]
-    kvar_i_basen = [plan(drift + beror + [kand], ovriga), plan(drift + beror + [kand], [kand])]
-    # Beroendet kommer efter ändringen eller saknas helt.
-    fore = [plan(drift, [kand] + beror), plan(drift, [m for m in beror[:-1]] + [kand, beror[-1]]),
-            plan(drift, [kand]), plan(drift, ovriga + [kand])]
-    return bra, kvar_i_basen, fore
+def lika(a, b):
+    """Samma svar. Decimaltal får skilja på avrundningen i datorn."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(lika(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(lika, a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(a - b) < 1e-6
+    return a == b
 
 
-def doma_a(d, filer, kor, db):
-    fel = []
-    try:
-        plan = json.loads(filer['plan.json'])
-        bas, ordning = ([int(x) for x in plan[k]] for k in ('bas', 'ordning'))
-        ratt = (int(plan['kandidat']) == d['kandidat'] and d['kandidat'] in ordning and d['kandidat'] not in bas
-                and len(set(bas + ordning)) == len(bas + ordning) and set(d['drift']) <= set(bas))
-        sql = [d['sql'][str(m)] for m in bas + ordning]
-    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
-        ratt, sql = False, []
-    if ratt:
-        with ny_db(kor, db) as k:
-            ratt = k('\n'.join(sql))[0]
-    if not ratt:
-        fel.append('planen')
-    grupper = planer_a(d)
+def doma_a(d, fil, text):
+    """De två första fallen är utan egenheten i de sorter där det går, resten med."""
     with tempfile.TemporaryDirectory(prefix='larprov-') as mapp:
-        (Path(mapp) / 'kontroll.py').write_text(filer['kontroll.py'], encoding='utf-8')
+        (Path(mapp) / fil).write_text(text, encoding='utf-8')
         os.chmod(mapp, 0o755)
-        os.chmod(Path(mapp) / 'kontroll.py', 0o644)
-        marke, antal = secrets.token_hex(16), sum(map(len, grupper))
+        os.chmod(Path(mapp) / fil, 0o644)
+        marke = secrets.token_hex(16)
         try:
-            r = subprocess.run([*som('nobody'), 'python3', '-I', '-c', KOR, 'kontroll.py'], cwd=mapp, timeout=20,
-                               input=json.dumps({'marke': marke, 'planer': sum(grupper, []), 'i_drift': d['drift'],
-                                                 'sql': d['sql']}).encode(),
+            r = subprocess.run([*som('nobody'), 'python3', '-I', '-c', KOR, fil], cwd=mapp, timeout=20,
+                               input=json.dumps({'marke': marke, 'funktion': d['funktion'],
+                                                 'argument': [f[0] for f in d['fall']]}).encode(),
                                env={'PATH': '/usr/bin:/bin', 'HOME': '/nonexistent'}, capture_output=True)
             svar = json.loads(r.stdout.split(marke.encode())[1])
-            if len(svar) != antal:
-                raise ValueError
-        except (subprocess.TimeoutExpired, IndexError, TypeError, ValueError):
-            svar = [None] * antal
-    svar = iter(svar)
-    for namn, grupp, ska in zip(('stoppar en giltig plan', 'släpper ändringen kvar i basen',
-                                 'släpper ändringen före ett beroende'), grupper, (True, False, False)):
-        delsvar = [next(svar) for _ in grupp]
-        if any(x is None or (x == 0) != ska for x in delsvar):
-            fel.append(namn)
-    return fel
+        except (subprocess.TimeoutExpired, IndexError, ValueError, RecursionError):
+            return ['koden går inte att köra']
+    if not isinstance(svar, list) or len(svar) != len(d['fall']):
+        return ['koden går inte att köra']
+    return [f'fall {n} ger fel svar' for n, (s, f) in enumerate(zip(svar, d['fall']), 1)
+            if not (isinstance(s, list) and len(s) == 1 and lika(s[0], f[1]))]
 
 
 def doma_b(d, filer, kor, db):
@@ -177,6 +156,6 @@ def doma(uppgift, filer, kor, db='prov'):
     try:
         if uppgift['facit'] == 'B':
             return doma_b(uppgift['data'], [filer[f] for f in uppgift['filer']], kor, db)
-        return doma_a(uppgift['data'], filer, kor, db)
+        return doma_a(uppgift['data'], uppgift['filer'][0], filer[uppgift['filer'][0]])
     except subprocess.TimeoutExpired:
         return ['tidsgränsen']

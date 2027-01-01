@@ -5,11 +5,33 @@ om ett bygge lyckas oftare när Zeus har hämtat en lärdom ur projektets minne.
 [#1540](https://github.com/Carneteg/Project-Zeus/issues/1540#issuecomment-8046897215). Det här är **inte** slutprovet för
 idékö 52: det går genom Zeus vanliga väg och hålls i #1540.
 
+## Versioner
+
+| Version | Vad | Läge |
+|---|---|---|
+| 1 | Första provet | Kört. A visade ingen effekt, eftersom modellen klarade alla uppgifter utan lärdom. Resultatet står kvar längst ned |
+| 2 | Nya A-uppgifter, B oförändrat | Gäller. Tobias godkände nya A-uppgifter 2027-01-01 15:56 |
+
+Hela provet körs om i version 2, även B. Texten nedan beskriver version 2. Version 1 finns i `94f03ba8`.
+
+### Förproven som valde A-uppgifterna
+
+Förproven görs utan lärdom och frågar bara om modellen gör felet.
+
+| Förprov | Uppgifter | Fel utan lärdom | Kostnad |
+|---|---|---|---|
+| 1. Fel som går att undvika med omdöme: å, ä, ö i bokstavsordning, formler i Excel-filer, jokertecken i sökning, adress i fritext, för stor indata, nyckel i logg, sommartid, falska länkar, belopp med särskilda tecken | 36 (9 sorter) | 4, högst 2 av 4 i en sort | 4,03 kr |
+| 2. Fel som beror på en egenhet i projektets data som ordern inte nämner | 20 (5 sorter) | 20 | 0,52 kr |
+
+Modellen gör alltså sällan de allmänna felen, men alltid de projektbundna. Version 2 använder därför de fem sorterna ur
+förprov 2, med fyra **andra** funktioner per sort än de som förprovet använde. Uppgifterna är valda för att modellen ska
+misslyckas utan lärdom. Hur ofta det sker i verkliga ordrar säger provet inget om.
+
 ## Låst före första körningen
 
 | Vad | Fil | Låst av |
 |---|---|---|
-| Uppgifter, lärdomar, neutral text och motprov | `scripts/larprov/facit.py` | summan i `tests/test_larprov.py` |
+| Uppgifter, lärdomar, neutral text och motprov | `scripts/larprov/facit.py` och `fel.py` | summan i `tests/test_larprov.py` |
 | Domaren | `scripts/larprov/domare.py` | filens sha256 i samma test |
 | Körningen: uppdragets text, modell, inställningar, ordning och domslut | `scripts/larprov/kor.py` | filens sha256 |
 | Provversionen av minnet | `scripts/larprov/minne.sql` | filens sha256 |
@@ -19,24 +41,24 @@ redovisas ändå.
 
 | | A: lär av ett fel | B: lär av det som fungerat |
 |---|---|---|
-| Uppgift | Planera i vilken ordning ändringar provas, och skriv en kontroll av planen | Ändra en databasfunktion och ta tillbaka ändringen |
-| Lärdomen | Ändringen låg kvar i provets bas, eller kördes före sitt beroende | Avbryt om funktionen inte ser ut som väntat, och återställ exakt |
-| Godkänt | Planen går att köra, båda felen nekas och giltiga planer släpps | Rätt resultat, exakt återställning och stopp utan ändring på oväntad bas |
-| Antal | 20 uppgifter ur en mall | 20 uppgifter ur fyra mallar |
+| Uppgift | Skriv en funktion som räknar på rader ur projektets data | Ändra en databasfunktion och ta tillbaka ändringen |
+| Lärdomen | Granskarens text när en annan funktion i samma fil föll: beloppen är i ören, tillstånd 9 är borttaget, pris -1 betyder att priset saknas, samma köp kommer två gånger, tiden är svensk | Avbryt om funktionen inte ser ut som väntat, och återställ exakt |
+| Godkänt | Rätt svar i sex fall, varav minst fyra där egenheten ändrar svaret | Rätt resultat, exakt återställning och stopp utan ändring på oväntad bas |
+| Antal | 20 uppgifter av fem sorter | 20 uppgifter ur fyra mallar |
 
 Uppgiftstexten säger inte vad lärdomen är. Domen ges av kod som inte vet om uppdraget bar en lärdom.
 
 ## Så körs det
 
-1. Minnet fylls med tio tidigare ordrar i ett påhittat projekt. Provversionen av minnet väljer vad byggaren får se. De två
+1. Minnet fylls med fjorton tidigare ordrar i ett påhittat projekt. Provversionen av minnet väljer vad byggaren får se. De sex
    ordrar som provet gäller är äldst, så de väljs för att de passar och inte för att de är nya.
 2. Varje uppgift görs två gånger: med det minnet valde, och med en neutral text under samma rubrik och med exakt lika
    många tecken. Den beskriver projektet och ger inga råd. 80 svar i en ordning som slumpas med fast frö, utan samtal och utan rättning.
 3. Modellen är `gpt-6.1-sol` med leverantörens standardinställning för resonemang, högst 16 000 tokens per svar och
    filerna i ett fast JSON-format. Den är Zeus reserv i klassen koda-liten. Förstavalet där är en annan modell, så
    resultatet gäller inte den utan vidare.
-4. Taket är 200 kr för hela provet. Ett anrop startar bara om dess högsta möjliga kostnad ryms under taket.
-5. Alla svar hamnar i en enda fil, `docs/zeus/larprov/svar.jsonl`, som låses medan provet körs. Varje rad bär provets
+4. Taket är 200 kr för båda versionerna och förproven tillsammans. Version 2 får därför högst kosta 180 kr. Ett anrop startar bara om dess högsta möjliga kostnad ryms under taket.
+5. Alla svar hamnar i en enda fil, `docs/zeus/larprov/v2-svar.jsonl`, som låses medan provet körs. Varje rad bär provets
    version och uppdragets summa. Svarsfilen pushas till PR:en **innan** domen räknas ut.
 6. Domen körs som root. Byggarens kod körs då som en användare utan rättigheter och utan nät, och dess SQL som en roll
    utan särskilda rättigheter.
@@ -55,12 +77,23 @@ Uppgiftstexten säger inte vad lärdomen är. Domen ges av kod som inte vet om u
   i ett tvåsidigt teckentest: 6–0, 8–1, 10–2 och så vidare. Annars är svaret "ingen visad effekt". Provet är godkänt bara
   om båda klarar gränsen.
 - De tolv motproven gäller minnet och görs utan modell, före första anropet. Lärdomen får inte synas i fel projekt, efter
-  återkallelse eller utan bekräftelse, och en uppgift av den ena sorten får inte visa den andra sortens lärdom. Samma
+  återkallelse eller utan bekräftelse, och en uppgift får inte visa en annan sorts lärdom. Samma
   uppgift med orört minne ska visa sin lärdom. Faller ett motprov är hela provet underkänt, både A och B.
 
-## Resultat av första körningen, 2027-01-01
+## Vad det inte visar
 
-Körd på `94f03ba8`, version `a21a8070`. Svarsfilen pushades i `57e6aee7` före domen och har sha256 `fb0a60bc194f1457…`.
+- Bättre omdöme. Ett godkänt prov visar att en färdigskriven lärdom når byggaren och att den används, i A även på en annan
+  funktion än den som föll. Utan lärdomen saknar byggaren uppgiften, så en stor skillnad är väntad.
+- Att lärdomar hjälper mot allmänna fel. Förprov 1 tyder på att modellen sällan gör dem i små uppgifter.
+- Att lärandet hjälper i ett riktigt projekt. Uppgifterna är små, påhittade och valda för att lärdomen ska vara relevant.
+- Tjugo oberoende fall per facit. Uppgifterna kommer ur få mallar, så p-värdet gäller de mallarna.
+- Att Zeus själv kan formulera en bra lärdom. Lärdomarnas text är given.
+- Att minnet i drift gör detta. Provversionen blir en migration först efter simuleringen och ett eget ja.
+- Att byggaren läste lärdomen. Det visar läskvittot i 535.
+
+## Resultat av version 1, 2027-01-01
+
+Körd på `94f03ba8`, version `a21a8070`. Svaren ligger i `larprov/v1-svar.jsonl`. Filen pushades i `57e6aee7` före domen och har sha256 `fb0a60bc194f1457…`.
 80 svar, inga tekniska fel, 13,30 kr.
 
 | | Med lärdom | Utan | Vinst–förlust | Dom |
@@ -71,12 +104,3 @@ Körd på `94f03ba8`, version `a21a8070`. Svarsfilen pushades i `57e6aee7` före
 Motproven: 12 av 12. **Provet som helhet är inte godkänt**, eftersom A inte klarar gränsen. Modellen löste alla A-uppgifter
 utan lärdom, så A kunde inte visa någon skillnad. Det enda fallet som föll (A9 med lärdom) hade ett osynligt
 styrtecken mitt i koden. Ett nytt A-prov blir en ny version, och det här resultatet står kvar.
-
-## Vad det inte visar
-
-- Bättre omdöme. Ett godkänt prov visar att en färdigskriven lärdom når byggaren och att den följs.
-- Att lärandet hjälper i ett riktigt projekt. Uppgifterna är små, påhittade och valda för att lärdomen ska vara relevant.
-- Tjugo oberoende fall per facit. Uppgifterna kommer ur få mallar, så p-värdet gäller de mallarna.
-- Att Zeus själv kan formulera en bra lärdom. Lärdomarnas text är given.
-- Att minnet i drift gör detta. Provversionen blir en migration först efter simuleringen och ett eget ja.
-- Att byggaren läste lärdomen. Det visar läskvittot i 535.

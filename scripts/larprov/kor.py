@@ -29,10 +29,11 @@ from scripts.larprov import domare, facit
 MODELL = 'gpt-6.1-sol'
 SEK_IN, SEK_UT = 22e-6, 110e-6   # per token, Växelns pris i G0 2027-01-01
 MAX_UT = 16000                   # tokens i svaret, resonemanget inräknat
-TAK_SEK = 200
+TAK_SEK = 180                    # 200 kr för hela simuleringen, minus version 1 och förproven (17,86 kr)
 FORSOK = 3                       # ett anrop och högst två omkörningar vid tekniskt fel
 FRO = 20270101
-FIL = Path(__file__).resolve().parents[2] / 'docs/zeus/larprov/svar.jsonl'
+LASTA = ('domare.py', 'fel.py', 'kor.py', 'minne.sql')
+FIL = Path(__file__).resolve().parents[2] / 'docs/zeus/larprov/v2-svar.jsonl'
 PROJEKT, ANNAT = (uuid.uuid5(uuid.NAMESPACE_URL, f'larprov/{x}') for x in ('projekt', 'annat'))
 
 SYSTEM = ('Du bygger en del i ett programvaruprojekt. Gör det som ordern säger och inget annat. '
@@ -65,7 +66,7 @@ def order(namn, projekt, nr, titel, mal, sokvagar, status, utfall, minut):
 
 
 def minnet():
-    """Tio tidigare ordrar. De två som provet gäller är äldst, så de väljs för att de passar och inte för att de är nya."""
+    """Fjorton tidigare ordrar. De sex som provet gäller är äldst, så de väljs för att de passar och inte för att de är nya."""
     ut = [TABELL, (Path(__file__).parent / 'minne.sql').read_text(encoding='utf-8')]
     for i, m in enumerate(facit.MINNE):
         namn = m.get('nyckel', f'ovrig{i}')
@@ -87,10 +88,11 @@ def hamta(kor, db, u, projekt=PROJEKT, fore=''):
 
 def motprov(kor, db):
     """[(sätt, uppgift, rätt)]. Lärdomen ska inte synas. Samma uppgift med orört minne ska visa den."""
-    alla, text, ut = {u['id']: u for u in facit.uppgifter()}, {'A': facit.LARDOM_A, 'B': facit.LARDOM_B}, []
+    alla, ut = {u['id']: u for u in facit.uppgifter()}, []
+    text = {u['nyckel']: u['lardom'] for u in alla.values()}
     for m in facit.MOTPROV:
         u = alla[m['uppgift']]
-        egen, projekt, fore = u['facit'], PROJEKT, ''
+        egen, projekt, fore = u['nyckel'], PROJEKT, ''
         if m['satt'] == 'fel projekt':
             projekt = ANNAT
         elif m['satt'] == 'återkallad':
@@ -98,9 +100,10 @@ def motprov(kor, db):
                     'on conflict (order_id) do update set aterkallad_at = now();')
         elif m['satt'] == 'obekräftad':
             fore = f"update public.zeus_projektlardom set bekraftad_at = null where order_id = {lit(oid(egen))};"
-        else:                                                    # annan uppgift: den andra sortens lärdom
-            egen = 'B' if egen == 'A' else 'A'
-        ratt = text[egen] not in hamta(kor, db, u, projekt, fore) and text[u['facit']] in hamta(kor, db, u)
+        vanlig, prov = hamta(kor, db, u), hamta(kor, db, u, projekt, fore)
+        andra = [t for k, t in text.items() if k != egen]        # annan uppgift: ingen annan sorts lärdom syns
+        ratt = text[egen] in vanlig and (not any(t in vanlig for t in andra) if m['satt'] == 'annan uppgift'
+                                         else text[egen] not in prov)
         ut.append((m['satt'], u['id'], ratt))
     return ut
 
@@ -143,7 +146,7 @@ def varst(text):
 def version():
     """Summan av allt som är låst. Den står i varje rad, så svar från olika versioner kan inte blandas."""
     mapp = Path(__file__).parent
-    delar = [facit.summa()] + [hashlib.sha256((mapp / f).read_bytes()).hexdigest() for f in ('domare.py', 'kor.py', 'minne.sql')]
+    delar = [facit.summa()] + [hashlib.sha256((mapp / f).read_bytes()).hexdigest() for f in LASTA]
     return hashlib.sha256(' '.join(delar).encode()).hexdigest()
 
 
