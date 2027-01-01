@@ -1,0 +1,16 @@
+{
+  "id": "claude-dom-prov-20270101",
+  "vad": "Zeus lägger in jsdom i paketlistan när en order kräver prov mot ett riktigt DOM-träd.",
+  "kedjesteg": "5 Bygg",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/grund.py, cloud/test_grund.py, cloud/projektpr.py (ett anrop), projektmallar/dom-prov/",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, och Pants plan 15 del 2 har prov mot jsdom.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Nej.",
+  "gren": "claude/project-thread-kuy9b9",
+  "pr": null,
+  "lage": "Pågår."
+}

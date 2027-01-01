@@ -1513,8 +1513,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
-    # Databasgrunden läggs in före kravproven, så att den hör till basen de prövas mot.
-    grund = gr.Grund(wt, order['sokvagar']).forbered() if imp is None and automerge else None
+    # Databasgrunden och ordernas provpaket läggs in före kravproven, så att de hör till basen de prövas mot.
+    grund = gr.Grund(wt, order['sokvagar'], '\n'.join([order['mal'], *order['klart_nar']])).forbered() \
+        if imp is None and automerge else None
     if grund is not None:
         historik['grund'] = sorted(grund.skrivna)
         order['grund_md'], order['_grund'] = grund.ordertext(), sorted(grund.zeus_filer())

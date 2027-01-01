@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "cloud/kravprov.py, cloud/test_kravprov.py, cloud/projektpr.py (två texter)",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, och Pants plan 15 del 2 har passerat kravprovet K1.",
   "beroenden": "Inga.",
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-kuy9b9",
   "pr": 1934,
-  "lage": "Pågår."
+  "lage": "Mergad i #1934 (c59594d2). Pants del 2 passerade K1 i försök 2."
 }
