@@ -9,3 +9,4 @@ Källorna #1848, #1863 och #1866 har var sin commit. #1868 ingår redan i basen.
 - Gemensam databaskedja, G0-simulering, oberoende granskning, versionsbundna beslut, återställningsprov och driftkontroll återstår. Använd aktuell summa från väntelistan även för 529. Ingen egen merge eller drift. Källgrenarna lämnas orörda.
 - Uppdaterat av Codex den 31 december 2026. Godkända byggorder på första försöket var 83 av 129 med forsok=0.
 - Efter granskning av 13d07957 kräver 529 även 376 och dess underlag. Bara en senare rond ersätter ett saknat beslut. Läsprov med fyra syntetiska fall gav larm för samtidiga råd och aktuell rond utan beslut, inga larm vid aktuellt beslut eller ersatt råd. X7 prövar de fyra fallen och kampanj med ledig respektive stoppad budget efter 522. X7 återstår.
+- Reservbyte: Claude synkar, låter granska och mergar från 2027-01-01 10:35 CET. Grenen har stått orörd sedan 2026-12-31 07:27. SQL:en är Codex och oförändrad.
