@@ -2,7 +2,7 @@
 // Behåll samma ID vid omprövning. Byt revision och kontrollera bevisen på nytt.
 const kbKravR2 = {
   version: 'R2',
-  dokument: 'bb653393e6d69fad962f4a6a8f4a43ef756979a1',
+  dokument: 'e16dbe41d1bfe0fd5bade10bd5d3d84655739567',
   faststallande: null,
   rader: [
     {id:'Z001', revision:1, status:'delprov'},
@@ -50,7 +50,7 @@ const kbKravR2 = {
     {id:'Z043', revision:1, status:'aterstar'},
     {id:'Z044', revision:1, status:'aterstar'},
     {id:'Z045', revision:1, status:'aterstar'},
-    {id:'Z046', revision:1, status:'undantag', beslut:'https://github.com/Carneteg/Zeus-private/blob/4d7edb77bc32ee54ead6d183e9851dac9f7ce9b6/docs/zeus/AGARBESLUT.md#L182-L188'},
+    {id:'Z046', revision:2, status:'separat', beslut:'https://github.com/Carneteg/Zeus-private/blob/6a521c8785a0a92fe155f5042693f454099ccaad/docs/zeus/AGARBESLUT.md#L2187-L2203'},
     {id:'Z047', revision:1, status:'undantag', beslut:'https://github.com/Carneteg/Zeus-private/blob/4d7edb77bc32ee54ead6d183e9851dac9f7ce9b6/docs/zeus/AGARBESLUT.md#L182-L188'},
     {id:'Z048', revision:1, status:'aterstar'},
     {id:'Z049', revision:1, status:'aterstar'},
