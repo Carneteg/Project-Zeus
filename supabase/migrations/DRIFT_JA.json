@@ -1616,6 +1616,13 @@
       "kalla": "Tobias kortsvar 2027-01-01 07:42 svensk tid. Kortet angav att ändringen sätts i drift en gång, efter fristående granskning och gröna prov, och att släppet sker även om supportchefen säger nej eller dess granskning misslyckas. Zeus-private #65, merge 9721281f719291525808fcf7fb06afe5e399ebc5, docs/zeus/AGARBESLUT.md, binder båda filerna. 537 byter två funktioner, zeus_support_prov_regel_531 och zeus_support_prov_svar_531: koden avgör släppet i det privata supportprovet och supportchefen granskar svarstexten. Ett avbrutet uppdrag släpper inget och nödstoppet håller släppet. Rättigheterna är oförändrade. PR #1917, head 49c0d7c11bb1aa0d930d974cb7d66de5764d3155, squash-merge 395a53d0ce45da87c5da5c844c2fbbd6ea841f75, fristående GODKÄNN 8276758433 på exakt head, grön obligatorisk CI med databaskedjan (körning 53111751192). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "7b792fba94972260193ea78c4fce3e92e2f6c9ef2531c307a8039da276facb85",
       "rollback_sha256": "31ad0cf7d2dfdaee022be3bdab74102f1eda41c6b9ed66e978f311b938daeb0b"
+    },
+    "528": {
+      "datum": "2026-12-28",
+      "citat": "allt kan sättas i drift med mitt ja",
+      "kalla": "Tobias i projektchatten 2026-12-28 20:03 svensk tid. Meddelandet nämner varken numret eller SQL-filens sha256 och kan också läsas som att drift kräver hans ja. Beslutet om 528 och bindningen till filerna ger Tobias genom att själv merga den här posten. 528 ändrar bara det förväntade värdet i självtestet zeus_selftest_boardos, så att det räknar med beviljat månadstillägg och den globala gränsen. Inga budgetgränser, beslut, scheman, rättigheter eller rader ändras. PR #1907, head 0b1b5e2772e603320eaaaee235638a105ee0b275, squash-merge 9a1f68d2c1c060fa91b8e5abf36c9276e9aee603, fristående GODKÄNN 8278665143 på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till filerna med nedanstående SHA-256; ändras de gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "5d3e36577c82ecbffc05d7183c239cb34ad6ae8f888be1fce9081446bc9cb13c",
+      "rollback_sha256": "53fb1665fd1750f6f8dfd0832a78ef17fcf72a640c61a915c61fd4ff97ca53cc"
     }
   },
   "readback_environment_audit": {
