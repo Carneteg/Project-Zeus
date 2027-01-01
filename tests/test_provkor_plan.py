@@ -149,6 +149,7 @@ class ProvkorPlan(unittest.TestCase):
         lank = 'Betallänken står ordagrant i ordern'
         for rad, stopp in ((lank, 1), (lank + ': https://buy.stripe.com/test_abc12345', 0),
                            ('Filen anger en 40 teckens commit-SHA', 1),
+                           ('Filen anger en 40-teckens commit-SHA', 1),
                            ('Filen anger en 40 teckens commit-SHA: ' + 'a1' * 20, 0),
                            ('README anger exakt commit-meddelande', 0), ('Betallänken är inte ordagrant i ordern', 0),
                            ('Länken som verktyget betallank ger', 0)):

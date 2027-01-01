@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.error
@@ -213,11 +214,24 @@ class Protokoll(unittest.TestCase):
         self.assertEqual(dom(bara_a, prov, doma)['resultat'], 'ingen visad effekt i båda')
 
 
-def kan_isolera():
-    return bool(shutil.which('unshare')) and subprocess.run(['unshare', '-rn', 'true'], capture_output=True).returncode == 0
+PG = domare.pgbin() and shutil.which('psql')
 
 
-@unittest.skipUnless(domare.pgbin() and shutil.which('psql') and kan_isolera(), 'kräver PostgreSQL och unshare lokalt')
+@unittest.skipUnless(PG and os.geteuid() != 0 and shutil.which('sudo')
+                     and subprocess.run(['sudo', '-n', 'true'], capture_output=True).returncode == 0,
+                     'kör som root, eller kräver PostgreSQL och sudo utan lösenord')
+class DomareSomRoot(unittest.TestCase):
+    """Domen körs som root (LARPROV.md). GitHubs maskiner kör proven som en vanlig användare."""
+
+    def test_domarens_prov_som_root(self):
+        r = subprocess.run(['sudo', '-n', 'env', 'PYTHONDONTWRITEBYTECODE=1', sys.executable, '-m', 'unittest',
+                            'tests.test_larprov.Domare'], cwd=Path(__file__).resolve().parents[1],
+                           capture_output=True, text=True, timeout=300)
+        self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+        self.assertNotIn('skipped', r.stderr)
+
+
+@unittest.skipUnless(PG and os.geteuid() == 0, 'domen körs som root med PostgreSQL')
 class Domare(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -302,7 +316,6 @@ class Domare(unittest.TestCase):
                 self.assertFalse(k(sql)[0], sql)
             self.assertEqual(k("select regexp_replace('a  b', '\\s+', '_')"), (True, 'a_b'))
 
-    @unittest.skipUnless(os.geteuid() == 0, 'bara root kan byta användare')
     def test_kontrollen_kor_utan_rattigheter(self):
         u = self.alla['A1']
         with tempfile.TemporaryDirectory() as mapp:

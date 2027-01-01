@@ -547,7 +547,7 @@ def underlag_i_ordern(r, delar, kvar, repo, repofiler):
         elif 'verktyget betallank' in t and not finns:
             r.lagg('risk', [d['nr']], 'underlag', 'betallänken ska komma från verktyget betallank. Svarar det inte '
                    'stannar delen')
-        if re.search(r'40 tecken\w* (lång )?commit-SHA|exakt commit-SHA', t, re.I) and not SHA40.search(t):
+        if re.search(r'40[- ]tecken\w* (lång )?commit-SHA|exakt commit-SHA', t, re.I) and not SHA40.search(t):
             r.lagg('stopp', [d['nr']], 'underlag', 'delen kräver en exakt commit-SHA som inte står i ordern. Byggmiljön '
                    'har inget git och en commit kan inte innehålla sin egen SHA')
 
