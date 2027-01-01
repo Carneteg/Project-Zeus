@@ -94,6 +94,10 @@ begin
    raise exception '529: ersatt råd gav larm'; end if;
 end $$;
 -- Samma lokala transaktion som ovan. Kopior utan triggers och utan verkliga order.
+-- Isolera även projektets slug. Originaltabellen berörs inte av ändringen.
+alter table public.board_projects rename to original_projekt_529;
+create table public.board_projects as select * from public.original_projekt_529
+  where slug='rokprov-sandlada';
 alter table public.zeus_rokprov rename to original_rokprov_529;
 alter table public.zeus_byggorder rename to original_order_529;
 alter table public.zeus_projekt_leveranskvitton rename to original_kvitto_529;
@@ -120,6 +124,20 @@ begin
   insert into zeus_rollhandelse(projekt_id,roll,kalla,status,tid,belagg)
     values(p,'qa','rokprov','klar',now()-interval '20 minutes','rökprov '||nattdatum||', byggorder '||rot);
   if exists(select from zeus_utfall_529(now()) where ref=rot) then raise exception '529: falsklarm på sandlådan'; end if;
+
+  -- Samma id och giltig QA räcker inte för undantaget om sluggen är fel.
+  update board_projects set slug='fel-sandlada-529' where id=p;
+  if not found or (select count(*) from zeus_utfall_529(now())
+      where kedja='rökprov' and ref=rot and lage='ofullständig leverans')<>1 then
+    raise exception '529: rätt projekt-id med fel slug fick sandlådans undantag'; end if;
+  update board_projects set slug='rokprov-sandlada' where id=p;
+
+  -- En avslutad natt utan order ska larma på projektets id efter fristen.
+  update zeus_rokprov set order_id=null,steg='pr',avslut='avgjord' where project_id=p;
+  if (select count(*) from zeus_utfall_529(now())
+      where kedja='rökprov' and ref=p and lage='merge saknas')<>1 then
+    raise exception '529: avslutad natt utan order saknar projektbundet mergelarm'; end if;
+  update zeus_rokprov set order_id=rot,steg='mergad',avslut='klar' where project_id=p;
 
   update zeus_byggorder set status='underkand';
   insert into zeus_byggorder(id,plan_id,project_id,del_nr,forsok,foregaende,status,head_sha,pr_nummer)
