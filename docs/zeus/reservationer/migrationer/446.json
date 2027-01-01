@@ -4,5 +4,6 @@
   "agare": "codex",
   "gren": "codex/ideko-46-gap",
   "syfte": "#1523, idékö 46. Kräv gap_steg för nya delar i gapplaner och bevara steget vid källomplanering, utan omskrivning av historiska planer.",
-  "status": "reserverad"
+  "status": "i_drift",
+  "lage": "Idékö 46, mergad i #1526. 446 i drift som 20261218083233, självtest 9/9. https://github.com/Carneteg/Project-Zeus/actions/runs/50257605385"
 }
