@@ -55,19 +55,55 @@ where w.slug='projekt' and t.status='pending' and t.projekt_typ in ('komponent',
   and not exists(select from public.agent_workers a where a.enabled and a.name<>'zeus-cloud'
     and 'projekt'=any(a.capabilities) and a.last_seen_at between p_nu-interval '15 minutes' and p_nu)
 union all
-select 'rökprov',r.order_id,x.fel,'Zeus',x.atgard
-from public.zeus_rokprov r
-left join public.zeus_projekt_leveranskvitton k on k.order_id=r.order_id and k.project_id=r.project_id
+select 'rökprov',coalesce(r.order_id,r.project_id),x.fel,'Zeus',x.atgard
+from (
+  -- Senaste avslutade natt per projekt efter fristen, även om merge uteblev.
+  select distinct on (n.project_id) n.*,
+    exists(select from public.board_projects p where p.id=n.project_id
+      and p.id=public.zeus_rokprov_projekt() and p.slug='rokprov-sandlada') as sandlada,
+    'rökprov '||n.natt||coalesce(', byggorder '||n.order_id,'') as referens
+  from public.zeus_rokprov n
+  where n.avslut is not null and n.avslutad_at<=p_nu-interval '20 minutes'
+  order by n.project_id,n.natt desc
+) r
+-- Som 530: följ bara en obruten, entydig kedja. Behåll raden för larm vid avbrott.
+left join lateral (
+  with recursive led as (
+    select a.id,a.del_nr,a.forsok,a.status,a.pr_nummer,a.head_sha
+    from public.zeus_byggorder a
+    where a.id=r.order_id and a.plan_id=r.plan_id and a.project_id=r.project_id
+    union all
+    select x.id,x.del_nr,x.forsok,x.status,x.pr_nummer,x.head_sha
+    from led l join public.zeus_byggorder x on x.foregaende=l.id
+    where l.status='underkand' and x.plan_id=r.plan_id and x.project_id=r.project_id
+      and x.del_nr=l.del_nr and x.forsok=l.forsok+1
+      and not exists(select from public.zeus_byggorder y where y.foregaende=l.id and y.id<>x.id)
+  )
+  select * from led l where not exists(
+    select from public.zeus_byggorder y where y.foregaende=l.id
+      or (y.plan_id=r.plan_id and y.del_nr=l.del_nr and y.forsok>l.forsok))
+) b on true
+left join public.zeus_projekt_leveranskvitton k on k.order_id=b.id and k.project_id=r.project_id
 cross join lateral (values
+ ('merge saknas','Kontrollera slutorder, PR och granskad version',
+   (r.steg='mergad' and r.avslutad_at>=r.startad_at
+    and b.status='godkand' and b.pr_nummer=k.pr_nummer and b.head_sha=k.head_sha
+    and k.granskad_sha=k.head_sha and k.head_sha ~ '^[0-9a-f]{40}$'
+    and k.mergad_sha ~ '^[0-9a-f]{40}$') is not true),
+ -- 343 kan nå tak eller sluttid samtidigt som PR:en mergas.
+ ('rökprov ej klart','Kontrollera nattens avslutsorsak',r.steg='mergad' and r.avslut<>'klar'),
+ -- 375 anger ursprungsordern. Efterkontrollen 530 anger dessutom slutorder och PR.
  ('QA-slutrad saknas','Stäm av slutstatus mot rolloggen',not exists(
    select from public.zeus_rollhandelse h where h.projekt_id=r.project_id and h.roll='qa'
-   and h.kalla='rokprov' and h.status='klar' and h.tid>=r.startad_at
-   and h.belagg like '%'||r.order_id::text||'%')),
- ('ofullständig leverans','Kontrollera publiceringsgrind, webbläsarprov och besöksrad',k.status is distinct from 'klar'
-   or not exists(select from public.zeus_projekt_besok v where v.id=k.besok_id and v.project_id=r.project_id))
+   and h.kalla='rokprov' and h.status=case when r.avslut='klar' then 'klar' else 'hinder' end
+   and h.tid between r.startad_at and p_nu
+   and h.belagg in (r.referens,r.referens||
+     case when b.id<>r.order_id then ', godkänt omförsök '||b.id else '' end||', PR '||b.pr_nummer))),
+ ('ofullständig leverans','Kontrollera publiceringsgrind, webbläsarprov och besöksrad',
+   not r.sandlada and (k.status is distinct from 'klar'
+   or not exists(select from public.zeus_projekt_besok v where v.id=k.besok_id and v.project_id=r.project_id)))
 ) x(fel,atgard,saknas)
-where r.avslut='klar' and r.avslutad_at<=p_nu-interval '20 minutes' and x.saknas
-  and r.natt=(select max(natt) from public.zeus_rokprov where avslut='klar' and avslutad_at<=p_nu-interval '20 minutes')
+where x.saknas
 $$;
 revoke all on function public.zeus_utfall_529(timestamptz) from public, anon, authenticated, service_role;
 
