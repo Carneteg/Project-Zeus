@@ -1825,3 +1825,9 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - 2026-12-30 (#1899): när ett jobb delas i fler matrisdelar behöver fyra ställen följa med: matrisen, `DELAR` i beviset, villkoret
   för steg som bara ska köras en gång (391) och texterna som nämner antalet. Pröva oberoendet genom att köra varje prov ensamt
   i ett nytt kluster innan delningen, och räkna proven i jobbens loggar efteråt.
+
+2027-01-01, prov 244 och årsskiftet (Claude, orsaken hittad av Codex i #1243): mutationsprov E tömde bara
+`zeus_model_prices`, men självtestet läser dagens pris, och från 2027-01-01 kommer det ur `zeus_model_price_schedule`.
+Mutationen blev utan verkan och kedjan röd för alla databasändringar. Ett mutationsprov ska först visa att mutationen ändrade det
+värde självtestet läser. Kedjan har fler datumfällor: `zeus_selftest_moln_kokopplad` blir falskt röd första dryga
+timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter bakåt.
