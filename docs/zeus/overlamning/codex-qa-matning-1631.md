@@ -24,3 +24,7 @@ filterkod. Alla sex kombinationer med och utan söktext gav väntat resultat.
 Testdatabasen var tillfällig och saknade nätverkslyssnare.
 Hela migrationskedjan, oberoende granskning och CI på slutlig version
 återstår. Ingen migration, drift eller ändring av 482 ingår.
+
+Reservbyte: Claude synkar, låter granska och mergar från 2027-01-01 12:40 CET.
+Koden är Codex och oförändrad sedan 3ac264b1. Följduppgifterna ligger hos Codex
+i en egen PR.
