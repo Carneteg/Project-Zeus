@@ -12,5 +12,5 @@
   "kraver_tobias": "Nej.",
   "gren": "claude/project-thread-kuy9b9",
   "pr": 1925,
-  "lage": "Mergad 2027-01-01 (#1925). Formatfelet har inte återkommit på fem nya ärenden. Kvar: fem i rad. Serien 2027-01-01 gav tre av fem godkända; två stoppades av en AI-granskning av annat skäl än formatet (kvitto på #1243). Nästa serie körs när produktens egen kod löser en missad hämtning."
+  "lage": "Mergad 2027-01-01 (#1925). Formatfelet har inte återkommit på fem nya ärenden. Kvar: fem i rad. Serien 2027-01-01 gav tre av fem godkända; två stoppades av ett AI-steg av annat skäl än formatet (kvitto på #1243). Nästa serie körs när produktens egen kod löser en missad hämtning."
 }

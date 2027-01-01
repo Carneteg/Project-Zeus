@@ -128,6 +128,42 @@ class ProvkorPlan(unittest.TestCase):
         self.assertEqual(self.fynd(ut, 'stopp', 'ägaruppgifter'), [])
         self.assertIn('LARM_AVSANDARE', self.fynd(ut, 'info', 'ägaruppgifter')[0]['text'])
 
+    def test_lucka_epost_och_oppen_fraga_ar_inget_krav_pa_uppgiften(self):
+        # Godkända ordrar fick falskt stopp i historikmätningen 2027-01-01.
+        for rad in ('En markerad plats för säljarens namn, organisationsnummer och telefon', 'Visa e-postadress i texten',
+                    'Firmans postadress är en öppen fråga till ägaren', 'Sidan nämner Firman som avsändare'):
+            self.assertEqual(self.fynd(self.kor(underlag([delen(1, ['app.js'], klart=[rad])])), 'stopp', ''), [], rad)
+        for kvar in ('En markerad plats för telefon; sidan visar organisationsnummer',
+                     'En markerad plats för logotypen samt sidan visar organisationsnummer',
+                     'Postadress visas på sidan. Öppen fråga: färgen'):
+            self.assertEqual(len(self.fynd(self.kor(underlag([delen(1, ['app.js'], klart=[kvar])])), 'stopp', '')), 1)
+
+    def test_forra_forsokets_fel_ar_inget_krav(self):
+        mal = ('Ett mål som är långt nog.\n\nRättning 1 av 2. Granskningen underkände förra försöket: företagsnamn saknas'
+               '\n\nRättning 2 av 2. Granskningen underkände förra försöket: postadress')
+        self.assertEqual(self.fynd(self.kor(underlag([delen(1, ['app.js'], mal=mal)])), 'stopp', ''), [])
+        self.assertEqual(len(self.fynd(self.kor(underlag([delen(1, ['app.js'], mal='Visa postadress på sidan.' + mal)])),
+                                       'stopp', '')), 1)
+
+    def test_underlag_som_ordern_sager_att_den_bar(self):
+        lank = 'Betallänken står ordagrant i ordern'
+        for rad, stopp in ((lank, 1), (lank + ': https://buy.stripe.com/test_abc12345', 0),
+                           ('Filen anger en 40 teckens commit-SHA', 1),
+                           ('Filen anger en 40-teckens commit-SHA', 1),
+                           ('Filen anger en 40 teckens commit-SHA: ' + 'a1' * 20, 0),
+                           ('README anger exakt commit-meddelande', 0), ('Betallänken är inte ordagrant i ordern', 0),
+                           ('Länken som verktyget betallank ger', 0)):
+            ut = self.kor(underlag([delen(1, ['app.js'], klart=[rad])]))
+            self.assertEqual(len(self.fynd(ut, 'stopp', 'underlag')), stopp, rad)
+
+    def test_del_som_far_andra_sidan_kan_ratta_k1(self):
+        ut = self.kor(underlag([delen(1, ['index.html']), delen(2, ['app.js'], beror=(1,))]), k1=['målytor'])
+        self.assertEqual([f['delar'] for f in self.fynd(ut, 'risk', 'publiceringsgrinden')], [[1]])
+        self.assertEqual([f['delar'] for f in self.fynd(ut, 'stopp', 'publiceringsgrinden')], [[2]])
+        for sokvag, niva in (('tests/*', 'stopp'), ('docs/', 'stopp'), ('*.html', 'risk'), ('sidor/ny.html', 'risk')):
+            ut = self.kor(underlag([delen(1, [sokvag])]), k1=['målytor'])
+            self.assertEqual(len(self.fynd(ut, niva, 'publiceringsgrinden')), 1, sokvag)
+
     def test_kod_utan_skriptfil(self):
         klart = ['kallor.json anger källan, och sidfoten läser från den']
         self.assertEqual(len(self.fynd(self.kor(underlag([delen(1, ['index.html'], klart=klart)])), 'risk', 'sökvägar')), 1)
