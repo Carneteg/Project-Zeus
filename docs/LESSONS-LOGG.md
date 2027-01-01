@@ -1851,6 +1851,10 @@ också var minnet gör nytta: `gpt-6.1-sol` gjorde sällan allmänna fel i små 
 egenhet i projektets data som ordern inte nämner (20 av 20). Spara därför projektets egenheter före allmänna råd.
 Ett prov som kör byggarens kod måste prövas även som vanlig användare: GitHubs maskiner nekade isoleringen som gick lokalt.
 En ny `.sql`-fil var som helst i repot kräver databaskedjan, även om den bara används i ett prov.
+2027-01-01, ett nytt steg före ägaren (540): lägg väntan i en egen tabell i stället för en ny status. En ny status i
+zeus_produktforslag hade rört varje ställe som läser status forslag. Med en egen tabell räckte det att byta notisen och vyn,
+och ett steg som står still kan inte dölja förslaget, eftersom vyn själv slutar dölja det när tiden gått ut. En sida som läser
+en tabell med namngivna kolumner slutar fungera mellan deploy och migration när kolumnerna är nya: läs alla kolumner där.
 
 2027-01-01, låst kravprov som delen inte kan göra grönt (Pants plan 15 del 2): provet kom från en tidigare del och krävde ordet
 "godkänt" i ett dokument utanför delens filer. Delen byggdes klart för 35 kr innan byggaren stoppade ordern för det. Omprövningen
