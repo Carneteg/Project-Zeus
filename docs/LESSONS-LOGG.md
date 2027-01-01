@@ -1837,3 +1837,10 @@ timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter 
 Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Kod avgör det som kod kan avgöra: är formatet fel
 faller svaret utan modellanrop, och är det rätt får modellen uppdraget och svaret utan formatkravet. Ett kvitto till modellen
 räcker inte, eftersom den då fortfarande har sista ordet. Lägg aldrig text ur svaret i det betrodda underlaget.
+
+2027-01-01, Pants privata supportprov (531, 536, 537): ett godkännande som bara står i uppdragstexten godtas aldrig pålitligt av
+en granskande modell, och ska inte göra det. Starkare text (536) ändrade inget. Skilj på vad koden kan pröva själv (åtgärden) och
+vad modellen ska bedöma (svarstexten). Även därefter föll två av fem likadana ärenden på en AI-flagga, medan tre gick igenom. Är
+fallet förutsägbart och frågan alltid densamma ska produktens egen kod lösa det, och AI bara ta avvikelserna. Starta inte fler
+likadana prov förrän det första har klarat alla steg. Ett avbrutet uppdrag är inte en avslutad granskning: räkna bara `completed`
+och `failed`.
