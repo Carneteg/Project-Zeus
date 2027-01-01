@@ -56,7 +56,7 @@ class Migration537(unittest.TestCase):
     def test_registrerad_och_provad_i_kedjan(self):
         res = json.loads((ROOT / 'docs/zeus/reservationer/migrationer/537.json').read_text(encoding='utf-8'))
         self.assertEqual((res['nummer'], res['agare']), (537, 'claude'))
-        text = migrationsstatus.las()['driftordning']['537']
+        text = migrationsstatus.las(ROOT)['driftordning']['537']
         if text.startswith('Ej i drift.'):
             for mapp in ('supabase/migrations', 'supabase/rollback'):
                 self.assertIn(hashlib.sha256((ROOT / mapp / NAMN).read_bytes()).hexdigest(), text)

@@ -11,6 +11,6 @@
   "beroenden": "531 och 536 i drift.",
   "kraver_tobias": "Ja till att koden avgör släppet i provet oavsett supportchefens utlåtande, och till drift.",
   "gren": "claude/project-thread-kuy9b9",
-  "lage": "Byggs som utkast 2026-12-31. Mergas inte före Tobias svar.",
+  "lage": "Tobias valde 2027-01-01 07:42 att koden avgör släppet. Protokoll: Zeus-private #65 (Tobias mergar). Därefter granskningsrunda 3/3 och full databaskedja.",
   "pr": 1917
 }
