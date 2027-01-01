@@ -19,7 +19,7 @@ declare
   agare constant text := '{"role":"authenticated","email":"tobias.carneteg@gmail.com","sub":"00000000-0000-0000-0000-000000000000"}';
   marke constant text := 'lackmarke538qzx';
   adress constant text := 'lackmarke538qzx@example.com';
-  r record; pid uuid; l uuid; l2 uuid; v text; n int := 0; x int; svar jsonb; felt text[] := '{}'; idag date := (now() at time zone 'Europe/Stockholm')::date;
+  r record; pid uuid; pid2 uuid; l uuid; l2 uuid; v text; n int := 0; x int; svar jsonb; felt text[] := '{}'; idag date := (now() at time zone 'Europe/Stockholm')::date;
 begin
   for r in select * from zeus_selftest_leadregister_538() loop
     n := n + 1;
@@ -41,6 +41,9 @@ begin
     end if;
   end loop;
 
+  if exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) roll where has_sequence_privilege(roll, 'zeus_lead_handelse_id_seq', 'usage,select,update')) then
+    raise exception '538: en API-roll når sekvensen';
+  end if;
   perform set_config('zeus.moln_dispatch_av', '1', true);
   update zeus_installningar set varde = 'false' where nyckel = 'nodstopp';
   perform set_config('request.jwt.claims', agare, true);
@@ -145,9 +148,9 @@ begin
 
   -- Ett svar hamnar i samma dialog bara från samma avsändare, och en oläst notis räcker.
   -- Svaret förnyar kontaktdatumet, så att en pågående dialog inte gallras, och sparar ett nytt samtycke.
-  update zeus_lead set senaste_kontakt_at = now() - interval '1 year' where id = l;
+  update zeus_lead set senaste_kontakt_at = now() - interval '1 year', samtycke_at = now() - interval '1 year' where id = l;
   perform zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456790', marke, adress, 'okand', 'mer ' || marke, 'nytt ' || marke, l);
-  if (select senaste_kontakt_at <> now() or samtycke_text <> 'nytt ' || marke from zeus_lead where id = l) then raise exception '538: svaret uppdaterade inte leadet'; end if;
+  if (select senaste_kontakt_at <> now() or samtycke_at <> now() or samtycke_text <> 'nytt ' || marke from zeus_lead where id = l) then raise exception '538: svaret uppdaterade inte leadet'; end if;
   if (select count(*) from zeus_lead_meddelande where lead_id = l) <> 2 or (select count(*) from zeus_agarnotis where project_id = pid) <> 1 then
     raise exception '538: svaret hamnade fel';
   end if;
@@ -177,6 +180,21 @@ begin
     elsif felt is not null then raise exception '538: märket finns kvar i %', felt;
     end if;
   end loop;
+  if (select provadresser from zeus_lead_projekt where project_id = pid) <> array['kvar@example.com'] then raise exception '538: provlistan efter raderingen'; end if;
+
+  -- Raderingen tar bara den personens leads i just det projektet.
+  insert into board_projects (name, thesis, status, phase, next_action, slug, projektklass)
+  values ('Prov 538 b', 'Fixtur för prov 538. Rullas tillbaka.', 'aktiv', 'Validering', 'Prov.', 'prov-538b-' || left(md5(random()::text), 6), 'prov')
+  returning id into pid2;
+  perform zeus_lead_uppgifter_538(pid2, 'Provansvarig', 'https://example.com/integritet', array['x'], 'Vi har fått ditt meddelande.', array['x@example.com']);
+  perform zeus_lead_lage_538(pid2, 'prov');
+  l := (zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456801', null, 'x@example.com', 'okand', 'a') ->> 'lead')::uuid;
+  perform zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456802', null, 'y@example.com', 'okand', 'b');
+  perform zeus_lead_ta_emot_538(pid2, 'mejl', 'ref-538-0123456801', null, 'x@example.com', 'okand', 'c');
+  if zeus_lead_radera_538(pid, l) <> 1 then raise exception '538: raderingen tog fel antal'; end if;
+  select string_agg(d.epost || ':' || d.prov || ':' || (select count(*) from zeus_lead_meddelande m where m.lead_id = d.id), ',' order by d.epost) into v
+    from zeus_lead d where d.avidentifierad_at is null;
+  if v is distinct from 'x@example.com:true:1,y@example.com:false:1' then raise exception '538: raderingen lämnade %', v; end if;
   if not exists (select 1 from zeus_sparrlista where hash = zeus_sparr_hash(adress) and orsak = 'agaren') then raise exception '538: spärren saknas'; end if;
   begin
     perform zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456792', marke, adress, 'okand', 'igen', null, l);
