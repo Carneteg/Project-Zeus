@@ -1,0 +1,16 @@
+{
+  "id": "claude-forslagspanel-pm-20270101",
+  "vad": "540: projektledaren svarar på förslagspanelens fynd innan produktförslaget når ägaren (idékö 48 steg 4). Avstängt från början.",
+  "kedjesteg": "Produktförslag",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "supabase/migrations/540_forslagspanel_pm.sql, supabase/rollback/540_forslagspanel_pm.sql, supabase/migrations/vantar/540.json, tests/db/forslagspanel_pm_540.sql, tests/test_migration_540.py, tests/test_contracts.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, contracts/installningar.json, contracts/sites-access.json, sites-admin/v3/src/js/67-produktforslag.js, sites-admin/v3/src/js/67b-forslag-i-beslut.js, sites-admin/v3/src/js/63c-projekt-oversikt.js, sites-admin/test-v3-projekt-oversikt.cjs, sites-admin/test-v3-produktforslag.cjs, sites-admin/test-v3-forslag-i-beslut.cjs, docs/zeus/FORSLAGSPANEL.md, docs/LESSONS-LOGG.md",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI och databaskedja, i drift efter Tobias summabundna ja, och påslagen av Tobias.",
+  "beroenden": "450, 485 och 499 i drift.",
+  "kraver_tobias": "Ja till merge och drift, och påslag av forslagspanel.aktiv.",
+  "gren": "claude/project-thread-2m8csd",
+  "lage": "Tobias 2027-01-01: \"bygg 48\". Gäller bygget. Databaskedjan startas när testkön är ledig.",
+  "pr": 1928
+}

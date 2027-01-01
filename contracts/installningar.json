@@ -2914,6 +2914,38 @@
       "anmarkning": "true: förslagspanelen (450) läser ett nytt produktförslag i skuggläge; godkända modeller utanför skribentens familj ger högst 5 fynd var, som sparas men inte visas för pm/EM eller ändrar flödet. false: inga nya omgångar; pågående avgörs som förut."
     },
     {
+      "id": "forslagspanel.aktiv",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "forslagspanel.aktiv"
+      },
+      "kommandobryggan": {
+        "vy": "Teknik",
+        "falt": "forslagspanel.aktiv"
+      },
+      "angra": true,
+      "status": "migration 540",
+      "sites": "att_bygga",
+      "anmarkning": "true: projektledaren svarar på panelens stopp och viktiga fynd innan produktförslaget kommer till ägaren (540); kräver forslagspanel.skugga. false (standard): förslaget kommer direkt och väntande förslag släpps."
+    },
+    {
+      "id": "forslagspanel.max_minuter",
+      "omrade": "utredning",
+      "kalla": {
+        "tabell": "zeus_installningar",
+        "nyckel": "forslagspanel.max_minuter"
+      },
+      "kommandobryggan": {
+        "vy": "Teknik",
+        "falt": "forslagspanel.max_minuter"
+      },
+      "angra": true,
+      "status": "migration 540",
+      "sites": "att_bygga",
+      "anmarkning": "Längsta tid i minuter (10–60, standard 30) för vart och ett av stegen panelen läser och projektledaren svarar (540). Sedan kommer förslaget till ägaren som det är."
+    },
+    {
       "id": "support.pa",
       "omrade": "utredning",
       "kalla": {
