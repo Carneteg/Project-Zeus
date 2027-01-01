@@ -42,12 +42,14 @@ create table public.zeus_lead_projekt (
   saljpaus_at timestamptz,
   ansvarig text check (length(btrim(ansvarig)) between 3 and 300),
   integritet_url text check (integritet_url ~ '^https://[^\s]{4,}$' and length(integritet_url) <= 300),
-  leverantorer text[] check (cardinality(leverantorer) between 1 and 10 and array_position(leverantorer, null) is null),
+  leverantorer text[] check (cardinality(leverantorer) between 1 and 10 and array_position(leverantorer, null) is null
+                                                            and array_position(leverantorer, '') is null),
   kvittotext text check (length(btrim(kvittotext)) between 20 and 2000),
   provadresser text[] not null default '{}' check (cardinality(provadresser) <= 10 and array_position(provadresser, null) is null),
   uppdaterad_at timestamptz not null default now(),
-  check (lage <> 'oppet' or (forst_oppnad_at is not null and ansvarig is not null and integritet_url is not null
-                             and leverantorer is not null and kvittotext is not null))
+  check (lage <> 'oppet' or forst_oppnad_at is not null),
+  -- Ett projekt som har varit öppet tar emot även som stängt, så uppgifterna måste finnas kvar.
+  check (forst_oppnad_at is null or (ansvarig is not null and integritet_url is not null and leverantorer is not null and kvittotext is not null))
 );
 comment on table public.zeus_lead_projekt is
   '538: läge och förutsättningar för leads per projekt. Öppet läge kräver ansvarig, integritetssida, leverantörer och kvittotext.';
@@ -127,17 +129,26 @@ begin
     execute format('grant select on table public.%I to authenticated', t);
     execute format('create policy %I on public.%I for select to authenticated using (public.is_admin())', t || '_agare', t);
   end loop;
+  revoke all on sequence public.zeus_lead_handelse_id_seq from public, anon, authenticated, service_role;
 end $rls538$;
 
--- Det som måste finnas före öppning. Hela raden skrivs; null tar bort ett värde, utom i öppet läge där tabellen nekar.
+-- Det som måste finnas före öppning. Hela raden skrivs; null tar bort ett värde, utom när projektet har
+-- öppnats, då tabellen nekar.
 create function public.zeus_lead_uppgifter_538(p_project uuid, p_ansvarig text, p_integritet_url text, p_leverantorer text[],
                                                p_kvittotext text, p_provadresser text[]) returns void
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
   v_prov text[];
+  v_lev text[];
 begin
   if not public.is_admin() then
     raise exception 'zeus_spärr: 538: bara_agaren';
+  end if;
+  if not exists (select 1 from board_projects where id = p_project) then
+    raise exception 'zeus_spärr: 538: okant_projekt';
+  end if;
+  if p_leverantorer is not null then
+    select coalesce(array_agg(btrim(x)), '{}') into v_lev from unnest(p_leverantorer) x;
   end if;
   select coalesce(array_agg(distinct lower(btrim(a))), '{}') into v_prov from unnest(p_provadresser) a;
   if exists (select 1 from unnest(v_prov) a where a is null or length(a) > 254 or a !~ '^[^@\s]+@[^@\s]+\.[a-z]{2,}$') then
@@ -145,12 +156,11 @@ begin
   end if;
   begin
     insert into zeus_lead_projekt as l (project_id, ansvarig, integritet_url, leverantorer, kvittotext, provadresser)
-    values (p_project, p_ansvarig, p_integritet_url, p_leverantorer, p_kvittotext, v_prov)
+    values (p_project, p_ansvarig, p_integritet_url, v_lev, p_kvittotext, v_prov)
     on conflict (project_id) do update set ansvarig = excluded.ansvarig, integritet_url = excluded.integritet_url,
       leverantorer = excluded.leverantorer, kvittotext = excluded.kvittotext, provadresser = excluded.provadresser, uppdaterad_at = now();
-  exception
-    when check_violation then raise exception 'zeus_spärr: 538: ogiltiga_uppgifter';
-    when foreign_key_violation then raise exception 'zeus_spärr: 538: okant_projekt';
+  exception when others then
+    raise exception 'zeus_spärr: 538: ogiltiga_uppgifter (%)', sqlstate;
   end;
 end $fn$;
 
@@ -204,6 +214,7 @@ end $fn$;
 -- Tar emot ett meddelande. p_lead anges när det är ett svar i en befintlig dialog och måste då höra till samma projekt och
 -- samma avsändare. p_ref är leveransens id från formuläret eller mejltjänsten. Svaret innehåller bara id och fasta koder.
 -- Allt prövas före skrivningen, och ett oväntat fel byts mot en fast kod, så att ingen rad med innehåll hamnar i loggen.
+-- Den som får körrätt måste anropa med bundna värden: databasen loggar hela satsen vid fel, och då följer inskrivna värden med.
 create function public.zeus_lead_ta_emot_538(p_project uuid, p_kalla text, p_ref text, p_namn text, p_epost text, p_typ text,
                                              p_text text, p_samtycke_text text default null, p_lead uuid default null) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $fn$
@@ -252,7 +263,8 @@ begin
       returning id into v_lead;
     else
       v_lead := d.id;
-      update zeus_lead set senaste_kontakt_at = now() where id = v_lead;
+      update zeus_lead set senaste_kontakt_at = now(), samtycke_text = coalesce(v_samtycke, samtycke_text),
+             samtycke_at = case when v_samtycke is not null then now() else samtycke_at end where id = v_lead;
     end if;
     insert into zeus_lead_meddelande (lead_id, project_id, riktning, text, status) values (v_lead, p_project, 'in', p_text, 'mottaget');
     insert into zeus_lead_handelse (lead_id, project_id, handelse, ref_sha256) values (v_lead, p_project, 'mottaget', v_ref);
@@ -290,26 +302,33 @@ create function public.zeus_lead_avidentifiera_538(p_lead uuid, p_orsak text) re
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
   v_project uuid;
+  v_epost text;
 begin
-  update zeus_lead set namn = null, epost = null, samtycke_text = null, avidentifierad_at = now(), avidentifierad_orsak = p_orsak
-   where id = p_lead and avidentifierad_at is null returning project_id into v_project;
-  if v_project is null then
+  select project_id, epost into v_project, v_epost from zeus_lead where id = p_lead and avidentifierad_at is null for update;
+  if not found then
     return false;
   end if;
+  update zeus_lead set namn = null, epost = null, samtycke_text = null, avidentifierad_at = now(), avidentifierad_orsak = p_orsak
+   where id = p_lead;
+  update zeus_lead_projekt set provadresser = array_remove(provadresser, v_epost) where project_id = v_project and v_epost = any(provadresser);
   delete from zeus_lead_meddelande where lead_id = p_lead;
   insert into zeus_lead_handelse (lead_id, project_id, handelse) values (p_lead, v_project, 'avidentifierat');
   return true;
 end $fn$;
 
--- Radering på personens begäran. Med p_sparra läggs adressen först på den gemensamma spärrlistan, som bara sparar ett kontrollvärde.
-create function public.zeus_lead_radera_538(p_project uuid, p_lead uuid, p_sparra boolean default false) returns boolean
+-- Radering på personens begäran: alla leads i projektet med samma adress, inte bara det som pekas ut. Svaret är antalet. Med p_sparra läggs adressen först på den gemensamma spärrlistan, som bara sparar ett kontrollvärde.
+create function public.zeus_lead_radera_538(p_project uuid, p_lead uuid, p_sparra boolean default false) returns int
 language plpgsql security definer set search_path = public, pg_temp as $fn$
 declare
   d zeus_lead;
+  r record;
+  n int := 0;
 begin
   if not public.is_admin() then
     raise exception 'zeus_spärr: 538: bara_agaren';
   end if;
+  -- Samma låsordning som mottagningen: projektet först, sedan leadet. Ingen ny leverans kommer in under raderingen.
+  perform 1 from zeus_lead_projekt where project_id = p_project for update;
   select * into d from zeus_lead where id = p_lead and project_id = p_project for update;
   if d.id is null then
     raise exception 'zeus_spärr: 538: okant_lead';
@@ -317,7 +336,12 @@ begin
   if p_sparra and d.epost is not null then
     perform zeus_sparra(d.epost, 'agaren');
   end if;
-  return zeus_lead_avidentifiera_538(p_lead, 'begaran');
+  for r in select id from zeus_lead where project_id = p_project and epost = d.epost order by id for update loop
+    if zeus_lead_avidentifiera_538(r.id, 'begaran') then
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
 end $fn$;
 
 create function public.zeus_lead_gallra_538() returns int
@@ -329,6 +353,7 @@ begin
   if (select (varde #>> '{}') from zeus_installningar where nyckel = 'nodstopp') is distinct from 'false' then
     return 0;
   end if;
+  perform 1 from zeus_lead_projekt order by project_id for update;
   for r in select id from zeus_lead
             where avidentifierad_at is null and utfall is distinct from 'kopt'
               and ((senaste_kontakt_at at time zone 'Europe/Stockholm')::date + interval '6 months')::date < (now() at time zone 'Europe/Stockholm')::date
@@ -406,7 +431,9 @@ begin
     end;
     flode := flode || zeus_lead_radera_538(pid, l1)::text;
     flode := flode || (select (namn is null and epost is null and samtycke_text is null)::text from zeus_lead where id = l1)
-      || (select count(*)::text from zeus_lead_meddelande where lead_id = l1)
+      || (select count(*)::text from zeus_lead_meddelande where lead_id = l1);
+    perform zeus_lead_uppgifter_538(pid, null, null, null, null, array[a]);
+    flode := flode
       || (zeus_lead_ta_emot_538(pid, 'formular', 'selftest-538-ref-1', 'Prov', a, 'forening', 'Vad kostar det?') ->> 'nytt');
     flode := flode || (select count(*)::text from zeus_lead where project_id = pid and avidentifierad_at is null);
 
@@ -425,7 +452,7 @@ begin
   ok := (fel is null and lagen = array['stangt', 'saknas: ansvarig,integritet,leverantorer,kvittotext', 'inte_provadress', 'bara_agaren']) is true;
   detalj := coalesce(fel, array_to_string(lagen, ' | ')); return next;
   test := '2 ett lead tas emot en gång, nekas från ett annat projekt och går att radera utan att komma tillbaka';
-  ok := (fel is null and flode = array['true', 'false', 'okand_dialog', 'true', 'true', '0', 'false', '0']) is true;
+  ok := (fel is null and flode = array['true', 'false', 'okand_dialog', '1', 'true', '0', 'false', '0']) is true;
   detalj := coalesce(fel, array_to_string(flode, ' | ')); return next;
   test := '3 gallringen tar det gamla leadet och lämnar det nya';
   ok := (fel is null and gallrat = 'gallring,kvar') is true;

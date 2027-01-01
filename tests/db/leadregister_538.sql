@@ -70,8 +70,20 @@ begin
     perform zeus_lead_uppgifter_538(pid, null, 'https://example.com/integritet', array['provleverantör'], 'Vi har fått ditt meddelande.', '{}');
     raise exception 'släpptes';
   exception when others then
-    if sqlerrm <> 'zeus_spärr: 538: ogiltiga_uppgifter' then raise exception '538: ett öppet projekt tappade ansvarig: %', sqlerrm; end if;
+    if sqlerrm <> 'zeus_spärr: 538: ogiltiga_uppgifter (23514)' then raise exception '538: ett öppet projekt tappade ansvarig: %', sqlerrm; end if;
   end;
+  for n in 1..3 loop
+    begin
+      -- Saknat projekt, tom leverantör och för lång text, alla med märket i provadressen.
+      perform zeus_lead_uppgifter_538(case when n > 1 then pid end, 'Provansvarig', 'https://example.com/integritet', array[case when n = 2 then ' ' else 'x' end],
+        case when n = 3 then repeat('x', 2001) else 'Vi har fått ditt meddelande.' end, array[adress]);
+      raise exception 'släpptes';
+    exception when others then
+      get stacked diagnostics v = pg_exception_detail;
+      if sqlerrm <> (array['zeus_spärr: 538: okant_projekt', 'zeus_spärr: 538: ogiltiga_uppgifter (23514)', 'zeus_spärr: 538: ogiltiga_uppgifter (23514)'])[n]
+         or coalesce(v, '') <> '' then raise exception '538: uppgifter % gav % (%)', n, sqlerrm, v; end if;
+    end;
+  end loop;
 
   -- Felaktigt innehåll ger en fast kod, och innehållet följer inte med i felet.
   for r in select * from (values
@@ -116,6 +128,14 @@ begin
   end if;
   if coalesce(current_setting('zeus.produktforslag_fn', true), '') = '1' then raise exception '538: markören läckte'; end if;
   if (select epost from zeus_lead where id = l) <> adress then raise exception '538: adressen normaliserades inte'; end if;
+  if (select prov or samtycke_text is distinct from marke or samtycke_at is null or namn is null from zeus_lead where id = l)
+     or (select saljpaus_at is null from zeus_lead_projekt where project_id = pid) then raise exception '538: fälten sparades inte'; end if;
+  begin
+    perform zeus_lead_uppgifter_538(pid, null, null, null, null, '{}');
+    raise exception 'släpptes';
+  exception when others then
+    if sqlerrm <> 'zeus_spärr: 538: ogiltiga_uppgifter (23514)' then raise exception '538: ett stängt men öppnat projekt tappade uppgifter: %', sqlerrm; end if;
+  end;
   begin
     perform zeus_lead_lage_538(pid, 'prov');
     raise exception 'släpptes';
@@ -124,7 +144,10 @@ begin
   end;
 
   -- Ett svar hamnar i samma dialog bara från samma avsändare, och en oläst notis räcker.
-  perform zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456790', marke, adress, 'okand', 'mer ' || marke, null, l);
+  -- Svaret förnyar kontaktdatumet, så att en pågående dialog inte gallras, och sparar ett nytt samtycke.
+  update zeus_lead set senaste_kontakt_at = now() - interval '1 year' where id = l;
+  perform zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456790', marke, adress, 'okand', 'mer ' || marke, 'nytt ' || marke, l);
+  if (select senaste_kontakt_at <> now() or samtycke_text <> 'nytt ' || marke from zeus_lead where id = l) then raise exception '538: svaret uppdaterade inte leadet'; end if;
   if (select count(*) from zeus_lead_meddelande where lead_id = l) <> 2 or (select count(*) from zeus_agarnotis where project_id = pid) <> 1 then
     raise exception '538: svaret hamnade fel';
   end if;
@@ -135,7 +158,11 @@ begin
     if sqlerrm <> 'zeus_spärr: 538: okand_dialog' then raise exception '538: fel avsändare: %', sqlerrm; end if;
   end;
 
-  -- Läckprovet: märket finns bara i de två tabellerna, och ingenstans efter raderingen.
+  -- Samma person har skrivit en gång till, och adressen står i provlistan.
+  perform zeus_lead_ta_emot_538(pid, 'formular', 'ref-538-0123456795', marke, adress, 'privat', 'igen ' || marke);
+  update zeus_lead_projekt set provadresser = array[adress, 'kvar@example.com'] where project_id = pid;
+
+  -- Läckprovet: märket finns bara i registret, och ingenstans efter raderingen.
   for x in 0..1 loop
     felt := '{}';
     for r in select c.oid::regclass as t from pg_class c join pg_namespace s on s.oid = c.relnamespace
@@ -145,8 +172,8 @@ begin
     end loop;
     select array_agg(f order by f) into felt from unnest(felt) f;
     if x = 0 then
-      if felt is distinct from array['zeus_lead', 'zeus_lead_meddelande'] then raise exception '538: märket finns i %', felt; end if;
-      if zeus_lead_radera_538(pid, l, true) is not true or zeus_lead_radera_538(pid, l, true) is not false then raise exception '538: raderingen'; end if;
+      if felt is distinct from array['zeus_lead', 'zeus_lead_meddelande', 'zeus_lead_projekt'] then raise exception '538: märket finns i %', felt; end if;
+      if zeus_lead_radera_538(pid, l, true) <> 2 or zeus_lead_radera_538(pid, l, true) <> 0 then raise exception '538: raderingen'; end if;
     elsif felt is not null then raise exception '538: märket finns kvar i %', felt;
     end if;
   end loop;
@@ -161,11 +188,14 @@ begin
   -- Gallringens gräns, köpta leads och nödstopp.
   l := (zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456793', null, adress, 'okand', 'a') ->> 'lead')::uuid;
   l2 := (zeus_lead_ta_emot_538(pid, 'mejl', 'ref-538-0123456794', null, adress, 'okand', 'b') ->> 'lead')::uuid;
+  perform zeus_lead_utfall_538(pid, l2, 'nej');
+  if (select nej_at is null from zeus_lead where id = l2) then raise exception '538: nej sparades inte'; end if;
   perform zeus_lead_utfall_538(pid, l2, 'kopt');
+  -- Strax efter svensk midnatt är det fortfarande gårdagen i UTC.
   for n in 1..3 loop
     -- Den senaste dagen vars sexmånadersdag är före i dag, och dagen därefter.
     select max(d)::date into r from generate_series(idag - 200, idag, '1 day') d where (d::date + interval '6 months')::date < idag;
-    update zeus_lead set senaste_kontakt_at = ((r.max + case when n = 2 then 1 else 0 end) + time '23:30') at time zone 'Europe/Stockholm' where id in (l, l2);
+    update zeus_lead set senaste_kontakt_at = ((r.max + case when n = 2 then 1 else 0 end) + time '00:30') at time zone 'Europe/Stockholm' where id in (l, l2);
     update zeus_installningar set varde = case when n = 1 then 'true' else 'false' end::jsonb where nyckel = 'nodstopp';
     x := zeus_lead_gallra_538();
     if x <> (array[0, 0, 1])[n] then raise exception '538: gallring % tog %', n, x; end if;
@@ -214,7 +244,7 @@ rollback to savepoint riktiga;
   do $$ begin raise exception '538: återställningen tog bort riktiga leads'; end $$;
 \endif
 select set_config('request.jwt.claims', '{"role":"authenticated","email":"tobias.carneteg@gmail.com"}', true) \g /dev/null
-do $$ begin perform zeus_lead_radera_538(project_id, id) from zeus_lead; end $$;
+do $$ declare r record; begin for r in select project_id, id from zeus_lead loop perform zeus_lead_radera_538(r.project_id, r.id); end loop; end $$;
 \ir ../../supabase/rollback/538_leadregister.sql
 \ir ../../supabase/rollback/538_leadregister.sql
 do $$
