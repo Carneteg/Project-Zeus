@@ -424,6 +424,8 @@ def main():
             if number == 520:
                 # The daily budget pots from 363 and 428 are absent here. Covered by X7 (tests/db/planering_fable_520.sql).
                 continue
+            if number == 522:
+                continue  # X7 budgetvakt_522.sql
             if number == 516:
                 # The planning checks from 506 and the bank from 510 are absent here. Covered by X7.
                 continue
@@ -533,6 +535,8 @@ def main():
                 # 521 (Zeus restarts a stopped part once by itself) requires 513 and 515, which are absent here. It is
                 # tested on an X7 production-shaped base (tests/db/sjalvstart_521.sql).
                 continue
+            if number == 529:
+                continue  # X7 requires 343 and 375
             if number == 523:
                 # 523 (stops found by the product tester) replaces functions from 508, 513, 515 and 521, which are absent
                 # here. It is tested on an X7 production-shaped base (tests/db/provarstopp_523.sql).
