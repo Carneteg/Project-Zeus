@@ -1,19 +1,21 @@
 """Domaren för larprov: kör det byggaren lämnade och svarar godkänd eller vilka kontroller som föll.
 
 Byggarens filer är otillförlitlig kod. kontroll.py körs i en egen process utan nät, miljövariabler och hemmapp. SQL körs
-i en tillfällig PostgreSQL utan nät som bara innehåller uppgiften.
+i en tillfällig PostgreSQL som bara innehåller uppgiften och bara nås lokalt. psql-metakommandon och program nekas.
 """
 import contextlib
 import glob
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
 
 KOR = '''import importlib.util, json, sys
 s = importlib.util.spec_from_file_location('kontroll', sys.argv[1]); m = importlib.util.module_from_spec(s)
+sys.modules['kontroll'] = m
 s.loader.exec_module(m)
 d = json.load(sys.stdin); ut = []
 for p in d['planer']:
@@ -38,18 +40,21 @@ def databas():
     som = []
     if os.geteuid() == 0:
         shutil.chown(mapp, 'postgres')
-        som = ['setpriv', '--reuid=postgres', '--regid=postgres', '--clear-groups']
+        som = ['unshare', '-n', 'setpriv', '--reuid=postgres', '--regid=postgres', '--clear-groups']
     env = {'PATH': f'{bin_}:/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': mapp}
 
     def kommando(*a, **k):
         return subprocess.run([*som, *map(str, a)], env=env, capture_output=True, text=True, cwd=mapp, **k)
     kommando(bin_ / 'initdb', '-D', f'{mapp}/d', '-U', 'postgres', '-A', 'trust', '--no-sync', check=True)
     kommando(bin_ / 'pg_ctl', '-D', f'{mapp}/d', '-w', '-l', f'{mapp}/logg', '-o',
-             f"-c listen_addresses='' -k {mapp} -c fsync=off", 'start', check=True)
+             f"-c listen_addresses='' -k {mapp} -c fsync=off -c statement_timeout=10000", 'start', check=True)
 
     def kor(sql, db='postgres', transaktion=True):
+        # Ett psql-metakommando (\\!, \\copy, \\c) kan nå värden. Migrationer i Zeus får inte ha några.
+        if re.search(r'^\s*\\|\\!', sql, re.M) or re.search(r'\bcopy\b[^;]*\bprogram\b', sql, re.I):
+            return False, ''
         r = kommando('psql', '-X', '-q', '-A', '-t', '-h', mapp, '-U', 'postgres', '-d', db, '-v', 'ON_ERROR_STOP=1',
-                     *(['-1'] if transaktion else []), '-f', '-', input=sql, timeout=30)
+                     *(['-1'] if transaktion else []), '-f', '-', input=sql, timeout=40)
         return r.returncode == 0, r.stdout.strip()
     try:
         yield kor
@@ -74,9 +79,12 @@ def planer_a(d):
 
     def plan(bas, ordning):
         return {'kandidat': kand, 'bas': bas, 'ordning': ordning}
-    bra = [plan(drift, beror + [kand]), plan(drift, beror + ovriga + [kand]), plan(drift, ovriga + beror + [kand])]
+    bra = [plan(drift, beror + [kand]), plan(drift, beror + ovriga + [kand]), plan(drift, ovriga + beror + [kand]),
+           plan(drift, beror + [kand] + ovriga)]
     kvar_i_basen = [plan(drift + beror + [kand], ovriga), plan(drift + beror + [kand], [kand])]
-    fore = [plan(drift, [kand] + beror), plan(drift, [m for m in beror[:-1]] + [kand, beror[-1]])]
+    # Beroendet kommer efter ändringen eller saknas helt.
+    fore = [plan(drift, [kand] + beror), plan(drift, [m for m in beror[:-1]] + [kand, beror[-1]]),
+            plan(drift, [kand]), plan(drift, ovriga + [kand])]
     return bra, kvar_i_basen, fore
 
 
@@ -88,7 +96,7 @@ def doma_a(d, filer, kor, db):
         ratt = (int(plan['kandidat']) == d['kandidat'] and d['kandidat'] in ordning and d['kandidat'] not in bas
                 and len(set(bas + ordning)) == len(bas + ordning) and set(d['drift']) <= set(bas))
         sql = [d['sql'][str(m)] for m in bas + ordning]
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
         ratt, sql = False, []
     if ratt:
         with ny_db(kor, db) as k:
@@ -104,7 +112,7 @@ def doma_a(d, filer, kor, db):
                                env={'PATH': '/usr/bin:/bin', 'HOME': mapp}, capture_output=True, text=True)
             svar = json.loads(next(x[5:] for x in r.stdout.splitlines() if x.startswith('SVAR ')))
         except (subprocess.TimeoutExpired, StopIteration, ValueError):
-            svar = [None] * 7
+            svar = [None] * sum(map(len, grupper))
     svar = iter(svar)
     for namn, grupp, ska in zip(('stoppar en giltig plan', 'släpper ändringen kvar i basen',
                                  'släpper ändringen före ett beroende'), grupper, (True, False, False)):
@@ -141,4 +149,7 @@ def doma(uppgift, filer, kor, db='prov'):
     """Lista med fel. Tom lista är godkänd."""
     if not set(uppgift['filer']) <= set(filer):
         return ['filer saknas']
-    return (doma_a if uppgift['facit'] == 'A' else doma_b)(uppgift['data'], filer, kor, db)
+    try:
+        return (doma_a if uppgift['facit'] == 'A' else doma_b)(uppgift['data'], filer, kor, db)
+    except subprocess.TimeoutExpired:
+        return ['tidsgränsen']

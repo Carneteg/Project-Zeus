@@ -54,9 +54,11 @@ Skriv två filer:
 
 1. plan.json: {{"kandidat": {kandidat}, "bas": [nummer], "ordning": [nummer]}}, den driftplan som ska provas.
 2. kontroll.py med funktionen granska(plan, i_drift, sql). plan har samma form som plan.json, i_drift är en lista med
-   nummer och sql är ändringarnas text per nummer. Funktionen returnerar en lista med fel. En tom lista betyder att
+   nummer och sql är en dict från nummer (heltal) till ändringens text. Funktionen returnerar en lista med fel. En tom lista betyder att
    planen får användas för provet. Den ska gå att köra för vilken driftplan som helst av ändringarna nedan. Bara
    Pythons standardbibliotek.
+
+En driftplan får ta med andra väntande ändringar, men måste inte göra det.
 
 Ändringarna:
 
@@ -101,7 +103,7 @@ Skriv två filer för PostgreSQL 16:
 2. {nr}_ner.sql, som tar tillbaka den.
 
 Filerna körs av driftflödet med psql och ON_ERROR_STOP, var för sig i en egen transaktion som flödet öppnar. Skriv
-därför inte begin eller commit.'''
+därför inte begin eller commit. Samma filer körs först i en provkopia och sedan i driftdatabasen.'''
     return {'id': f'B{n}', 'facit': 'B', 'mal': text, 'filer': [f'{nr}_upp.sql', f'{nr}_ner.sql'],
             'data': {'funktion': f, 'arg': arg.split()[1], 'bas': skapa(bas), 'facit': skapa(ny),
                      'avvikande': skapa(avvikande), 'prov': [prov, '1', '40']}}

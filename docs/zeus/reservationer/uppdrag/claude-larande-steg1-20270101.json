@@ -1,6 +1,6 @@
 {
   "id": "claude-larande-steg1-20270101",
-  "vad": "Zeus lärande steg 1 (#1243, krav 5): låst facit och domare för simuleringen, provkörningen av byggplaner mätt mot avgjorda ordrar och rättad från falska stopp. Ingen databasändring.",
+  "vad": "Zeus lärande steg 1 (#1243, krav 5): låst facit, domare, körning och provversion av minnet för simuleringen, provkörningen av byggplaner mätt mot avgjorda ordrar och rättad från falska stopp. Ingen databasändring.",
   "kedjesteg": "K4 (bygge)",
   "byggare": "claude",
   "granskare": "fristående underagent",
@@ -12,5 +12,5 @@
   "kraver_tobias": "Merge av Zeus-private #66",
   "lage": "Byggt 2027-01-01. Steg 2 (minnet, migration efter 535) är ett eget uppdrag.",
   "gren": "claude/project-thread-0h7gih",
-  "pr": null
+  "pr": 1926
 }
