@@ -1834,6 +1834,6 @@ så den uppställningen låser priset. Kedjan har fler datumfällor: `zeus_selft
 timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter bakåt.
 
 2027-01-01, formatkrav och verifieraren: två rätta supportsvar underkändes med att JSON-blocket saknades, fast det fanns.
-Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Låt koden avgöra det som kod kan avgöra (här: att
-exakt ett block finns och går att tolka) och ge verifieraren det som kvitto. Ge inget kvitto i tveksamma fall, och låt aldrig
-kvittot ersätta bedömningen av innehållet.
+Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Kod avgör det som kod kan avgöra: är formatet fel
+faller svaret utan modellanrop, och är det rätt får modellen uppdraget och svaret utan formatkravet. Ett kvitto till modellen
+räcker inte, eftersom den då fortfarande har sista ordet. Lägg aldrig text ur svaret i det betrodda underlaget.
