@@ -1609,6 +1609,13 @@
       "kalla": "Tobias kortsvar 2026-12-31 17:28 svensk tid. Kortet angav att ändringen sätts i drift en gång, när den är granskad och alla prov är gröna. Zeus-private #64, merge a62125dd8f8ab60631559c06726d7a41af37eb09, docs/zeus/AGARBESLUT.md, binder båda filerna. 536 byter en funktion, zeus_support_prov_regel_531: uppdragstexten i det privata supportprovet säger att ägaren har godkänt åtgärden i provtillståndet och att supportchefen bedömer svaret. Rättigheter, grindar och utfall är oförändrade. PR #1914, head 668aebb91603485c4e222e678e8905ae39045379, squash-merge db8dc1a15d8c30b4122e13c900fb2fcaf60eaad8, fristående GODKÄNN 8260253941 på exakt head, grön obligatorisk CI med databaskedjan (körning 53003835230). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "1b38afd0611311476e7c8ea4a28facc5dec4019e593b99a64345f80799523956",
       "rollback_sha256": "f1e3da81cfd6897b2a1b2e889d6653ee51079a609a9599f73e085b483d86c83d"
+    },
+    "537": {
+      "datum": "2027-01-01",
+      "citat": "Fast kontroll i koden",
+      "kalla": "Tobias kortsvar 2027-01-01 07:42 svensk tid. Kortet angav att ändringen sätts i drift en gång, efter fristående granskning och gröna prov, och att släppet sker även om supportchefen säger nej eller dess granskning misslyckas. Zeus-private #65, merge 9721281f719291525808fcf7fb06afe5e399ebc5, docs/zeus/AGARBESLUT.md, binder båda filerna. 537 byter två funktioner, zeus_support_prov_regel_531 och zeus_support_prov_svar_531: koden avgör släppet i det privata supportprovet och supportchefen granskar svarstexten. Ett avbrutet uppdrag släpper inget och nödstoppet håller släppet. Rättigheterna är oförändrade. PR #1917, head 49c0d7c11bb1aa0d930d974cb7d66de5764d3155, squash-merge 395a53d0ce45da87c5da5c844c2fbbd6ea841f75, fristående GODKÄNN 8276758433 på exakt head, grön obligatorisk CI med databaskedjan (körning 53111751192). Avgränsat till SQL-filen med nedanstående SHA-256; ändras filen gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "7b792fba94972260193ea78c4fce3e92e2f6c9ef2531c307a8039da276facb85",
+      "rollback_sha256": "31ad0cf7d2dfdaee022be3bdab74102f1eda41c6b9ed66e978f311b938daeb0b"
     }
   },
   "readback_environment_audit": {
