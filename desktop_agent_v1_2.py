@@ -2029,14 +2029,14 @@ _READBACK_INSTRUCTION = (
 
 # 1/1 2027 (76ac2563, 8cb1ac42): verifieraren underkände två riktiga rollsvar med att JSON-blocket saknades. Om
 # blocket finns kan koden avgöra, så den lämnar ett kvitto. Kvittot godkänner inget: saknas blocket, är det trasigt
-# eller finns det flera lämnas inget kvitto, och innehållet bedöms alltid av verifieraren.
+# eller finns det flera lämnas inget kvitto, och innehållet bedöms alltid av verifieraren. Inget ur svaret (inte ens
+# fältnamnen) följer med i kvittot, eftersom det läses som betrott underlag.
 _JSON_BLOCK_KRAV = "mellan ```json och ```"
 _JSON_BLOCK_INSTRUCTION = (
     " JSON BLOCK RECEIPT: json_block_receipt in the external evidence was computed by code from the exact current "
     "AGENT SUMMARY. The summary contains exactly one block opened by ```json and closed by ```, and it parses as a "
-    "JSON object with the listed fields. Do not return FAILED because the block or its fences are missing. The "
-    "receipt says nothing about the values, about fields that are not listed, or about text outside the block: "
-    "check all of that against the goal."
+    "JSON object. Do not return FAILED because the block or its fences are missing. The receipt says nothing about "
+    "the fields, their values or text outside the block: check all of that against the goal."
 )
 
 
@@ -2051,10 +2051,10 @@ def _json_block_receipt(goal, summary):
         raise ValueError(token)  # PostgreSQL rejects NaN and infinity in JSON.
 
     try:
-        value = json.loads(block[1], parse_constant=reject_constant)
+        json.loads(block[1], parse_constant=reject_constant)
     except (ValueError, RecursionError):
         return None
-    return {"blocks": 1, "parses_as": "object", "fields": sorted(value)}
+    return {"blocks": 1, "parses_as": "object"}
 
 
 def verify_completion(goal, summary, history, task_state, external_evidence=None, *,
