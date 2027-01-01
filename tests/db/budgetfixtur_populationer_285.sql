@@ -48,6 +48,15 @@ begin
       'reserverad',0.0001,gen_random_uuid()::text,'selftest285-prior-usage',contract.version,contract.sha256) returning id into log_id;
     update zeus_vaxel_log set status='klar',kostnad_sek=3.25,tokens_in=2,tokens_out=2 where id=log_id;
    end if;
+   if population='old_gemini' then
+    -- Den gamla uppställningens fel syns bara med priset före 2027-01-01. Prisplanen (038) tas bort inne i den här
+    -- uppställningen och rullas tillbaka med den; de andra populationerna körs med dagens pris.
+    delete from zeus_model_price_schedule where provider='gemini_aistudio' and model='gemini-3.8-flash';
+    if not exists(select 1 from zeus_model_prices_idag i join zeus_model_prices g using(provider,model)
+       where i.provider='gemini_aistudio' and i.model='gemini-3.8-flash' and i.giltig_fran is null
+         and i.sek_per_mtok_in=g.sek_per_mtok_in and i.sek_per_mtok_out=g.sek_per_mtok_out) then
+     raise exception '285: old_gemini körs inte med grundpriset';end if;
+   end if;
    if population in ('old_mimo','old_gemini') then execute old_definition;
    elsif population='cap_always_allow' then
     execute 'create or replace function public.zeus_modell_inom_tak(p_provider text,p_model text,p_prognos numeric) returns boolean language sql stable as ''select true''';

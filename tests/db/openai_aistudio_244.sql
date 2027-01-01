@@ -108,9 +108,18 @@ begin;
 update zeus_model_prices set lang_kontext_faktor = null, lang_kontext_troskel = null where provider = 'openai' and model = 'gpt-6-luna';
 select pg_temp.rott('gpt-6-luna utan faktor för långt underlag', array[2]);
 rollback;
--- E. AI Studio utan cacheträff: prov 2 rött.
+-- E. AI Studio utan cacheträff: prov 2 rött. Självtestet läser dagens pris, och från 2027-01-01 kommer det ur
+-- zeus_model_price_schedule (038). Mutationen tömmer därför båda källorna och kontrollerar att dagens pris saknas.
 begin;
 update zeus_model_prices set sek_per_mtok_cache_las = null where provider = 'gemini_aistudio' and model = 'gemini-3.8-flash';
+update zeus_model_price_schedule set sek_per_mtok_cache_las = null where provider = 'gemini_aistudio' and model = 'gemini-3.8-flash';
+do $$
+begin
+  if (select count(*) from zeus_model_prices_idag where provider = 'gemini_aistudio' and model = 'gemini-3.8-flash'
+       and sek_per_mtok_cache_las is null) <> 1 then
+    raise exception '244: mutationen tömde inte dagens pris för cacheträffen';
+  end if;
+end $$;
 select pg_temp.rott('gemini-3.8-flash utan cacheträff', array[2]);
 rollback;
 -- F. Routningen saknar AI Studio i koda-stor (återrullat): prov 3 och 7 röda.

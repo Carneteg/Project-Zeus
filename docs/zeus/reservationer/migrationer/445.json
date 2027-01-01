@@ -2,7 +2,8 @@
   "nummer": 445,
   "agare": "codex",
   "gren": "codex/ideko-47-provkrav",
-  "pr": null,
+  "pr": 1525,
   "syfte": "Idékö 47, #1522. Skilj bevarandekrav från nya provkrav i leveranskvittot.",
-  "status": "reserverad"
+  "status": "i_drift",
+  "lage": "Idékö 47, mergad i #1525. 445 i drift som 20261213184044, självtest 4/4. https://github.com/Carneteg/Project-Zeus/actions/runs/49148101694"
 }
