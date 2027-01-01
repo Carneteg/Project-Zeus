@@ -39,7 +39,7 @@ class BoardMemo(unittest.TestCase):
         opts = {}
         skill = self.db.rows["zeus_rad_skills"][0]
         goal, policy = worker.prepare_rad_task(
-            self.db, {"rad_id": "rad", "rad_skill": skill["id"], "rad_roll": skill["roll"]},
+            self.db, {"id": "board-memo-task", "rad_id": "rad", "rad_skill": skill["id"], "rad_roll": skill["roll"]},
             self.root, agent_options=opts)
         return goal, policy, opts
 

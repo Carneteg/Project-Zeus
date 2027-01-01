@@ -100,7 +100,7 @@ class BoardToolTruncation(unittest.TestCase):
         self.assertEqual([r['trace_id'] for r in transport.sent], [f'{suite.TASK}:1'])
         for sent in transport.sent:
             self.assertEqual(sent['task_id'], suite.TASK)
-            self.assertEqual(sent['request']['max_tokens'], 4000)
+            self.assertEqual(sent['request']['max_tokens'], 8000)
             prompt = sent['request']['messages'][0]['content'][0]['text']
             self.assertIn(role_text, prompt)
             self.assertIn(REPORT, prompt)
