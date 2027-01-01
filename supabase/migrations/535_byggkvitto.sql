@@ -23,7 +23,7 @@ begin
   end if;
   -- Körningen serialiserar samtidiga kvitton. Återanvänd aldrig ett äldre försök.
   perform 1 from public.zeus_moln_korningar
-    where id=p_korning and task_id=p_task and github_run_id=p_run and status='startad'
+    where id=p_korning and task_id=p_task and byggorder_id=p_order and github_run_id=p_run and status='startad'
     for update;
   if not found or exists(select from public.agent_events e where e.task_id=p_task
       and e.event_type='byggkvitto_535' and e.data->>'korning'=p_korning::text) then
@@ -99,7 +99,7 @@ create function public.zeus_selftest_byggkvitto_535()
 returns table(test text,ok boolean,detalj text)
 language sql stable set search_path = pg_catalog, public, pg_temp as $prov$
   with f as (select 'public.zeus_byggkvitto_535(uuid,bigint,uuid,uuid,int,text)'::regprocedure id)
-  select 'Källa',md5(pg_get_functiondef(id))='ead8afb58d2addcd644270e92e5d1dc0','535' from f
+  select 'Källa',md5(pg_get_functiondef(id))='6f0eac58ce0f7889655b649fb4bc8907','535' from f
   union all
   select 'Behörighet',has_function_privilege('service_role',id,'execute')
      and not has_function_privilege('anon',id,'execute')

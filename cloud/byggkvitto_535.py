@@ -6,7 +6,8 @@ from cloud import projektbygge as pb
 
 
 class Byggkvitto:
-    def __init__(self, klient, order, importkontext, run_id, db, avbruten):
+    def __init__(self, klient, order, importkontext, run_id, db, avbruten, *, brief):
+        self._brief = brief
         self._klient = klient
         self._order = order
         self._import = importkontext
@@ -26,7 +27,7 @@ class Byggkvitto:
         if len(block) != 1 or block[0]['type'] != 'text':
             return None
         o = self._order
-        start = pb.import_md(self._import) + pb.brief_md(o.get('brief')) + pb.order_md(o)
+        start = pb.import_md(self._import) + pb.brief_md(self._brief) + pb.order_md(o)
         if not block[0]['text'].startswith(start):
             return None
         return {'p_korning': o['korning_id'], 'p_run': self._run_id,

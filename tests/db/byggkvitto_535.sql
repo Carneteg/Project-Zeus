@@ -18,7 +18,7 @@ create table agent_events(task_id uuid,event_type text,data jsonb,created_at tim
 create table zeus_byggplaner(id uuid,project_id uuid,status text,foreslagen_av_task uuid,delar jsonb);
 create table zeus_byggorder(id uuid,project_id uuid,plan_id uuid,task_id uuid,del_nr int,
   forsok int,status text,mal text);
-create table zeus_moln_korningar(id uuid,task_id uuid,github_run_id bigint,status text);
+create table zeus_moln_korningar(id uuid,task_id uuid,github_run_id bigint,status text,byggorder_id uuid);
 create table zeus_vaxel_log(id uuid,workspace_id uuid,task_id uuid,status text,exekverare text,
   prompt_version text,trace_id text,klass text);
 create table zeus_vaxel_forsok_324(log_id uuid,workspace_id uuid,request_key text);
@@ -48,14 +48,16 @@ begin
     (b,'byggplan_foreslagen',jsonb_build_object('plan_id',pl));
   insert into zeus_byggplaner values(pl,p,'godkand',b,'[{"nr":1,"mal":"Kontrollera CI."},{"nr":2,"mal":"Kontrollera krav."}]');
   insert into zeus_byggorder values(o,p,pl,t,1,2,'byggs','Privat. Kontrollera CI.');
-  insert into zeus_moln_korningar values(k,t,123,'startad');
+  insert into zeus_moln_korningar values(k,t,123,'startad',o);
   insert into zeus_vaxel_log values(l,w,t,'klar','zeus-cloud','zeus_projektbygge_v1',t||':koda-liten:1','koda-liten');
   insert into zeus_vaxel_forsok_324 values(l,w,t||':koda-liten:1:123');
   h:=encode(sha256(convert_to(zeus_byggorder_mal(o),'UTF8')),'hex');
-  foreach prov in array array['fel run','fel uppdrag','fel order','fel försök','fel mål','annat projekt',
-    'rök','annan källa','fel kod','fel plan','utan svar','dubblett logg','saknad nyckel','fel format','senare varv','annan körning','dubbelt ursprung','fel text'] loop
+  foreach prov in array array['fel run','annan order i körningen','fel uppdrag','fel order','fel försök','fel mål','annat projekt',
+    'rök','annan källa','fel kod','fel ordning','fel plan','utan svar','dubblett logg','saknad nyckel','fel format','senare varv','annan körning','dubbelt ursprung','fel text'] loop
     begin
       case prov
+        when 'annan order i körningen' then
+          update zeus_moln_korningar set byggorder_id=gen_random_uuid() where id=k;
         when 'annan källa' then update agent_tasks set projekt_id=gen_random_uuid() where id=b;
         when 'dubblett logg' then insert into zeus_vaxel_forsok_324 select * from zeus_vaxel_forsok_324;
         when 'saknad nyckel' then delete from zeus_vaxel_forsok_324;
@@ -63,6 +65,9 @@ begin
           where event_type='byggplan_planering';
         when 'annat projekt' then update zeus_byggplaner set project_id=gen_random_uuid();
         when 'rök' then insert into zeus_rokprov values(p);
+        -- 516 skriver alltid koderna i stigande ordning. Avvikande källa ger inget kvitto.
+        when 'fel ordning' then update agent_events set data=jsonb_set(data,'{planeringsrad_516}','["orderkrav","ci_verifiering"]')
+          where event_type='byggplan_planering';
         when 'fel kod' then update agent_events set data=jsonb_set(data,'{planeringsrad_516}','["okand"]')
           where event_type='byggplan_planering';
         when 'fel plan' then update agent_events set data='{}' where event_type='byggplan_foreslagen';

@@ -1,5 +1,5 @@
 {
-  "pr": null,
+  "pr": 1912,
   "id": "codex-ideko-52-byggkvitto",
   "vad": "Idékö 52 (#1540), följ planeringsråd till första byggaranropet.",
   "kedjesteg": "K4 (säkerhet, återbruk av bygglärdomar)",
@@ -7,7 +7,7 @@
   "granskare": "Fristående OpenAI-underagent på exakt head",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "supabase/migrations/535_byggkvitto.sql, supabase/rollback/535_byggkvitto.sql, supabase/migrations/vantar/535.json, tests/db/byggkvitto_535.sql, cloud/byggkvitto_535.py, cloud/test_byggkvitto_535.py, docs/zeus/reservationer/migrationer/535.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-byggkvitto.json, docs/zeus/overlamning/codex-ideko-52-byggkvitto.md",
+  "skrivomrade": "supabase/migrations/535_byggkvitto.sql, supabase/rollback/535_byggkvitto.sql, supabase/migrations/vantar/535.json, tests/db/byggkvitto_535.sql, cloud/byggkvitto_535.py, cloud/test_byggkvitto_535.py, docs/zeus/reservationer/migrationer/535.json, docs/zeus/reservationer/uppdrag/codex-ideko-52-byggkvitto.json, docs/zeus/overlamning/codex-ideko-52-byggkvitto.md, cloud/projektpr.py, cloud/test_projektpr.py, README.md, tests/db/selftest.sh, tests/db/incidentprov_907.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
   "klart": "Kvitto för rätt plan och order vid första modellsvar. Negativa kontroller, rollback och granskning.",
   "beroenden": [
     "324",
@@ -16,6 +16,6 @@
     "518"
   ],
   "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
-  "lage": "Utkast mot 437584fe enligt #1243/8253773008. Koppling till projektpr.py väntar på #1908.",
+  "lage": "Efter #1908 på 8fce62ca enligt #1243/8282103583. Endast 535 i delade provfiler före 538. Utkast utan etikett.",
   "gren": "codex/ideko-52-byggkvitto-535"
 }

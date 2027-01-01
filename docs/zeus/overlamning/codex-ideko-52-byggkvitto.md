@@ -1,6 +1,6 @@
 # Idékö 52 · Byggkvitto 535
 
-Förarbete från fc139b3, utkast mot 437584fe. Se #1540 och #1243/8253773008.
+Förarbete från fc139b3, utkast synkat mot 8fce62ca efter #1908. Se #1540 och #1243/8253773008.
 Egen gren codex/ideko-52-byggkvitto-535. Håll ändringen separat från 534.
 
 ## Vad ett kvitto styrker
@@ -39,18 +39,27 @@ fortfarande är giltigt eller att modellen följde rådet. A/B återstår.
   genom kor_korning, bygg, Vaxel och 535. Två råd i planeringen, ett i rätt
   plandel och mål, ett enbart i historiken. Exakt ett kvitto.
 
-## Kvar före slutgranskning
+## Koppling i #1912
 
 535 är låst vid dfdf03d7d602934612e712ee5016acd333fbbeaa.
-Klartecknet gäller bara utkast med SQL och egna filer utan etikett.
-Delade provfiler väntar på #1904 och #1907, projektpr.py och kedjan
-på #1908. Kontrollera separata klartecken i #1243 före respektive steg.
+Enligt #1243/8282103583 tar Codex projektpr.py efter #1908.
+Endast byggklienten i projektvägen omsluts när ZEUS_BYGGKVITTO_535=1.
+Standardläget är av enligt vantar/535.json. Ingen workflow ändras.
+Aktivering kräver installerad 535 och separat beslut om körmiljön.
+Stäng av anropet före återställning.
 
-Stäm av cloud/projektpr.py i #1243 och reservera filen före ändring.
-Kopplingen ligger utanför repot i byggarens arbetsyta som koppling-535.patch.
-Den lägger till RPC:n i tillåtelselistan och omsluter enbart byggklienten
-i projektvägens vaxel_factory. Förbedömning och granskare går som tidigare.
-Kontrollera behörigheter, svarstid för ett extra databasanrop per byggstart,
-samtidighet, återkallade källor och den riktiga databasens triggers. Prova
-med aktuella beroenden vid tilldelad provtur. Använd inte den fristående
-minidatabasens tabeller i X7. Inga delade filer eller drift ändrade.
+Byggaren och kvittot får samma explicita brief och import. Lokala prov
+täcker även flera varv med granskning. 516 sorterar koderna vid källan
+med jsonb_agg(g.kod order by g.kod). Omvänd ordning avvisas i PG16-provet
+för att undvika kvitto på avvikande underlag. Efter första granskningen
+kontrolleras också att körningens byggorder_id är exakt den kvitterade ordern.
+Ett negativt PG16-prov gav falskt kvitto före rättningen. Funktionens MD5 och
+migrationens SHA-256 är uppdaterade. I X7 körs installation, återställning
+och ominstallation efter 537. Den fristående minidatabasen används aldrig där.
+
+## Återstår
+
+Fristående bedömning på exakt version, tilldelad provtur enligt #1243
+efter #1925 och driftposten för 528, hela databaskedjan och G0-simulering.
+Kontrollera även samtidig körning, svarstid, återkallade källor och
+databasens triggers före drift. Utkast utan etikett eller driftbeslut.
