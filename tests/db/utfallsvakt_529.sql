@@ -93,6 +93,100 @@ begin
  if exists(select from zeus_utfall_529(now()) where ref=ide) then
    raise exception '529: ersatt råd gav larm'; end if;
 end $$;
+-- Samma lokala transaktion som ovan. Kopior utan triggers och utan verkliga order.
+alter table public.zeus_rokprov rename to original_rokprov_529;
+alter table public.zeus_byggorder rename to original_order_529;
+alter table public.zeus_projekt_leveranskvitton rename to original_kvitto_529;
+alter table public.zeus_projekt_besok rename to original_besok_529;
+alter table public.zeus_rollhandelse rename to original_roll_529;
+create table public.zeus_rokprov as select * from public.original_rokprov_529 with no data;
+create table public.zeus_byggorder as select * from public.original_order_529 with no data;
+create table public.zeus_projekt_leveranskvitton as select * from public.original_kvitto_529 with no data;
+create table public.zeus_projekt_besok as select * from public.original_besok_529 with no data;
+create table public.zeus_rollhandelse as select * from public.original_roll_529 with no data;
+
+do $$
+declare
+  p uuid:=zeus_rokprov_projekt(); plan uuid:=gen_random_uuid(); rot uuid:=gen_random_uuid();
+  ny uuid:=gen_random_uuid(); annat uuid:=gen_random_uuid(); besok bigint:=529;
+  nattdatum date:=(now() at time zone 'UTC')::date;
+begin
+  insert into zeus_rokprov(project_id,plan_id,natt,order_id,steg,avslut,startad_at,avslutad_at)
+    values(p,plan,nattdatum,rot,'mergad','klar',now()-interval '1 hour',now()-interval '20 minutes');
+  insert into zeus_byggorder(id,plan_id,project_id,del_nr,forsok,status,head_sha,pr_nummer)
+    values(rot,plan,p,1,0,'godkand',repeat('a',40),47);
+  insert into zeus_projekt_leveranskvitton(order_id,project_id,head_sha,granskad_sha,mergad_sha,pr_nummer,status)
+    values(rot,p,repeat('a',40),repeat('a',40),repeat('b',40),47,'ofullstandig');
+  insert into zeus_rollhandelse(projekt_id,roll,kalla,status,tid,belagg)
+    values(p,'qa','rokprov','klar',now()-interval '20 minutes','rökprov '||nattdatum||', byggorder '||rot);
+  if exists(select from zeus_utfall_529(now()) where ref=rot) then raise exception '529: falsklarm på sandlådan'; end if;
+
+  update zeus_byggorder set status='underkand';
+  insert into zeus_byggorder(id,plan_id,project_id,del_nr,forsok,foregaende,status,head_sha,pr_nummer)
+    values(ny,plan,p,1,1,rot,'godkand',repeat('c',40),48);
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='merge saknas') then
+    raise exception '529: rotens kvitto dolde saknad merge'; end if;
+  insert into zeus_projekt_leveranskvitton(order_id,project_id,head_sha,granskad_sha,mergad_sha,pr_nummer,status)
+    values(ny,p,repeat('c',40),repeat('c',40),repeat('d',40),48,'ofullstandig');
+  if exists(select from zeus_utfall_529(now()) where ref=rot) then raise exception '529: giltigt omförsök'; end if;
+  update zeus_rollhandelse set belagg=belagg||', godkänt omförsök '||ny||', PR 48';
+  if exists(select from zeus_utfall_529(now()) where ref=rot) then raise exception '529: efterkontroll 530'; end if;
+  update zeus_rollhandelse set belagg='rökprov '||nattdatum||', byggorder '||rot||', godkänt omförsök '||annat||', PR 48';
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='QA-slutrad saknas') then
+    raise exception '529: QA för fel omförsök'; end if;
+  update zeus_rollhandelse set belagg='rökprov '||nattdatum||', byggorder '||annat;
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='QA-slutrad saknas') then
+    raise exception '529: fel QA-order'; end if;
+  delete from zeus_rollhandelse;
+  if (select count(*) from zeus_utfall_529(now()) where ref=rot and lage='QA-slutrad saknas')<>1 then
+    raise exception '529: utebliven QA'; end if;
+  update zeus_projekt_leveranskvitton set granskad_sha=repeat('a',40) where order_id=ny;
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='merge saknas') then
+    raise exception '529: annan granskad version'; end if;
+  update zeus_projekt_leveranskvitton set granskad_sha=head_sha;
+  update zeus_projekt_leveranskvitton set pr_nummer=47 where order_id=ny;
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='merge saknas') then
+    raise exception '529: annan PR'; end if;
+  update zeus_projekt_leveranskvitton set pr_nummer=48 where order_id=ny;
+  insert into zeus_byggorder(id,plan_id,project_id,del_nr,forsok,foregaende,status)
+    values(gen_random_uuid(),plan,annat,1,1,rot,'underkand');
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='merge saknas') then
+    raise exception '529: förgrenad kedja'; end if;
+  delete from zeus_byggorder where project_id=annat;
+  update zeus_byggorder set forsok=2 where id=ny;
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='merge saknas') then
+    raise exception '529: hopp i kedjan'; end if;
+  update zeus_byggorder set forsok=1 where id=ny;
+  -- 343 prövar tak och sluttid före merge. 375 skriver då hinder, inte klar.
+  update zeus_rokprov set avslut='tak';
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='QA-slutrad saknas') then
+    raise exception '529: utebliven hinderrad'; end if;
+  insert into zeus_rollhandelse(projekt_id,roll,kalla,status,tid,belagg)
+    values(p,'qa','rokprov','hinder',now()-interval '20 minutes','rökprov '||nattdatum||', byggorder '||rot);
+  if exists(select from zeus_utfall_529(now()) where ref=rot and lage in ('merge saknas','QA-slutrad saknas'))
+    or not exists(select from zeus_utfall_529(now()) where ref=rot and lage='rökprov ej klart') then
+    raise exception '529: tak trots merge'; end if;
+  update zeus_rokprov set avslut='avgjord',steg='pr';
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='merge saknas') then
+    raise exception '529: saknad merge dold'; end if;
+  if exists(select from zeus_utfall_529(now()-interval '1 second') where ref=rot) then
+    raise exception '529: larm före fristen'; end if;
+
+  update zeus_rokprov set project_id=annat,avslut='klar',steg='mergad';
+  update zeus_byggorder set project_id=annat;
+  update zeus_projekt_leveranskvitton set project_id=annat,status='klar',besok_id=besok where order_id=ny;
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='ofullständig leverans') then
+    raise exception '529: besöksrad saknas'; end if;
+  insert into zeus_projekt_besok(id,project_id) values(besok,p);
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='ofullständig leverans') then
+    raise exception '529: besök från annat projekt'; end if;
+  update zeus_projekt_besok set project_id=annat;
+  if exists(select from zeus_utfall_529(now()) where ref=rot and lage='ofullständig leverans') then
+    raise exception '529: komplett leverans på slutorder'; end if;
+  update zeus_projekt_leveranskvitton set status='ofullstandig' where order_id=ny;
+  if not exists(select from zeus_utfall_529(now()) where ref=rot and lage='ofullständig leverans') then
+    raise exception '529: besöksrad ersatte leveranskraven'; end if;
+end $$;
 \ir ../../supabase/rollback/529_utfallsvakt.sql
 do $$
 begin
