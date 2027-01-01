@@ -18,6 +18,15 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SQL = ROOT / "docs/reviews/nightly-isolation-2026-11-15"
 
 
+def rejected_pass(label, run):
+    """Only the runner's explicit rejection counts, never a timeout or a previous pass."""
+    stderr = run.stderr or ""
+    match = re.search(r"nightly_not_passed: pass ([0-9a-f-]{36}), status catalog_changed,", stderr)
+    if run.returncode != 0 and match:
+        return uuid.UUID(match.group(1))
+    raise AssertionError(f"{label} drift: expected catalog_changed; rc={run.returncode}: {stderr[-800:]}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence", type=pathlib.Path)
@@ -84,6 +93,7 @@ def main():
             perform set_config('request.jwt.claims','untrusted',true);
             return query select 'write'::text,true,'ok'::text;
           end $$;
+          revoke execute on function public.zeus_selftest_01_write() from public;
           create function public.zeus_selftest_02_role() returns table(test text,ok bool,detalj text)
           language plpgsql as $$begin
             set local role authenticated; reset role;
@@ -94,9 +104,9 @@ def main():
           create function public.zeus_selftest_ignore(p int) returns bool language sql as $$select true$$;
         """)
         query((SQL / "runner.sql").read_text())
-        command = value("select zeus_natt.command()")
+        original_command = value("select zeus_natt.command()")
         # All 512 steps are sent as ONE message, not psql's per-line execution.
-        command = command.replace("120s", "200ms")
+        command = original_command.replace("120s", "200ms")
         check("all-pass message succeeds", query(command).returncode == 0)
         check("all zero-argument suites enumerated", value("select jsonb_array_length(targets)||'/'||next_index from zeus_natt.pass order by started_at desc limit 1") == "5/5")
         check("fixtures rolled back", value("select count(*) from side_effects") == "0")
@@ -157,12 +167,41 @@ def main():
             check("overlapping session refused", "nightly_already_running" in query(command, ok=False).stderr)
         finally:
             holder.communicate(timeout=10)
-        acl_changed = command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; GRANT EXECUTE ON FUNCTION public.zeus_selftest_01_write() TO anon;")
-        check("ACL drift stops pass", query(acl_changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
-        check("ACL drift rejected before suite invocation", value("select status||':'||ok||'/'||totalt from zeus_natt.result where pass_id=" + latest + " order by ordinal limit 1") == "catalog_changed:0/1")
-        changed = command.replace("SELECT zeus_natt.start(); COMMIT;", "SELECT zeus_natt.start(); COMMIT; CREATE OR REPLACE FUNCTION public.zeus_selftest_01_write() RETURNS TABLE(test text,ok bool,detalj text) LANGUAGE sql AS $$select 'changed',true,'changed'$$;")
-        check("source drift stops pass", query(changed, ok=False).returncode != 0 and value("select status from zeus_natt.pass order by started_at desc limit 1") == "catalog_changed")
-        check("source drift rejected before suite invocation", value("select status||':'||ok||'/'||totalt from zeus_natt.result where pass_id=" + latest + " order by ordinal limit 1") == "catalog_changed:0/1")
+        # The holder's client can exit before the server releases its session lock.
+        deadline = time.monotonic() + 4
+        while value("select pg_try_advisory_xact_lock(hashtextextended('zeus-nightly-isolation-v1',0))") != "t":
+            if time.monotonic() > deadline:
+                raise AssertionError("holder did not release runner lock")
+            time.sleep(.05)
+
+        # The short timeout above belongs to the timeout fixture. Use the actual
+        # runner command for catalogue drift, still one message with all 512 steps.
+        marker = "SELECT zeus_natt.start(); COMMIT;"
+        if original_command.count(marker) != 1:
+            raise AssertionError("expected one committed start before drift")
+        fixture = "public.zeus_selftest_01_write()"
+        definition = value(f"select pg_get_functiondef('{fixture}'::regprocedure)")
+        catalogue = value("select zeus_natt.catalog()")
+        for label, change, restore in (
+            ("ACL", f"GRANT EXECUTE ON FUNCTION {fixture} TO anon;",
+             f"REVOKE EXECUTE ON FUNCTION {fixture} FROM anon;"),
+            ("source", f"CREATE OR REPLACE FUNCTION {fixture} "
+                       "RETURNS TABLE(test text,ok bool,detalj text) LANGUAGE sql "
+                       "AS $$select 'changed',true,'changed'$$;", definition),
+        ):
+            try:
+                drift_result = query(original_command.replace(marker, marker + " " + change), ok=False)
+                run_id = rejected_pass(label, drift_result)
+                check(label + " drift stops pass", value(
+                    f"select status from zeus_natt.pass where id='{run_id}' and finished_at is not null"
+                ) == "catalog_changed")
+                check(label + " drift rejected before suite invocation", value(
+                    f"select status||':'||ok||'/'||totalt from zeus_natt.result where pass_id='{run_id}' "
+                    "and funktion='zeus_selftest_01_write' and ordinal=0"
+                ) == "catalog_changed:0/1")
+            finally:
+                query(restore)
+                check(label + " fixture restored", value("select zeus_natt.catalog()") == catalogue)
         query("""
           create table public.context_case(mode text);
           insert into context_case values('context');
@@ -265,7 +304,9 @@ def main():
         report["passed"] = True
     finally:
         run(["docker", "rm", "-f", name])
-        report["container_removed"] = name not in run(["docker", "ps", "-a", "--format", "{{.Names}}"]).stdout.splitlines()
+        listing = run(["docker", "ps", "-a", "--format", "{{.Names}}"])
+        report["container_removed"] = listing.returncode == 0 and name not in listing.stdout.splitlines()
+        report["passed"] = report.get("passed", False) and report["container_removed"]
         if args.evidence:
             args.evidence.write_text(json.dumps(report, indent=2) + "\n")
         print(json.dumps(report, indent=2))

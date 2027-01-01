@@ -384,6 +384,7 @@ class Verifieringsforsok(RunTask):
                 kw = self.kor({"goal": "[RÅD-BOARD] IDÉ ATT BEDÖMA", "rad_id": council, "rad_roll": role,
                                "rad_skill": skill_id, "budget_sek": budget})
                 self.assertEqual(bool(kw.get("compact_role_output")), expected)
+                self.assertEqual(bool(kw.get("idea_board_output")), expected and role == "board")
                 self.assertFalse(kw.get("board_truncation_retry"))
 
     def test_idemarkor_i_malet_racker_inte(self):
