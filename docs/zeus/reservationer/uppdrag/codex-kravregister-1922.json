@@ -6,11 +6,11 @@
   "granskare": "Fristående OpenAI-granskare på exakt head",
   "reserv": "claude",
   "status": "pågår",
-  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-kravregister-1922.json, sites-admin/v3/src/js/09b-kravregister.js, sites-admin/v3/src/js/09c-kravunderlag.js, sites-admin/test-v3-kravregister.cjs, Zeus-private/docs/zeus/kravregister/ZEUS-R1.md",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-kravregister-1922.json, sites-admin/v3/src/js/09b-kravregister.js, sites-admin/v3/src/js/09c-kravunderlag.js, sites-admin/test-v3-kravregister.cjs, Zeus-private/docs/zeus/kravregister/ZEUS-R1.md, Zeus-private/docs/zeus/kravregister/ZEUS-R2.md",
   "klart": "Spårbar version med krav-ID, bevisläge och länkar. Okänd täckning vid ofullständig baslinje. Lokala positiva och negativa prov.",
   "beroenden": "#1928 före index. Privat underlag kräver behörighet.",
   "kraver_tobias": "Nytt ja för krav 2–5, tunga prov eller drift.",
-  "lage": "Enbart krav 1. Inget skal, CSS, index eller databasändring.",
+  "lage": "R2 enligt #1243/8285964527. Samma avgränsning som R1. Ingen fastställelse.",
   "gren": "codex/kravregister-1922",
   "pr": null
 }
