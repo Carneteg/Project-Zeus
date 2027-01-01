@@ -1838,6 +1838,12 @@ Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget
 faller svaret utan modellanrop, och är det rätt får modellen uppdraget och svaret utan formatkravet. Ett kvitto till modellen
 räcker inte, eftersom den då fortfarande har sista ordet. Lägg aldrig text ur svaret i det betrodda underlaget.
 
+2027-01-01, prov av om lärdomar hjälper (#1926): första provet kunde inte visa något, eftersom modellen klarade alla uppgifter
+utan lärdom. Kör ett litet förprov utan lärdom innan uppgifterna låses, med andra uppgifter än provets. Förproven visade
+också var minnet gör nytta: `gpt-6.1-sol` gjorde sällan allmänna fel i små uppgifter (4 av 36), men alltid fel som beror på en
+egenhet i projektets data som ordern inte nämner (20 av 20). Spara därför projektets egenheter före allmänna råd.
+Ett prov som kör byggarens kod måste prövas även som vanlig användare: GitHubs maskiner nekade isoleringen som gick lokalt.
+En ny `.sql`-fil var som helst i repot kräver databaskedjan, även om den bara används i ett prov.
 2027-01-01, ett nytt steg före ägaren (540): lägg väntan i en egen tabell i stället för en ny status. En ny status i
 zeus_produktforslag hade rört varje ställe som läser status forslag. Med en egen tabell räckte det att byta notisen och vyn,
 och ett steg som står still kan inte dölja förslaget, eftersom vyn själv slutar dölja det när tiden gått ut. En sida som läser
