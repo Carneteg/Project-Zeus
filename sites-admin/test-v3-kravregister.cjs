@@ -4,34 +4,40 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const las = fil => fs.readFileSync(path.join(__dirname, 'v3/src/js', fil), 'utf8');
-const {lasRegister, html, r1} = vm.runInNewContext([
+const {lasRegister, html, r2} = vm.runInNewContext([
   las('09b-kravregister.js'), las('09c-kravunderlag.js'),
-  '({lasRegister: kbKravregister, html: kbKravregisterHtml, r1: kbKravR1})'
+  '({lasRegister: kbKravregister, html: kbKravregisterHtml, r2: kbKravR2})'
 ].join('\n'));
 let antal = 0;
 function lika(a, b) { assert.deepEqual(a, b); antal++; }
 
-const fore = JSON.stringify(r1);
-const v = lasRegister(r1);
-lika(v.rader.length, 58);
-lika({...v.antal}, {verifierat:0, delprov:4, aterstar:11, okant:41, undantag:2});
+lika(r2.version, 'R2');
+lika(r2.faststallande, null);
+const fore = JSON.stringify(r2);
+const v = lasRegister(r2);
+lika(v.rader.length, 67);
+lika({...v.antal}, {verifierat:0, delprov:35, aterstar:24, okant:5, undantag:3});
 lika(v.tackning, null);
-lika(new Set(v.rader.map(r => r.detalj)).size, 58);
-lika(html(r1).includes('Täckning: okänd'), true);
-lika(html(r1).includes('#z046'), true);
-lika(html(r1), html(structuredClone(r1)));
-lika(JSON.stringify(r1), fore);
-for (const rad of r1.rader) {
+lika(new Set(v.rader.map(r => r.detalj)).size, 67);
+lika(html(r2).includes('Täckning: okänd'), true);
+lika(html(r2).includes('#z046'), true);
+lika(html(r2), html(structuredClone(r2)));
+lika(JSON.stringify(r2), fore);
+lika(v.rader.filter(r => r.status === 'okant').map(r => r.id).join(','), 'Z011,Z018,Z034,Z054,Z058');
+lika(v.rader.filter(r => r.status === 'undantag').map(r => r.id).join(','), 'Z012,Z046,Z047');
+lika(v.rader.every(r => r.detalj.endsWith('/ZEUS-R2.md#'+r.id.toLowerCase())), true);
+lika(v.rader.filter(r => r.status === 'undantag').every(r => !!r.belagg), true);
+for (const rad of r2.rader) {
   assert.ok(Object.keys(rad).every(k => ['id','revision','status','beslut'].includes(k)));
 }
 
 // Fiktiv fryst kontrollmängd, aldrig en produktversion.
 const dokument = 'a'.repeat(40);
 const beslut = 'https://github.com/Carneteg/Zeus-private/issues/123#issuecomment-456';
-const kvitto = {id:'Z001', revision:1, register:'R2', dokument, oberoende:true,
+const kvitto = {id:'Z001', revision:1, register:'R99', dokument, oberoende:true,
   lank:'https://github.com/Carneteg/Project-Zeus/actions/runs/123/job/456'};
-const data = {version:'R2', dokument,
-  faststallande:{version:'R2', dokument, beslut, nycklar:['Z001@1','Z002@1','Z003@1:undantag']},
+const data = {version:'R99', dokument,
+  faststallande:{version:'R99', dokument, beslut, nycklar:['Z001@1','Z002@1','Z003@1:undantag']},
   rader:[{id:'Z001', revision:1, status:'verifierat', kvitto},
     {id:'Z002', revision:1, status:'aterstar'},
     {id:'Z003', revision:1, status:'undantag', beslut}]};
