@@ -462,7 +462,8 @@ class Flodet(unittest.TestCase):
 
             def forkontroll_spara(self, task_id, data):
                 self.fynd = (len(self.uppdrag), data)
-        with mock.patch.object(pp.fk.pp, 'kor_k1', lambda *_: []):
+        fynd = [{'niva': 'stopp', 'delar': [1], 'grind': 'underlag', 'text': 'x'}]
+        with mock.patch.object(pp.fk, 'kor', lambda _: fynd):
             res, db, _ = self.typat(FakeGitHub(), [utlatande()], db=Db())
         self.assertTrue(res['ok'])
         self.assertEqual((db.fynd[0], db.fynd[1]['stopp']), (0, 1))

@@ -533,6 +533,12 @@ STRIPE = re.compile(r'https://buy\.stripe\.com/\w{8,}')
 SHA40 = re.compile(r'\b[0-9a-f]{40}\b')
 
 
+def kraver_commit_sha(led):
+    """Ledet kräver en exakt commit-SHA. Nekandet ska stå före kravet: "exakt commit-SHA utan förkortning" är ett krav."""
+    m = re.search(r'40[- ]tecken\w* (lång )?commit-SHA|exakt commit-SHA', led, re.I)
+    return bool(m) and not re.search('miljövariabel', led, re.I) and not NEKAD.search(led[:m.start()].split(' och ')[-1])
+
+
 def underlag_i_ordern(r, delar, kvar, repo, repofiler):
     """Uppgifter som ordern säger att den bär med sig eller som byggaren inte kan ta fram i sin miljö."""
     finns = any(STRIPE.search((Path(repo) / f).read_text(encoding='utf-8', errors='replace')) for f in repofiler
@@ -547,8 +553,7 @@ def underlag_i_ordern(r, delar, kvar, repo, repofiler):
         elif 'verktyget betallank' in t and not finns:
             r.lagg('risk', [d['nr']], 'underlag', 'betallänken ska komma från verktyget betallank. Svarar det inte '
                    'stannar delen')
-        kraver_sha = any(re.search(r'40[- ]tecken\w* (lång )?commit-SHA|exakt commit-SHA', led, re.I)
-                         and not NEKAD.search(led) for led in re.split(r'[\n.;,]', t))
+        kraver_sha = any(kraver_commit_sha(led) for led in re.split(r'[\n.;,]', t))
         if kraver_sha and not SHA40.search(t):
             r.lagg('stopp', [d['nr']], 'underlag', 'delen kräver en exakt commit-SHA som inte står i ordern. Byggmiljön '
                    'har inget git och en commit kan inte innehålla sin egen SHA')

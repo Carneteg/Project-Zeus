@@ -53,7 +53,8 @@ byggaren kan rätta felet.
 
 Sedan steg 3 i lärandeplanen (ägarbeslutet i Zeus-private #66) kör molnbygget samma regler på varje ny byggorder i
 projektvägen, innan någon modell anropas (`cloud/forkontroll.py`). Den **rapporterar bara**: ett stopp eller ett fel i kontrollen ändrar varken
-ordern eller bygget. Kontrollen tar några sekunder och gör inga modellanrop. Planspärren och kravproven ingår inte, eftersom kedjan redan prövar dem.
+ordern eller bygget. Kontrollen tar normalt några sekunder, avbryts efter 60 och gör inga modellanrop.
+Den körs i en egen process utan nycklar. Planspärren och kravproven ingår inte, eftersom kedjan redan prövar dem.
 
 Fynden sparas som händelsen `forkontroll` på orderns uppdrag i `agent_events`. Jobbloggen är publik och visar bara antal.
 Jämför dem med hur ordern gick:
