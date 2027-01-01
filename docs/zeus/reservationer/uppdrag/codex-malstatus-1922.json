@@ -1,0 +1,16 @@
+{
+  "id": "codex-malstatus-1922",
+  "vad": "Kommandobryggan #1922 steg 1. Gemensam bedömning av arbetsläge, leverans och målbevis.",
+  "kedjesteg": "K4, uppföljning av faktiskt arbete och verifierade mål",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-granskare på exakt head",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "sites-admin/v3/src/js/09a-malstatus.js, sites-admin/test-v3-malstatus.cjs, docs/zeus/reservationer/uppdrag/codex-malstatus-1922.json, docs/zeus/reservationer/uppdrag/codex-kommandobrygga-63e.json, docs/zeus/reservationer/uppdrag/codex-v3-leveranskvittens.json",
+  "klart": "Positiva och negativa statusprov. Reservation ger ingen arbetspuls. Fel revision eller källa ger inget godkänt mål.",
+  "beroenden": "#1928 före integrering i gemensam index.html",
+  "kraver_tobias": "Nytt ja före tunga prov och drift.",
+  "lage": "Isolerad statuslogik och lokala enhetsprov enligt #1243/8285640170. Ingen indexreservation.",
+  "gren": "codex/malstatus-1922",
+  "pr": null
+}
