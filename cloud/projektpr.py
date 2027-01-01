@@ -731,7 +731,7 @@ def undersidors_fakta(bas, krav, fakta, *, run, binar, hamta):
     return funna
 
 
-def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=http_hamta):
+def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, qa_krav=None, hamta=http_hamta):
     """376: Chrome i körningen öppnar url, kör sidans skript (också zeus-besok.js) och läser den färdiga DOM:en.
     400: också sidans fakta (sidfakta), adressens HTTP-status och svaret från de API-sökvägar kraven nämner.
     509: formulär, betalning och inloggning får också finnas på de undersidor som kravet gäller.
@@ -762,6 +762,28 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, hamta=htt
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
         status, _ = hamta(bas.rstrip('/') + '/')
+        if qa_krav:
+            try:
+                from cloud import qa_matning
+                extra = qa_matning.mat(qa_krav, status, dom)
+                webb = dict(resultat['webbprov'])
+                markorer = dict(resultat['markorer'])
+                for key, value in extra.items():
+                    if type(value) is bool:
+                        if key not in webb and len(webb) < 5:
+                            webb[key] = value
+                            continue
+                        value = 'webbprov fullt eller upptaget'
+                    orsak = 'qa-orsak-' + key.rsplit('_', 1)[-1]
+                    if len(markorer) < 20 and orsak not in markorer:
+                        markorer[orsak] = value[:80]
+                    else:
+                        print(f'QA: {orsak} kunde inte sparas i markörfältet', file=sys.stderr)
+                resultat.update(webbprov=webb, markorer=markorer)
+            except Avbruten:
+                raise
+            except Exception:
+                print('QA: mätning uteblev, ordinarie prov fortsätter', file=sys.stderr)
         for k in krav if isinstance(krav, list) else []:
             # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
             if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
@@ -928,16 +950,24 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
               file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
+    # Samma ordning som 415/482. Molnet får redan kriterierna från byggordern.
+    texter = order.get('klart_nar')
+    qa_krav = None
+    if krav is not None and isinstance(texter, list) and any(
+            isinstance(t, str) and '[QA ' in t for t in texter[:5]):
+        qa_krav = [{'id': f'K{i}', 'text': t} for i, t in enumerate(texter[:5], 1)]
 
     def ett_prov():
-        if krav is None:
+        if qa_krav is not None:
+            resultat = prov(adress_med_markor, krav=krav or [], qa_krav=qa_krav)
+        elif krav is None:
             resultat = prov(adress_med_markor)
         else:
             resultat = prov(adress_med_markor, krav=krav)
         if not isinstance(resultat, dict):
             resultat = {'gick': False, 'orsak': 'webbläsarprovet gav inget svar'}
         gick = resultat.get('gick') is True
-        if krav is None:
+        if krav is None and qa_krav is None:
             priser = resultat.get('priser') if gick and type(resultat.get('priser')) is int else 0
             exempel = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
             kv = db.rpc('zeus_projekt_webblasarprov_moln', {'p_order': order['order_id'], 'p_adress': url, 'p_gick': gick,
