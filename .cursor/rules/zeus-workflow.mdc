@@ -6,14 +6,12 @@ alwaysApply: true
 # Cursor working on Project Zeus
 
 The authoritative instructions are the current repository files, not this condensed rule. Read in order before each task:
-1. `AGENTS.md` ("Gällande ordning från 2026-11-17", or the newer active section)
+1. `AGENTS.md` (work rules, review and merge)
 2. `docs/zeus/ROLLER.md`
-3. `docs/plan/ANDA-TILL-ANDA-2026-11-17.md`
+3. `docs/zeus/AUTONOMI.md` (decision classes BK-A, BK-B and BK-C, and the C-list)
 4. `docs/zeus/KEDJELAGE.md`
-5. `docs/zeus/RESERVATIONER.json`
-6. `docs/zeus/AGARBESLUT.md`
-7. `docs/zeus/AUTONOMI.md` (decision classes BK-A, BK-B and BK-C, the C-list, and who reviews and merges)
-8. Relevant task and existing tests.
+5. `docs/LESSONS.md`
+6. `docs/zeus/RESERVATIONER.json`, the relevant task and existing tests.
 
 - Cursor has no active development assignment in Project Zeus under the owner decision of 2026-12-01. The active builders are listed in `AGENTS.md` and `docs/zeus/ROLLER.md`.
 - Treat existing Cursor branches, pull requests and review records as history. Read and report findings if requested. A new task that permits writing or merging requires a separate owner decision and an explicit reservation for the specific scope.

@@ -1,0 +1,16 @@
+{
+  "pr": 1871,
+  "id": "codex-projekt-1229",
+  "vad": "Synliggör hinder före projektkön för marknad och komponenter",
+  "kedjesteg": "undantag (pengar, rött i drift)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head. Separat beslut om merge.",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "scripts/projekt_beredskap.sql, tests/test_projekt_beredskap.sql, docs/zeus/reservationer/uppdrag/codex-projekt-1229.json, docs/zeus/overlamning/codex-projekt-1229.md",
+  "klart": "Avgränsade regressioner gröna och oberoende granskning.",
+  "beroenden": [],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Förslag. Ingen drift.",
+  "gren": "codex/projekt-1229"
+}

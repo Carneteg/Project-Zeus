@@ -143,7 +143,7 @@ class IdeaScouting(unittest.TestCase):
                 self.filter = (column, value)
                 return self
             def execute(self):
-                return Res(rows)
+                return Res([] if self.filter == ("status", "klar") else rows)
 
         class DB:
             def table(self, name):
@@ -160,6 +160,42 @@ class IdeaScouting(unittest.TestCase):
         self.assertEqual([x["id"] for x in evidence["ideas"]], ["i1", "i2"])
         self.assertTrue(evidence["ideas"][0]["required_fields_present"]["problem"])
         self.assertEqual(evidence["ideas"][0]["demand_evidence"][0]["signal"], "kundproblem")
+
+    def test_only_completed_internal_receipts_for_this_task_count(self):
+        db = FakeDB()
+        good = dict(nyckel="r1", task_id="t1", typ="spaning_intern", status="klar",
+                    resultat={"kandidat": {"titel": "Prov"}})
+        db.rows["zeus_sidoeffekter"] = [
+            good, dict(good, nyckel="r2", status="påbörjad"),
+            dict(good, nyckel="r3", task_id="t2"),
+            dict(good, nyckel="r4", typ="annat"), dict(good, nyckel="r5", resultat=None),
+            dict(good, nyckel="r6", resultat="fel"), dict(good, nyckel="r7", resultat=[1])]
+        self.assertEqual(worker._internal_findings(db, "t1"), {"r1": {"titel": "Prov"}})
+
+    def test_internal_scout_requires_license_before_saving(self):
+        db = FakeDB()
+        daily = worker.make_idea_ops(db, "t1", github_required=True)["idea_submit"]
+        card = dict(titel="Prov", problem="Kö", risker="Licens", anvandning="zeus_formaga",
+                    github=dict(repo="https://github.com/example/example", trend="nytt", licens="  "))
+        self.assertFalse(daily(card)["success"])
+        self.assertFalse(db.rows.get("zeus_sidoeffekter"))
+
+    def test_internal_scout_reads_back_separate_candidate(self):
+        worker.idempotent = self.saved
+        db = FakeDB()
+        submit = worker.make_idea_ops(db, "t1")["idea_submit"]
+        card = dict(titel="Prov", problem="Lång väntan", risker="Licens", anvandning="zeus_formaga")
+        daily = worker.make_idea_ops(db, "t2", github_required=True)["idea_submit"]
+        self.assertFalse(daily(dict(card, github=None))["success"])
+        with mock.patch.object(worker, "_internal_findings", return_value={}):
+            self.assertFalse(submit(card)["success"])
+        key, = db.rows["zeus_sidoeffekter"]
+        saved = db.rows["zeus_sidoeffekter"][key]["resultat"]["kandidat"]
+        with mock.patch.object(worker, "_internal_findings", return_value={key: saved}):
+            self.assertTrue(submit(card)["redan_utfort"])
+            self.assertFalse(submit(dict(card, problem="Ändrat"))["success"])
+            self.assertFalse(submit(dict(card, github={}))["success"])
+        self.assertEqual(len(db.rows["zeus_sidoeffekter"]), 1)
 
     def test_idea_submit_sends_the_card_with_the_scouting_task(self):
         calls = []
@@ -203,6 +239,23 @@ class IdeaScouting(unittest.TestCase):
         self.assertEqual(calls[0]["p_kort"]["github"],
                          {"repo": "https://github.com/a/b", "licens": "MIT", "trend": "Trending idag"})
         self.assertNotIn("github", calls[1]["p_kort"])
+
+    def test_only_a_complete_search_page_marks_the_exact_url_as_read(self):
+        url = "https://api.github.com/search/repositories?q=created:%3E2026-12-01&per_page=30"
+        scan = dict(url=url, antal=1, urval=[dict(repo="sample/demo")])
+        for item, ready in ((scan, True), (dict(scan, hinder="timeout"), False),
+                            (dict(scan, urval=[]), False), (None, False)):
+            with self.subTest(item=item), mock.patch.object(agent, "FETCHED_URLS", {}):
+                state = {"external_verification_evidence": {"github_search": item}}
+                agent._remember_scout_search(state)
+                self.assertEqual(agent._normalize_url(url) in agent.FETCHED_URLS, ready)
+                self.assertNotIn(agent._normalize_url(url + "&page=2"), agent.FETCHED_URLS)
+                if ready:
+                    with mock.patch.object(agent.nathamtning, "urlopen") as network:
+                        result = agent.execute_tool("fetch_url", {"url": url}, None)
+                    network.assert_not_called()
+                    self.assertFalse(result["success"])
+                    self.assertIn("github_search.urval", result["message"])
 
     def test_the_daily_github_schedule_uses_the_same_marker(self):
         sql = (REPO / "supabase" / "migrations" / "075_github_bevakning.sql").read_text(encoding="utf-8")

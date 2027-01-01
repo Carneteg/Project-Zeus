@@ -146,6 +146,7 @@ EFTER["520"] = "516"
 EFTER["514"] = "520"
 # 521 hänger på 513:s svep och läser 515:s stoppkoder. Den läggs sist, efter 514.
 EFTER["521"] = "514"
+EFTER["522"] = "526"  # Bevara utskickets kampanjkontroll.
 # 523 byter källor från 508, 513, 515 och 521.
 EFTER["523"] = "521"
 # 524 byter funktioner från 425 och 433.
@@ -163,6 +164,8 @@ EFTER["531"] = "533"
 # 532 byter summor i 519:s kedja och läggs efter 531.
 EFTER["532"] = "531"
 EFTER["534"] = "532"
+EFTER["536"] = "534"
+EFTER["537"] = "536"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 
