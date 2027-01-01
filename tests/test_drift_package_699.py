@@ -285,11 +285,15 @@ class Package699(unittest.TestCase):
         for fil, summa in (('supabase/migrations/537_supportprov_svarstext.sql', rad['sql_sha256']), (rad['testfil'], rad['test_sha256'])):
             self.assertEqual(hashlib.sha256((ROOT / fil).read_bytes()).hexdigest(), summa)
         ja = json.loads((ROOT / 'supabase/migrations/DRIFT_JA.json').read_text(encoding='utf-8'))['migrationer']
-        if '537' in ja:
-            self.assertEqual(ja['537']['sql_sha256'], rad['sql_sha256'])
-        else:
-            with self.assertRaisesRegex(z.Stopp, 'Tobias ja saknas'):
-                z.forbered(['537'])
+        self.assertEqual(ja['537']['sql_sha256'], rad['sql_sha256'])
+        self.assertEqual(hashlib.sha256((ROOT / 'supabase/rollback/537_supportprov_svarstext.sql').read_bytes()).hexdigest(),
+                         ja['537']['rollback_sha256'])
+        status = z.migrationsstatus.las(ROOT)
+        status['i_drift'] = [n for n in status.get('i_drift') or [] if n != '537']
+        status['ej_i_drift'] = sorted(set(status.get('ej_i_drift') or []) | {'537'})
+        plan = z.forbered(['537'], status=status)[0]
+        self.assertEqual(plan['sjalvtester'], ['zeus_selftest_supportprov_svarstext_537'])
+        self.assertEqual(plan['antal'], rad['antal'])
 
     def test_469_panel_har_hashbundet_lasprov(self):
         # 469 skapar inget eget självtest (470:s kräver 470); paketet ger ett rollbackbundet läsprov utan att SQL-filen
