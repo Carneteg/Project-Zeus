@@ -57,6 +57,14 @@ Ett negativt PG16-prov gav falskt kvitto före rättningen. Funktionens MD5 och
 migrationens SHA-256 är uppdaterade. I X7 körs installation, återställning
 och ominstallation efter 537. Den fristående minidatabasen används aldrig där.
 
+## Uppföljning av molnprovet på fd5fd443
+
+Körning 53146428713 gav ett fel i test_441_kostnad_sammanfattning_och_rpc.
+Felet gick att upprepa lokalt. Testets förväntade lista saknade
+zeus_byggkvitto_535. Testet jämför fortfarande hela listan i ordning.
+Denna rättning ändrar ingen körkod, SQL eller behörighet. Det tidigare
+godkännandet gäller fd5fd443 och täcker inte den nya versionen.
+
 ## Återstår
 
 Fristående bedömning på exakt version, tilldelad provtur enligt #1243
