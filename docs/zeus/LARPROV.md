@@ -10,7 +10,7 @@ idékö 52: det går genom Zeus vanliga väg och hålls i #1540.
 | Version | Vad | Läge |
 |---|---|---|
 | 1 | Första provet | Kört. A visade ingen effekt, eftersom modellen klarade alla uppgifter utan lärdom. Resultatet står kvar längst ned |
-| 2 | Nya A-uppgifter, B oförändrat | Gäller. Tobias godkände nya A-uppgifter 2027-01-01 15:56 |
+| 2 | Nya A-uppgifter, B oförändrat | Kört och **godkänt**. Tobias godkände nya A-uppgifter 2027-01-01 15:56 |
 
 Hela provet körs om i version 2, även B. Texten nedan beskriver version 2. Version 1 finns i `94f03ba8`.
 
@@ -90,6 +90,20 @@ Uppgiftstexten säger inte vad lärdomen är. Domen ges av kod som inte vet om u
 - Att Zeus själv kan formulera en bra lärdom. Lärdomarnas text är given.
 - Att minnet i drift gör detta. Provversionen blir en migration först efter simuleringen och ett eget ja.
 - Att byggaren läste lärdomen. Det visar läskvittot i 535.
+
+## Resultat av version 2, 2027-01-01
+
+Låst och pushad i `ae5b9f73`, version `8b1cfde2`. Svaren pushades i `09bc3911` före domen och har sha256
+`93cbd9e554b2108d…`. 80 svar, inga tekniska fel, 3,82 kr. Båda versionerna och förproven kostade tillsammans 21,67 kr.
+
+| | Med lärdom | Utan | Vinst–förlust | Dom |
+|---|---|---|---|---|
+| A | 18 av 20 | 1 av 20 | 17–0 | klarar gränsen |
+| B | 20 av 20 | 0 av 20 | 20–0 | klarar gränsen |
+
+Motproven: 12 av 12. **Provet är godkänt.** Två uppgifter föll med lärdom. I A1 räknade modellen rätt men svarade med en
+taltyp som domaren inte läser (`Decimal`), så det är domaren som är sträng. I A9 räknade den varor i stället för köp.
+Domen ändras inte i efterhand.
 
 ## Resultat av version 1, 2027-01-01
 
