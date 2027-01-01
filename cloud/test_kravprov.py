@@ -27,6 +27,13 @@ ROD = "import test from 'node:test';\nimport assert from 'node:assert/strict';\n
 LAS = ("import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport fs from 'node:fs';\n"
        "test('k', () => assert.match(fs.readFileSync('index.html', 'utf8'), /tre badplatser/));\n")
 
+DOKTEST = """
+test('dokumentet beskriver kravet', () => {
+  const d = fs.readFileSync('docs/P.md', 'utf8').toLowerCase();
+  assert.ok(d.includes('ORD'));
+});
+"""
+
 
 class Db:
     def __init__(self, pa=True, svar=None, fel=False, olast=None, olast_fel=False):
@@ -325,6 +332,68 @@ class Flode(unittest.TestCase):
                          ({'K1': True}, {'K1': 'provet kräver ordet stycken'}, 1.0))
         self.assertEqual(kr.skrivna[fil_('K1')], (self.wt / fil_('K1')).read_text(encoding='utf-8'))
         self.assertEqual(kr.skrivna[fil_('K1')], kpm.markor(KP['krav'][0]) + LAS)
+
+    def fast_prov(self, *domar, vagar=('app/*',)):
+        """K1 är låst från en tidigare del: index.html uppfyller kravet, men ett test kräver ett ord i ett dokument."""
+        (self.wt / 'index.html').write_text('<p>tre badplatser</p>', encoding='utf-8')
+        (self.wt / 'docs').mkdir(exist_ok=True)
+        (self.wt / 'docs/P.md').write_text('Gräns: tre badplatser', encoding='utf-8')
+        doc = DOKTEST.replace('ORD', 'godkänt')
+        self.lagg_prov('K1', LAS + doc)
+        ko, anrop = list(domar), []
+
+        class K:
+            total_sek, modeller = 0.0, set()
+
+            def create(k, **kw):
+                anrop.append(kw['messages'][0]['content'])
+                fel_i, skal, nytt = ko.pop(0)
+                return {'content': [{'type': 'tool_use', 'name': 'provdom',
+                                     'input': {'fel_i': fel_i, 'skal': skal, 'innehall': nytt}}]}
+        kr = kpm.Kravprov(dict(KP, krav=KP['krav'][:1]), self.wt, node_sandbox).forbered(
+            lambda *a: K(), lambda: ['xiaomi_mimo'], 'anthropic', list(vagar))
+        kr.domaranrop = anrop
+        return kr
+
+    def test_last_prov_som_delen_inte_kan_gora_gront_omprovas_fore_bygget(self):
+        # Pant plan 15 del 2 (2027-01-01): 35 kr byggdes innan ett ord i ett dokument utanför delen stoppade ordern.
+        kr = self.fast_prov(('prov', 'kravet säger inget om ordet', LAS + DOKTEST.replace('ORD', 'badplatser')))
+        self.assertEqual((kr.fore, list(kr.omskrivna), kr.oatkomliga, len(kr.domaranrop)), ({'K1': True}, ['K1'], [], 1))
+        self.assertIn('Bygget har inte börjat', kr.domaranrop[0])
+        self.assertIn('eftersom delen kan skriva om dem: ["app/*"]', kr.domaranrop[0])
+        self.assertIn(fil_('K1'), kr.arbetsvagar())  # det rättade provet följer med PR:en
+        self.assertEqual((kr.domar, kr.dom_tid), ({}, 0.0))
+        self.assertNotIn('inget skäl att stoppa ordern. Bygg klart', kr.ordertext())
+        self.assertTrue(kr.kontrollera([('M', '100644', 'app/a.js')])['efter']['K1'])
+        # Det rättade provet är låst: tappar bygget kravet stoppas delen som förut, utan ny omprövning.
+        (self.wt / 'index.html').write_text('tomt', encoding='utf-8')
+        self.assertRaisesRegex(pb.ByggFel, 'orderns krav går inte igenom: K1', kr.kontrollera, [])
+        self.assertEqual(len(kr.domaranrop), 1)
+
+    def test_det_rattade_provet_far_lasa_delens_filer_fore_bygget(self):
+        # Domaren flyttar gärna provet till koden som uppfyller kravet, och den får delen ofta ändra.
+        kr = self.fast_prov(('prov', 'läser fel fil', LAS + DOKTEST.replace('docs/P.md', 'index.html').replace('ORD', 'tre')),
+                            vagar=['index.html'])
+        self.assertEqual((kr.fore, kr.oatkomliga, len(kr.domaranrop)), ({'K1': True}, [], 1))
+
+    def test_haller_domaren_med_provet_byggs_delen_och_byggaren_far_veta_det(self):
+        for domar in ([('kod', 'kravet saknas', None)], []):  # utan svar: omprövningen går inte att göra
+            kr = self.fast_prov(*domar)
+            self.assertEqual((kr.fore, kr.oatkomliga, kr.omskrivna, kr.domar), ({'K1': False}, ['K1'], {}, {}))
+            self.assertIn('K1. Det är inget skäl att stoppa ordern. Bygg klart', kr.ordertext())
+            self.assertIn('godkänt', (self.wt / fil_('K1')).read_text(encoding='utf-8'))
+            with self.assertRaisesRegex(pb.ByggFel, 'orderns krav går inte igenom: K1'):
+                kr.kontrollera([])
+
+    def test_uppmjukat_prov_godtas_inte_fore_bygget(self):
+        tomt = LAS + DOKTEST.replace('ORD', '')
+        kr = self.fast_prov(('prov', 'fel', tomt), ('prov', 'fel', LAS))
+        self.assertEqual((kr.fore, kr.oatkomliga, len(kr.domaranrop)), ({'K1': False}, ['K1'], 2))
+
+    def test_prov_av_delens_egna_filer_omprovas_inte_fore_bygget(self):
+        for vagar in (['docs/*'], ['docs/P.md']):
+            kr = self.fast_prov(vagar=vagar)
+            self.assertEqual((kr.fore, kr.oatkomliga, kr.domaranrop), ({'K1': False}, [], []))
 
     def test_omprovas_ocksa_nar_klar_aldrig_nekades(self):
         kr = self.omprova(('prov', 'provet är fel', LAS))

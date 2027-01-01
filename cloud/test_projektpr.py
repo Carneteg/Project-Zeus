@@ -390,7 +390,7 @@ class Flodet(unittest.TestCase):
                 self.assertEqual(historik['kravprov_kostnad_sek'], 2.0)
                 self.assertGreaterEqual(dict(db.rpcs)['zeus_byggorder_inlamnad']['p_kostnad_sek'], 2.0)
                 fraga = granskare.anrop[0]
-                self.assertIn('`tests/krav/K1.krav.mjs` skrevs om av Zeus efter bygget', fraga['system'])
+                self.assertIn('`tests/krav/K1.krav.mjs` skrevs om av Zeus, eftersom', fraga['system'])
                 self.assertIn('Lita inte på den bedömningen', fraga['system'])
                 self.assertIn('provet kräver ett utropstecken', fraga['messages'][0]['content'])
                 self.assertIn("includes('Hej'))", fraga['messages'][0]['content'])  # det som mergas är det nya provet

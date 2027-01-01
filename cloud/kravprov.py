@@ -606,13 +606,20 @@ def grona_block(prov, out, forsta_rad=1):
     return [text for n, text in block.items() if n not in roda]
 
 
-def doma(client, krav, prov, out, kod, familjer, brist=None):
-    """('kod'|'prov', skäl, nytt prov eller None) från en modell i familjerna. Ett svar i fel form räknas som kod."""
+def doma(client, krav, prov, out, kod, familjer, brist=None, fore=None):
+    """('kod'|'prov', skäl, nytt prov eller None) från en modell i familjerna. Ett svar i fel form räknas som kod.
+    fore = delens sökvägar när provet omprövas före bygget."""
     text = ('## Kravet (facit)\n' + krav['text'] + '\nMäts: ' + str(krav.get('matt') or '-')
             + '\n\n## Provet (data)\n' + prov + '\n\n## Utskriften (data)\n' + (out or '')[-6000:]
             + '\n\n## Koden efter bygget (data)\nZeus har tagit bort orden för export överallt, så att raderna kan citeras: '
               '`skapa();` sist i en fil kan ha varit filens export. Att en export inte syns är därför aldrig ett fel i koden.\n'
             + '\n'.join(f'<<<FIL {v}\n{citerbar(t)}\nSLUT {v}>>>' for v, t in kod.items()))
+    if fore:
+        text += ('\n\n## Bygget har inte börjat\nDelen som ska byggas får inte ändra någon av filerna som det röda testet läser, så '
+                 'bygget kan inte göra det grönt. Koden ovan är repot före bygget. Det rättade provet ska vara grönt mot den; regeln att '
+                 'provet ska vara rött före bygget gäller inte här. Svara kod om kravet inte är uppfyllt i repot i dag.\n'
+                 'Ändra så lite som möjligt: behåll filen som testet läser och ta bara bort det som kravtexten inte säger. Citera aldrig rader '
+                 'ur filer i delens sökvägar, eftersom delen kan skriva om dem: ' + json.dumps(fore, ensure_ascii=False))
     if brist:
         text += '\n\n## Ditt förra rättade prov underkändes\n' + brist
     svar = client.create(system=DOM_SYSTEM + SYSTEM.replace(' Svara bara med verktyget kravprov.', ''),
@@ -762,7 +769,8 @@ class Kravprov:
         self.bas = None
         self.sokvagar = []
         self.familjer = []
-        self.omskrivna = {}  # {krav: skäl} för prov som var fel och skrevs om efter bygget
+        self.omskrivna = {}  # {krav: skäl} för prov som var fel och skrevs om, före eller efter bygget
+        self.oatkomliga = []  # delens krav med röda test() som bara läser filer som delen inte får ändra
         self.domar = {}  # {krav: skäl} när domaren höll med provet eller dess rättning inte dög
         self.nekade = 0
         self.dom_tid = 0.0
@@ -841,7 +849,34 @@ class Kravprov:
                     raise
         if self._delens():
             self._spara_basen()
+            self._prova_oatkomliga()
         return self
+
+    def _bara_fasta_filer(self, kid):
+        """Sant när alla röda test() i provet bara läser filer som delen inte får ändra. Då kan bygget aldrig göra det grönt."""
+        prov = (self.wt / fil(kid)).read_text(encoding='utf-8').partition('\n')[2]
+        _, out = self.sandbox(self.wt, NODE + [fil(kid)])
+        huvud, block = testblock(prov)
+        grona = grona_block(prov, out)
+        roda = [b for b in block.values() if b not in grona]
+        return bool(roda) and not any(egen_vag(b, self.sokvagar) or self._ror(huvud + '\n' + b + '\n', self.sokvagar)
+                                      for b in roda)
+
+    def _prova_oatkomliga(self):
+        """Pant plan 15 del 2 (2027-01-01): ett låst prov från en tidigare del krävde ett ord i ett dokument som delen inte
+        fick ändra. Koden byggdes klart för 35 kr innan byggaren stoppade ordern för det. Ett sådant prov omprövas därför
+        före bygget. Håller domaren med provet, eller går det inte att ompröva, byggs delen som förut: byggaren får veta
+        att provet inte är ett skäl att stoppa, och omprövningen efter bygget gäller."""
+        if not self.sokvagar:
+            return
+        for kid in self._delens():
+            if self.fore.get(kid) is True or self.dom_tid > OMPROVA_TID or not self._bara_fasta_filer(kid):
+                continue
+            if self._omprova_sakert(kid, fore=True):
+                self.fore = {**self.fore, kid: True}  # _provfel har visat att provet är grönt
+            else:
+                self.oatkomliga.append(kid)
+        self.domar, self.dom_tid = {}, 0.0  # byggets egen omprövning börjar om
 
     def _delens(self):
         return [i for i in self.kp['i_ordern'] if i not in self.olasta]
@@ -936,6 +971,10 @@ class Kravprov:
                  '- Prövas i denna del och ska vara gröna: ' + (', '.join(delens) if delens else 'inga.')]
         if delens:
             rader.append('- Läs dem innan du bygger. Kör dem innan du anropar klar: ' + self.korrad(delens))
+        if self.oatkomliga:
+            rader.append('- Röda redan före bygget, men de röda testen läser bara filer som du inte får ändra: '
+                         + ', '.join(self.oatkomliga) + '. Det är inget skäl att stoppa ordern. Bygg klart och anropa klar; '
+                         'nekas det av detta prov, anropa klar igen, så prövar en annan modell provet mot kravtexten.')
         if ovriga:
             rader.append('- Prövas inte i denna del: ' + ', '.join(ovriga) + '. De gäller andra delar eller '
                          'projektslutet. Får vara röda, ändras inte och är inget skäl att stoppa ordern.')
@@ -985,23 +1024,27 @@ class Kravprov:
             if (efter.get(kid) is True or self.fore.get(kid) is True or kid in self.domar or kid in self.omskrivna
                     or self.dom_tid > OMPROVA_TID or self.bas is None):
                 continue
-            start, gammalt = time.monotonic(), (self.wt / fil(kid)).read_text(encoding='utf-8')
-            klart = False
-            try:
-                klart = self._omprova_krav(kid, gammalt)
-            except Exception as e:  # noqa: BLE001  omprövningen är en extra chans; utan den gäller provet som förut
-                if getattr(e, 'avbryter_bygget', False):
-                    raise
-                self.domar[kid] = 'omprövningen gick inte att göra'
-                print(f'kravprov: {kid} kunde inte omprövas ({type(e).__name__}: {str(e)[:80]})')
-            finally:
-                if not klart:
-                    (self.wt / fil(kid)).write_text(gammalt, encoding='utf-8')
-                self.dom_tid += time.monotonic() - start
-            ut = ut or klart
+            ut = self._omprova_sakert(kid) or ut
         return ut
 
-    def _omprova_krav(self, kid, gammalt):
+    def _omprova_sakert(self, kid, fore=False):
+        """Sant när provet skrevs om. Annars, även vid fel, står det gamla provet kvar."""
+        start, gammalt = time.monotonic(), (self.wt / fil(kid)).read_text(encoding='utf-8')
+        klart = False
+        try:
+            klart = self._omprova_krav(kid, gammalt, fore)
+        except Exception as e:  # noqa: BLE001  omprövningen är en extra chans; utan den gäller provet som förut
+            if getattr(e, 'avbryter_bygget', False):
+                raise
+            self.domar[kid] = 'omprövningen gick inte att göra'
+            print(f'kravprov: {kid} kunde inte omprövas ({type(e).__name__}: {str(e)[:80]})')
+        finally:
+            if not klart:
+                (self.wt / fil(kid)).write_text(gammalt, encoding='utf-8')
+            self.dom_tid += time.monotonic() - start
+        return klart
+
+    def _omprova_krav(self, kid, gammalt, fore=False):
         krav = next(x for x in self.kp['krav'] if x['id'] == kid)
         self.familjer = self.familjer or self._hamta_familjer()
         domare = self._valj_skribent(True)
@@ -1017,11 +1060,12 @@ class Kravprov:
             domare.slut = slut
             for k in getattr(domare, 'alla', (domare,)):
                 k.svarstid_s = svarstid(slut)
-            fel_i, skal, nytt = doma(domare, krav, prov, out, kod, self.familjer, brist)
+            fel_i, skal, nytt = doma(domare, krav, prov, out, kod, self.familjer, brist,
+                                     self.sokvagar if fore else None)
             if fel_i == 'kod':
                 self.domar[kid] = skal
                 return False
-            brist = ogiltigt_prov(nytt) or self._provfel(kid, gammalt, markor(krav) + nytt, kvar)
+            brist = ogiltigt_prov(nytt) or self._provfel(kid, gammalt, markor(krav) + nytt, kvar, fore)
             if not brist:
                 self.skrivna[fil(kid)] = markor(krav) + nytt
                 self.fore_avtryck = avtryck(self.wt, self.ids)
@@ -1030,7 +1074,7 @@ class Kravprov:
         self.domar[kid] = 'provet bedömdes vara fel, men det rättade provet dög inte: ' + brist
         return False
 
-    def _provfel(self, kid, gammalt, nytt, kvar):
+    def _provfel(self, kid, gammalt, nytt, kvar, fore=False):
         """Varför ett omskrivet prov inte duger, eller None. Det nya provet står i arbetskopian efteråt."""
         huvud, block = testblock(nytt)
         gammalt_huvud, gamla = testblock(gammalt)
@@ -1058,7 +1102,8 @@ class Kravprov:
                         'lägg det som testet behöver inne i testet')
             if self._ensamt_gront(self.wt, ensamt, med_forladdning(TOMLAS)):
                 return f'{testnamn(b)} är grönt fast alla filer är tomma, alltså prövar det inte kravet'
-            if self._ensamt_gront(bas, ensamt, NODE) and self._ror(ensamt, self.sokvagar):
+            # Före bygget ska provet vara grönt mot repot: då gäller det något som redan är byggt.
+            if not fore and self._ensamt_gront(bas, ensamt, NODE) and self._ror(ensamt, self.sokvagar):
                 return f'{testnamn(b)} är grönt redan före bygget, alltså prövar det inte det som delen bygger'
         return None
 

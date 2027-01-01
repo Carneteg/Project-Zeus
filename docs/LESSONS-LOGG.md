@@ -1851,3 +1851,11 @@ också var minnet gör nytta: `gpt-6.1-sol` gjorde sällan allmänna fel i små 
 egenhet i projektets data som ordern inte nämner (20 av 20). Spara därför projektets egenheter före allmänna råd.
 Ett prov som kör byggarens kod måste prövas även som vanlig användare: GitHubs maskiner nekade isoleringen som gick lokalt.
 En ny `.sql`-fil var som helst i repot kräver databaskedjan, även om den bara används i ett prov.
+
+2027-01-01, låst kravprov som delen inte kan göra grönt (Pants plan 15 del 2): provet kom från en tidigare del och krävde ordet
+"godkänt" i ett dokument utanför delens filer. Delen byggdes klart för 35 kr innan byggaren stoppade ordern för det. Omprövningen
+efter bygget fanns redan, men nås aldrig om byggaren stoppar i stället för att anropa klar. Pröva därför före bygget det som bygget
+inte kan påverka. Provkörningen av planen sa "K1 inte kört", och det lästes som en upplysning: kör repots låsta prov mot main innan
+en plan får ja, ett rött prov som bara läser filer utanför delen är ett stopp i väntan. En domare som får flytta provet fritt citerar
+gärna kodrader som delen sedan skriver om; säg vilka filer den inte får citera. Pröva instruktionen med den riktiga modellen på det
+verkliga fallet, flera gånger, innan den enda omstarten används.
