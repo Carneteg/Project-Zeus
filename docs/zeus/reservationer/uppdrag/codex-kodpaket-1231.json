@@ -5,11 +5,11 @@
   "byggare": "codex",
   "granskare": "Fristående Codex på slutversionen. Separat riskgranskning före merge.",
   "reserv": "claude",
-  "lage": "Bygge i egen gren, ingen ändring på källgrenarna. Gemensam provtur återstår.",
+  "lage": "Byggt och granskat i #1906. Claude tog över som reserv 2027-01-01 02:05 enligt fyratimmarsregeln: bara synk, granskning och merge.",
   "skrivomrade": "desktop_agent_v1_2.py, docs/zeus/overlamning/codex-ater-1229.md, docs/zeus/overlamning/codex-felko-1229.md, docs/zeus/overlamning/codex-projekt-1229.md, docs/zeus/overlamning/codex-rad-1229.md, docs/zeus/overlamning/codex-span-1229.md, docs/zeus/reservationer/uppdrag/codex-ater-1229.json, docs/zeus/reservationer/uppdrag/codex-felko-1229.json, docs/zeus/reservationer/uppdrag/codex-projekt-1229.json, docs/zeus/reservationer/uppdrag/codex-rad-1229.json, docs/zeus/reservationer/uppdrag/codex-span-1229.json, scripts/felko_avstamning.sql, scripts/projekt_beredskap.sql, scripts/rad_omtag.sql, tests/db/felko_avstamning.sh, tests/test_board_memo.py, tests/test_g0_board_truncated_tool_response.py, tests/test_ideer.py, tests/test_projekt_beredskap.sql, tests/test_rad_omtag.py, tests/test_vaxel_klient.py, worker_v1_2.py, docs/zeus/overlamning/codex-kodpaket-1231.md",
   "klart": "Gemensamma prov och oberoende granskning av hela paketet på aktuell main.",
   "beroenden": "Samordnad tur #1243, separata driftbeslut där de krävs.",
   "kraver_tobias": "Ingen drift eller ändring av mandat i paketet.",
   "gren": "codex/kodpaket-1231",
-  "pr": null
+  "pr": 1906
 }
