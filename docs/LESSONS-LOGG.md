@@ -1855,3 +1855,11 @@ En ny `.sql`-fil var som helst i repot kräver databaskedjan, även om den bara 
 zeus_produktforslag hade rört varje ställe som läser status forslag. Med en egen tabell räckte det att byta notisen och vyn,
 och ett steg som står still kan inte dölja förslaget, eftersom vyn själv slutar dölja det när tiden gått ut. En sida som läser
 en tabell med namngivna kolumner slutar fungera mellan deploy och migration när kolumnerna är nya: läs alla kolumner där.
+
+2027-01-01, låst kravprov som delen inte kan göra grönt (Pants plan 15 del 2): provet kom från en tidigare del och krävde ordet
+"godkänt" i ett dokument utanför delens filer. Delen byggdes klart för 35 kr innan byggaren stoppade ordern för det. Omprövningen
+efter bygget fanns redan, men nås aldrig om byggaren stoppar i stället för att anropa klar. Pröva därför före bygget det som bygget
+inte kan påverka. Provkörningen av planen sa "K1 inte kört", och det lästes som en upplysning: kör repots låsta prov mot main innan
+en plan får ja, ett rött prov som bara läser filer utanför delen är ett stopp i väntan. En domare som får flytta provet fritt citerar
+gärna kodrader som delen sedan skriver om; säg vilka filer den inte får citera. Pröva instruktionen med den riktiga modellen på det
+verkliga fallet, flera gånger, innan den enda omstarten används.
