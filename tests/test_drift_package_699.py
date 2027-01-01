@@ -278,6 +278,19 @@ class Package699(unittest.TestCase):
         self.assertEqual(hashlib.sha256((ROOT / 'supabase/rollback/536_supportprov_godkannande.sql').read_bytes()).hexdigest(),
                          ja['rollback_sha256'])
 
+    def test_537_supportprov_har_hashbundet_prov(self):
+        rad = json.loads((ROOT / 'scripts/driftpaket/699.json').read_text(encoding='utf-8'))['migrationer']['537']
+        self.assertEqual(rad['kraver'], ['531', '536'])
+        self.assertEqual(rad['antal'], {'zeus_selftest_supportprov_svarstext_537': 4})
+        for fil, summa in (('supabase/migrations/537_supportprov_svarstext.sql', rad['sql_sha256']), (rad['testfil'], rad['test_sha256'])):
+            self.assertEqual(hashlib.sha256((ROOT / fil).read_bytes()).hexdigest(), summa)
+        ja = json.loads((ROOT / 'supabase/migrations/DRIFT_JA.json').read_text(encoding='utf-8'))['migrationer']
+        if '537' in ja:
+            self.assertEqual(ja['537']['sql_sha256'], rad['sql_sha256'])
+        else:
+            with self.assertRaisesRegex(z.Stopp, 'Tobias ja saknas'):
+                z.forbered(['537'])
+
     def test_469_panel_har_hashbundet_lasprov(self):
         # 469 skapar inget eget självtest (470:s kräver 470); paketet ger ett rollbackbundet läsprov utan att SQL-filen
         # (och drift-ja:t) ändras.

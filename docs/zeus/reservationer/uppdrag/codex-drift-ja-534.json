@@ -5,12 +5,12 @@
   "byggare": "codex",
   "granskare": "Fristående OpenAI-underagent på exakt head",
   "reserv": "claude",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "supabase/migrations/DRIFT_JA.json, tests/test_zeus_drift_godkand.py, docs/zeus/reservationer/uppdrag/codex-drift-ja-534.json, docs/zeus/overlamning/codex-drift-ja-534.md",
-  "klart": "Grön granskad driftpost för enbart 534 överlämnad till Tobias.",
+  "klart": "Fristående GODKÄNN på exakt head, grön obligatorisk CI, mergad, installerad via versionsbundet driftflöde och verifierad med driftkvitto.",
   "beroenden": ["532", "534"],
-  "kraver_tobias": "Tobias mergar ägarbeslutet och sedan driftposten.",
+  "kraver_tobias": "Tobias mergade ägarbeslutet och driftposten.",
   "gren": "codex/drift-ja-534",
   "pr": 1903,
-  "lage": "Zeus-private #61 mergad. Separat tur gentemot #1895 enligt samordningen i #1243. Tobias mergar driftposten."
+  "lage": "Klar: #1903 mergad som fcc9379c4ea76a0d99ab42834438b8a643c50d46; driftkvitto #1909 mergat, workflow 52930768511, version 20261231082427, självtest 6/6."
 }
