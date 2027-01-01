@@ -11,5 +11,6 @@
   "beroenden": "077, 431 och 476 i drift. Mergas först när det privata supportprovet är klart.",
   "kraver_tobias": "Ja till gallringsregeln och till drift.",
   "gren": "claude/project-thread-puqq72",
-  "lage": "Påbörjad 2027-01-01."
+  "lage": "Byggd och provad lokalt 2027-01-01. Utkast. Väntar på det privata supportprovet och på sin tur i testkön.",
+  "pr": 1921
 }
