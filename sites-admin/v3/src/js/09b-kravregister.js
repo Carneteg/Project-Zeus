@@ -25,7 +25,7 @@ function kbKravregister(data) {
     let status = rad.status;
     let belagg = null;
     // Separata mål ska aldrig påverka den tekniska nämnaren.
-    if (data.version === 'R2' && rad.id === 'Z046' && status !== 'separat') return null;
+    if (rad.id === 'Z046' && status !== 'separat') return null;
     if (status === 'separat' && !lank(rad.beslut)) return null;
     if ((status === 'undantag' || status === 'separat') && lank(rad.beslut)) {
       belagg = rad.beslut;
