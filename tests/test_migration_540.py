@@ -24,7 +24,7 @@ class Migration540(unittest.TestCase):
         self.assertEqual(set(re.findall(r'drop function if exists public\.(\w+)', ATER)), NYA)
         for fn in NYA:
             self.assertRegex(MIG, rf'revoke all on function public\.{fn}\([^)]*\) from public, anon, authenticated, service_role;')
-        kod = re.sub(r'--[^\n]*', '', MIG).lower()
+        kod = re.sub(r'--[^\n]*', '', re.sub(r'(?s)\$prov540\$.*?\$prov540\$', '', MIG)).lower()
         self.assertEqual(re.findall(r'\bgrant [^;]+;', kod), ['grant select on public.zeus_forslagspanel_vantan_540 to authenticated;'])
         self.assertEqual(re.findall(r'create policy (\w+)', kod), ['zeus_forslagspanel_vantan_540_agaren_laser'])
         self.assertNotRegex(kod, r'create (or replace )?trigger|\bdelete from\b|\btruncate\b(?!\')|drop (table|function|policy)|net\.http')

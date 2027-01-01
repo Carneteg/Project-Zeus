@@ -61,7 +61,15 @@ begin
      or (select count(distinct e ->> 'nr') from jsonb_array_elements(s -> 'svar') e) <> n then$a$, 'if false then'),
       ('fält', 'zeus_forslagspanel_ta_emot_540(uuid)', $a$select v_bas || coalesce($a$, 'select coalesce('),
       ('en omgång', 'zeus_forslagspanel_ta_emot_540(uuid)', $a$'komplett', true$a$, $a$'komplett', false$a$),
-      ('notisen', 'zeus_forslagspanel_slapp_540(uuid,text,text,uuid)', $a$if f.status = 'forslag' then$a$, 'if false then')) x(namn, fn, fore, efter) loop
+      ('notisen', 'zeus_forslagspanel_slapp_540(uuid,text,text,uuid)', $a$if f.status = 'forslag' then$a$, 'if false then'),
+      ('pm:s tid', 'zeus_forslagspanel_steg_540(uuid)', $a$elsif now() < v.senast_at then$a$, 'elsif true then'),
+      ('nödstoppet', 'zeus_forslagspanel_steg_540(uuid)', $a$or (zeus_installning('nodstopp') #>> '{}') is distinct from 'false'$a$, ''),
+      ('svepet tomt', 'zeus_forslagspanel_svep_540()', $a$where lage <> 'klar'$a$, 'where false'),
+      ('frågetaket', 'zeus_forslagspanel_ta_emot_540(uuid)', $a$'fraga_agaren') > 3$a$, $a$'fraga_agaren') > 9$a$),
+      ('oförändrat', 'zeus_forslagspanel_ta_emot_540(uuid)', $a$v_nytt is null or v_nytt = v_bas$a$, 'v_nytt is null'),
+      ('kostnaden', 'zeus_forslagspanel_ta_emot_540(uuid)', $a$> greatest(f.kostnad_sek, zeus_byggplan_kvar(v.project_id))$a$, '> 1e9'),
+      ('kommentaren', 'zeus_forslagspanel_pm_text_540(uuid,uuid[])', $a$zeus_forslag_kommentarer_494(f.project_id)$a$, 'null'),
+      ('avbryt pm', 'zeus_forslagspanel_slapp_540(uuid,text,text,uuid)', $a$and status = 'pending'$a$, 'and false')) x(namn, fn, fore, efter) loop
     d := pg_get_functiondef(('public.' || m.fn)::regprocedure);
     if (length(d) - length(replace(d, m.fore, ''))) <> length(m.fore) then
       raise exception '540: mutationen % har inte exakt en träff', m.namn;
@@ -90,6 +98,26 @@ begin
     "alternativ": [{"text": "Ett utskick.", "skillnad": "Ingen sida.", "kalla": "overifierad", "datum": "2027-01-01"}],
     "antaganden": [{"text": "Menyn finns.", "kalla": "overifierad", "datum": "2027-01-01"}]}');
   if exists (select 1 from zeus_beslutsko where id = fid) then raise exception '540: förslaget väntade inte'; end if;
+  -- Ett fel mitt i steget släpper förslaget genom svepet. Fälls också när svepets släpp är borta.
+  declare steg text := pg_get_functiondef('zeus_forslagspanel_steg_540(uuid)'::regprocedure);
+          svep text := pg_get_functiondef('zeus_forslagspanel_svep_540()'::regprocedure); ut jsonb;
+  begin
+    execute replace(steg, '  -- Samma ordning som 431', E'  raise exception ''provfel 540'';\n  -- Samma ordning som 431');
+    execute replace(svep, 'perform zeus_forslagspanel_slapp_540(v_id, ''fel'', v_fel);', '');
+    ut := zeus_forslagspanel_svep_540();
+    if exists (select 1 from zeus_beslutsko where id = fid) then raise exception '540: mutationen utan släpp vid fel fångas inte'; end if;
+    execute svep;
+    ut := zeus_forslagspanel_svep_540();
+    if ut ->> fid::text is distinct from 'fel' or not exists (select 1 from zeus_beslutsko where id = fid)
+       or (select utfall || ':' || orsak from zeus_forslagspanel_vantan_540 where forslag_id = fid) <> 'fel:provfel 540' then
+      raise exception '540: ett fel i steget släppte inte förslaget: %', ut;
+    end if;
+    execute steg;
+  end;
+  -- Ägaren bad om en ny version, som väntar när 540 tas bort.
+  perform zeus_produktforslag_svara_431(fid, 'andra', 'Lägg till allergener.');
+  fid := zeus_produktforslag_skapa_431(pid, (select zeus_forslagspanel_falt_540(fid)));
+  if exists (select 1 from zeus_beslutsko where id = fid) then raise exception '540: andra versionen väntade inte'; end if;
   perform set_config('prov540.fid', fid::text, true);
 end $vantar$;
 \ir ../../supabase/rollback/540_forslagspanel_pm.sql
@@ -114,4 +142,4 @@ begin
   end if;
 end $ater$;
 rollback;
-\echo 540 OK: självtest 8/8, inga sämre sviter, nio mutationer, väntande förslag släpps och exakt återställning
+\echo 540 OK: självtest 8/8, inga sämre sviter, 18 mutationer, fel i svepet, väntande förslag släpps och exakt återställning

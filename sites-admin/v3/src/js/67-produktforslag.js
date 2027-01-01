@@ -139,7 +139,7 @@ const PFO_PM={andrat:'Åtgärdat',avvisat:'Avvisat',fraga_agaren:'Fråga till di
 function pfoPanelUtfall(v,fynd){
  const n=k=>fynd.filter(x=>x.pm_utfall===k).length,lasta='Panelen läste version '+v.version;
  if(v.lage!=='klar')return pfoPanelLaser(v)?lasta+' och projektledaren har inte svarat än.':lasta+', men svaret har dröjt för länge.';
- if(v.utfall==='pm_svarade')return lasta+'. Projektledaren svarade: '+n('andrat')+(n('andrat')===1?' åtgärdat, ':' åtgärdade, ')+n('avvisat')+(n('avvisat')===1?' avvisat, ':' avvisade, ')+n('fraga_agaren')+(n('fraga_agaren')===1?' fråga till dig.':' frågor till dig.');
+ if(v.utfall==='pm_svarade')return lasta+'. Projektledaren svarade: '+n('andrat')+(n('andrat')===1?' åtgärdat, ':' åtgärdade, ')+n('avvisat')+(n('avvisat')===1?' avvisat, ':' avvisade, ')+n('fraga_agaren')+(n('fraga_agaren')===1?' fråga till dig.':' frågor till dig.')+(v.orsak?' '+v.orsak:'');
  return ({inga_fynd:lasta+' och hittade inget som hindrar bygget.',pm_svarade_inte:'Projektledaren gav inget giltigt svar på panelens fynd, så förslaget är oförändrat.',
   besvarad:'Förslaget fick svar innan panelen och projektledaren var klara.'})[v.utfall]||'Panelen blev inte klar, så förslaget är oförändrat.';
 }
