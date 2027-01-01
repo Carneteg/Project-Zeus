@@ -159,14 +159,14 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, provning=None, **kw):
+            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, provning=None, byggkvitto_535=False, **kw):
         db = db or FakeDb()
         granskare = FakeGranskare(granskning or [utlatande()], granskarens_modell, granskarfel)
         byggare = FakeVaxel(svar)
         fabrik = {'koda-liten': byggare, 'granska': granskare}
         res = pp.run_order(order(**kw), db=db, tokens=self.token,
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
-                           run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
+                           run_id=run_id, request=gh, byggkvitto_535=byggkvitto_535, sandbox=lambda root, cmd, **k: (0, 'ok'),
                            run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer, prov=prov,
                            **({'granskning_typad': True} if typad else {}), **({'bevis': bevis} if bevis else {}), **({'provning': provning} if provning else {}))
         return res, db, granskare
@@ -174,6 +174,18 @@ class Flodet(unittest.TestCase):
     # Ägarbeslutet 2026-12-24: på projektvägen stoppar sakfel mergen, övriga fynd följs upp, och utan granskning ingen merge.
     BYGG = [[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
             [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]]
+
+    def test_ett_byggkvitto_fore_inlamning_trots_flera_varv_och_granskning(self):
+        db = FakeDb()
+        db.kontext['brief'] = {'produkt': 'Privat produkt'}
+        self.kor(self.BYGG, FakeGitHub(), db=db, run_id=456, byggkvitto_535=True)
+        namn = db.namn(utan=())
+        self.assertIn('zeus_byggkvitto_535', pp.RPC)
+        self.assertEqual(namn.count('zeus_byggkvitto_535'), 1)
+        i = namn.index('zeus_byggkvitto_535')
+        self.assertLess(i, namn.index('zeus_byggorder_inlamnad'))
+        self.assertEqual(db.rpcs[i][1]['p_run'], 456)
+        self.assertEqual(db.rpcs[i][1]['p_order'], order()['order_id'])
 
     def test_github_som_inte_svarar_vid_publiceringen_kors_inte_om(self):
         """Då är bygget redan betalt; en omkörning skulle bygga allt en gång till."""
