@@ -2,7 +2,7 @@
 // Behåll samma ID vid omprövning. Byt revision och kontrollera bevisen på nytt.
 const kbKravR3 = {
   version: 'R3',
-  dokument: 'a835b047e120549de1dc3ece7b8f66895063a781',
+  dokument: 'b18f68720b7a3d728208bb85a3e7db6144375b26',
   faststallande: null,
   rader: [
     {id:'Z001', revision:1, status:'delprov'},
@@ -11,7 +11,7 @@ const kbKravR3 = {
     {id:'Z004', revision:1, status:'delprov'},
     {id:'Z005', revision:1, status:'aterstar'},
     {id:'Z006', revision:1, status:'aterstar'},
-    {id:'Z007', revision:1, status:'delprov'},
+    {id:'Z007', revision:2, status:'okant'},
     {id:'Z008', revision:1, status:'delprov'},
     {id:'Z009', revision:1, status:'delprov'},
     {id:'Z010', revision:1, status:'delprov'},
@@ -21,10 +21,10 @@ const kbKravR3 = {
     {id:'Z014', revision:1, status:'delprov'},
     {id:'Z015', revision:1, status:'delprov'},
     {id:'Z016', revision:1, status:'delprov'},
-    {id:'Z017', revision:1, status:'delprov'},
+    {id:'Z017', revision:2, status:'okant'},
     {id:'Z018', revision:1, status:'okant'},
     {id:'Z019', revision:1, status:'aterstar'},
-    {id:'Z020', revision:1, status:'delprov'},
+    {id:'Z020', revision:2, status:'okant'},
     {id:'Z021', revision:1, status:'aterstar'},
     {id:'Z022', revision:1, status:'delprov'},
     {id:'Z023', revision:1, status:'delprov'},
@@ -33,7 +33,7 @@ const kbKravR3 = {
     {id:'Z026', revision:1, status:'aterstar'},
     {id:'Z027', revision:1, status:'okant'},
     {id:'Z028', revision:1, status:'aterstar'},
-    {id:'Z029', revision:1, status:'delprov'},
+    {id:'Z029', revision:2, status:'okant'},
     {id:'Z030', revision:1, status:'aterstar'},
     {id:'Z031', revision:1, status:'aterstar'},
     {id:'Z032', revision:1, status:'aterstar'},
@@ -56,7 +56,7 @@ const kbKravR3 = {
     {id:'Z049', revision:1, status:'aterstar'},
     {id:'Z050', revision:1, status:'aterstar'},
     {id:'Z051', revision:1, status:'okant'},
-    {id:'Z052', revision:1, status:'delprov'},
+    {id:'Z052', revision:2, status:'okant'},
     {id:'Z053', revision:1, status:'aterstar'},
     {id:'Z054', revision:1, status:'okant'},
     {id:'Z055', revision:1, status:'okant'},
@@ -69,7 +69,7 @@ const kbKravR3 = {
     {id:'Z062', revision:1, status:'aterstar'},
     {id:'Z063', revision:1, status:'delprov'},
     {id:'Z064', revision:1, status:'delprov'},
-    {id:'Z065', revision:1, status:'delprov'},
+    {id:'Z065', revision:2, status:'okant'},
     {id:'Z066', revision:1, status:'aterstar'},
     {id:'Z067', revision:1, status:'delprov'},
     {id:'Z068', revision:1, status:'okant'},
@@ -109,6 +109,14 @@ const kbKravR3 = {
     {id:'Z102', revision:1, status:'okant'},
     {id:'Z103', revision:1, status:'okant'},
     {id:'Z104', revision:1, status:'okant'},
-    {id:'Z105', revision:1, status:'okant'}
+    {id:'Z105', revision:1, status:'okant'},
+    {id:'Z106', revision:1, status:'okant'},
+    {id:'Z107', revision:1, status:'okant'},
+    {id:'Z108', revision:1, status:'okant'},
+    {id:'Z109', revision:1, status:'okant'},
+    {id:'Z110', revision:1, status:'okant'},
+    {id:'Z111', revision:1, status:'okant'},
+    {id:'Z112', revision:1, status:'okant'},
+    {id:'Z113', revision:1, status:'okant'}
   ]
 };
