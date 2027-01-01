@@ -1869,3 +1869,9 @@ DOM-träd, men paketlistan låg utanför delens filer. Byggaren skrev en egen DO
 Sänk då inte kravet och mjuka inte upp granskaren. Låt Zeus lägga in verktyget före bygget, som databasgrunden. Visa att beviset går
 att ta fram innan nästa betalda försök: samma sju prov kördes med jsdom mot den underkända koden och var gröna. Kontrollera också
 alltid i planen att varje klart-när går att bevisa med filerna som delen får ändra.
+
+2027-01-01, kvalitetskontrollen (415) kunde pröva 1 av 31 krav, eftersom testresultaten aldrig nådde den (Z019). Med bevis per
+orderrad blev det 11 av 31 vid omkörning av samma sex leveranser; målet 20 nåddes inte. Resten beror mest på hur raderna är skrivna:
+flera saker i samma rad, "filen är orörd", "journalen anger" och sådant som kräver riktig databas eller en annan enhet. En rad i
+Klart när ska vara en sak som ett prov kan visa. Prova bevisvägen på verkliga gamla leveranser innan den mergas, och hämta underlaget
+ur G0 med kontrollsummor: en avskrift för hand saknade två fält. En provfils namn som börjar med streck blir en flagga till node.
