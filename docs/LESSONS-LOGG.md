@@ -1837,3 +1837,8 @@ timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter 
 Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Kod avgör det som kod kan avgöra: är formatet fel
 faller svaret utan modellanrop, och är det rätt får modellen uppdraget och svaret utan formatkravet. Ett kvitto till modellen
 räcker inte, eftersom den då fortfarande har sista ordet. Lägg aldrig text ur svaret i det betrodda underlaget.
+
+2027-01-01, ett nytt steg före ägaren (540): lägg väntan i en egen tabell i stället för en ny status. En ny status i
+zeus_produktforslag hade rört varje ställe som läser status forslag. Med en egen tabell räckte det att byta notisen och vyn,
+och ett steg som står still kan inte dölja förslaget, eftersom vyn själv slutar dölja det när tiden gått ut. En sida som läser
+en tabell med namngivna kolumner slutar fungera mellan deploy och migration när kolumnerna är nya: läs alla kolumner där.

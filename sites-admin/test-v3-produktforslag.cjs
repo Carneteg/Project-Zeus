@@ -20,7 +20,7 @@ function setup({tabeller={},fel={},aktiv=true,rpcSvar={},rpcFel=null,bekrafta=tr
  const vy={_h:'',get innerHTML(){return this._h;},set innerHTML(v){this._h=v;for(const k of Object.keys(rutor))delete rutor[k];for(const m of v.matchAll(/<textarea id="([^"]+)"/g))rutor[m[1]]={id:m[1],value:''};},
   querySelector:sel=>rutor[sel.replace(/^#/,'')]||null};
  const data={zeus_produktforslag:[forslag()],zeus_produktforslag_fraga:[fraga()],zeus_agarnotis:[{id:'44444444-4444-4444-8444-444444444444',project_id:pid,typ:'forslag_klart',text:'Produktförslag version 2 väntar på ditt svar',ref_id:f2,skapad_at:'2026-12-08T08:00:00Z',last_at:null}],
-  zeus_arende:[],zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],zeus_forslagspanel_fynd_450:[],...tabeller};
+  zeus_arende:[],zeus_installningar:[{nyckel:'produktforslag.aktiv',varde:aktiv}],zeus_forslagspanel_fynd_450:[],zeus_forslagspanel_vantan_540:[],...tabeller};
  const fran=t=>{const q={_t:t};for(const m of ['select','eq','is','in','order','limit'])q[m]=()=>q;q.then=(res,rej)=>Promise.resolve(fel[t]?{data:null,error:fel[t]}:{data:data[t],error:null}).then(res,rej);return q;};
  const c=vm.createContext({document:{addEventListener:(k,fn)=>listeners[k]=fn},esc:s=>String(s).replace(/[&<>"']/g,ch=>'&#'+ch.charCodeAt(0)+';'),
   tid:s=>s?String(s):'',kr:v=>v+' kr',$:id=>id==='vy'?vy:null,confirm:q=>{confirms.push(q);return bekrafta;},aktuellRutt:{id:rutt},valtProjekt:null,
@@ -184,6 +184,21 @@ module.exports=(async()=>{
  assert.match(x.vy.innerHTML,/Panelens fynd kunde inte läsas\. Läget är okänt, inte tomt/);
  x=setup({tabeller:{zeus_forslagspanel_fynd_450:[fynd({fraga:ond,citat:ond,avsnitt:ond,provider:ond,typ:ond,allvar:ond})]}});
  await vm.runInContext('vyProduktforslag',x.c)(pid);assert.doesNotMatch(x.vy.innerHTML,/<img src=x/);
+ // 540: väntan med sluttid, projektledarens svar per fynd (också för versionen som svaret gav), och reservlägena.
+ {const om=Date.now(),iso=m=>new Date(om+m*60000).toISOString(),vantan=(o={})=>({forslag_id:f2,project_id:pid,version:2,lage:'panel',senast_at:iso(40),utfall:null,resultat_forslag_id:null,...o});
+  const rita=async t=>{const y=setup({tabeller:t});await vm.runInContext('vyProduktforslag',y.c)(pid);return y.vy.innerHTML;};
+  h=await rita({zeus_forslagspanel_vantan_540:[vantan()]});
+  assert.match(h,/data-pfo-panel-laser>Andra modeller läser förslaget/);assert.ok(h.includes('senast '+iso(40)));assert.match(h,/Panelen läser version 2\./);assert.match(h,/data-pfo-svar="andra"/);
+  h=await rita({zeus_forslagspanel_vantan_540:[vantan({senast_at:iso(-16)})]});assert.doesNotMatch(h,/data-pfo-panel-laser/);
+  const svarade={zeus_produktforslag:[forslag({version:3,id:f1})],zeus_forslagspanel_vantan_540:[vantan({lage:'klar',utfall:'pm_svarade',resultat_forslag_id:f1})],
+   zeus_forslagspanel_fynd_450:[fynd({skugga:false,pm_utfall:'andrat',pm_skal:'Kravet har en gräns.'}),fynd({nr:2,skugga:false,allvar:'stopp',pm_utfall:'avvisat',pm_skal:ond}),fynd({nr:3,allvar:'rad'})]};
+  h=await rita(svarade);
+  assert.match(h,/Panelen läste version 2\. Projektledaren svarade: 1 åtgärdat, 1 avvisat, 0 frågor till dig\./);assert.match(h,/<b>Åtgärdat:<\/b> Kravet har en gräns\./);
+  assert.match(h,/3 fynd för version 2/);assert.doesNotMatch(h,/<img src=x/);assert.doesNotMatch(h,/Skuggläge/);
+  h=await rita({zeus_forslagspanel_vantan_540:[vantan({lage:'klar',utfall:'pm_svarade_inte'})],zeus_forslagspanel_fynd_450:[fynd({skugga:false})]});assert.match(h,/inget giltigt svar på panelens fynd, så förslaget är oförändrat/);
+  h=await rita({zeus_forslagspanel_vantan_540:[vantan({lage:'klar',utfall:'ingen_panel'})]});assert.match(h,/Panelen blev inte klar, så förslaget är oförändrat/);
+  x=setup({fel:{zeus_forslagspanel_vantan_540:{code:'42P01',message:'relation does not exist'}},tabeller:{zeus_forslagspanel_fynd_450:[fynd()]}});await vm.runInContext('vyProduktforslag',x.c)(pid);assert.match(x.vy.innerHTML,/Skuggläge/);
+  x=setup({fel:{zeus_forslagspanel_vantan_540:{code:'500',message:'timeout'}}});await vm.runInContext('vyProduktforslag',x.c)(pid);assert.match(x.vy.innerHTML,/Panelens läge kunde inte läsas/);}
  // 485: antaganden och alternativ visas, med källa som länk bara för https, annars märkta som overifierade; text escapas.
  x=setup({tabeller:{zeus_produktforslag:[forslag({antaganden:[{text:'Kunder vill ha mejl',kalla:'overifierad'},{text:'Spotpris per timme',kalla:'https://example.se/pris',datum:'2026-12-18'},{text:ond,kalla:'javascript:alert(1)'}],alternativ:[{text:'Gratisvyn',skillnad:'Inget larm',kalla:'overifierad'}],farskhet:'Högst en timme gammal data.'})]}});
  await vm.runInContext('vyProduktforslag',x.c)(pid);h=x.vy.innerHTML;

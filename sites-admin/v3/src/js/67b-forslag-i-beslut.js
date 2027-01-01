@@ -14,12 +14,16 @@ const fibIgang=p=>p.status==='aktiv'&&!['Pausat','Avvecklat'].includes(p.phase);
 async function fibLas(){
  const fel={poster:new Map(),fragor:[],fel:true},tomt={poster:new Map(),fragor:[],fel:false};
  try{
-  const [f,q]=await Promise.all([
+  const [f,q,v]=await Promise.all([
    sb.from('zeus_produktforslag').select('*').eq('status','forslag').order('skapad_at',{ascending:false}).limit(FIB_MAX),
-   sb.from('zeus_produktforslag_fraga').select('id,project_id,svar').is('svar',null).limit(FIB_MAX)]);
+   sb.from('zeus_produktforslag_fraga').select('id,project_id,svar').is('svar',null).limit(FIB_MAX),
+   sb.from('zeus_forslagspanel_vantan_540').select('*').neq('lage','klar').limit(FIB_MAX)]);
   if(f.error||q.error)return pfoSaknas(f.error||q.error)?tomt:fel;
   if(![f.data,q.data].every(d=>Array.isArray(d)&&d.length<FIB_MAX))return fel;
-  const forslag=f.data,fragor=q.data.filter(x=>x&&typeof x.svar!=='string');
+  // 540: ett förslag som panelen läser kommer hit när läsningen är klar eller tiden gått ut. Före 540 i drift saknas tabellen.
+  if(v.error?!pfoSaknas(v.error):!Array.isArray(v.data)||v.data.length>=FIB_MAX)return fel;
+  const lases=new Set((v.data||[]).filter(pfoPanelLaser).map(x=>x.forslag_id));
+  const forslag=f.data.filter(x=>!x||!lases.has(x.id)),fragor=q.data.filter(x=>x&&typeof x.svar!=='string');
   if(!forslag.every(x=>x&&x.status==='forslag'&&PFO_UUID_RE.test(x.id||'')&&PFO_UUID_RE.test(x.project_id||'')&&Number.isInteger(x.version))
    ||!fragor.every(x=>PFO_UUID_RE.test(x.project_id||'')))return fel;
   const pid=[...new Set([...forslag,...fragor].map(x=>x.project_id))];

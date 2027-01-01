@@ -8,7 +8,8 @@
 // läsas visas som okänd, aldrig som tom; före 431 i drift säger vyn att fasen inte är installerad.
 // Förslagspanelen (450, FORSLAGSPANEL.md steg 3): under fliken Förslaget en rad om panelens fynd för versionen och
 // fynden under Detaljer, ur zeus_forslagspanel_fynd_450 (bara ägaren läser). Skuggläge: pm och EM ser inte fynden.
-// Före 450 i drift visas ingen rad; ett läsfel sägs som okänt.
+// Före 450 i drift visas ingen rad; ett läsfel sägs som okänt. 540: är panelen påslagen före ägaren står väntan i samtalet
+// och projektledarens svar per fynd i raden, ur zeus_forslagspanel_vantan_540 (saknas före 540 i drift: som förut).
 const PFO_V3={
  svaraArgs:@contract("rpc/zeus_produktforslag_svara.args.schema.json"),
  svaraSvar:@contract("rpc/zeus_produktforslag_svara.response.schema.json"),
@@ -36,18 +37,19 @@ const pfoSaknas=err=>!!err&&(err.code==='42P01'||err.code==='PGRST205'||/does no
 
 async function pfoLas(pid){
  const tab=async(q,namn)=>{const {data,error}=await q;if(error)return pfoSaknas(error)?{saknas:true}:{fel:namn+' kunde inte läsas'};return Array.isArray(data)?{data}:{fel:namn+' kunde inte läsas'};};
- const [forslag,fragor,notiser,stopp,sparr,panel]=await Promise.all([
+ const [forslag,fragor,notiser,stopp,sparr,panel,vantan]=await Promise.all([
   tab(sb.from('zeus_produktforslag').select('*').eq('project_id',pid).order('version',{ascending:false}).limit(20),'Förslagen'),
   tab(sb.from('zeus_produktforslag_fraga').select('*').eq('project_id',pid).order('skapad_at',{ascending:true}).limit(100),'Frågorna'),
   tab(sb.from('zeus_agarnotis').select('*').eq('project_id',pid).is('last_at',null).order('skapad_at',{ascending:false}).limit(20),'Notiserna'),
   tab(sb.from('zeus_arende').select('project_id,kalla,status,rubrik,senast_sedd_at').eq('project_id',pid)
    .eq('kalla','produktforslag').in('status',['oppen','pagar']).order('senast_sedd_at',{ascending:false}).limit(2),'Förslagsstoppen'),
   tab(sb.from('zeus_installningar').select('nyckel,varde').eq('nyckel','produktforslag.aktiv').limit(1),'Spärren'),
-  tab(sb.from('zeus_forslagspanel_fynd_450').select('forslag_id,provider,lins,nr,avsnitt,citat,typ,allvar,fraga,skugga,skapad_at').eq('project_id',pid).order('skapad_at',{ascending:false}).limit(100),'Panelens fynd')
+  tab(sb.from('zeus_forslagspanel_fynd_450').select('*').eq('project_id',pid).order('skapad_at',{ascending:false}).limit(100),'Panelens fynd'),
+  tab(sb.from('zeus_forslagspanel_vantan_540').select('*').eq('project_id',pid).order('startad_at',{ascending:false}).limit(20),'Panelens läge')
  ]);
  const produkt=typeof prOvLasProdukt==='function'?await prOvLasProdukt(pid):null;
  const aktiv=sparr.data?(sparr.data[0]?sparr.data[0].varde===true:null):null;
- return {pid,produktUrl:produkt?.publicerad?produkt.url:null,produktOkand:produkt?.fel===true,forslag,fragor,notiser,stopp,aktiv,panel,saknas:!!(forslag.saknas||fragor.saknas)};
+ return {pid,produktUrl:produkt?.publicerad?produkt.url:null,produktOkand:produkt?.fel===true,forslag,fragor,notiser,stopp,aktiv,panel,vantan,saknas:!!(forslag.saknas||fragor.saknas)};
 }
 
 // ---- vänster: samtalet ----
@@ -92,6 +94,16 @@ function pfoBeslutHtml(f,obesvarade){
   +'<button class="knapp" type="submit" data-pfo-svar="andra"'+(pfoUpptagen?' disabled':'')+'>Ändra</button>'
   +'<button class="knapp fara" type="submit" data-pfo-svar="nej"'+(pfoUpptagen?' disabled':'')+'>Nej</button></div></form>','pfo-vantar');
 }
+// 540: raden om panelen som hör till versionen, antingen den som lästes eller den som projektledaren skrev som svar.
+const pfoVantan=(f,vantan)=>f?pfoLista(vantan?.data).find(v=>v&&(v.resultat_forslag_id===f.id||v.forslag_id===f.id))||null:null;
+const pfoPanelLaser=v=>!!v&&v.lage!=='klar'&&Date.now()<Date.parse(v.senast_at)+15*60000;
+function pfoVantanHtml(f,vantan){
+ if(f.status!=='forslag')return '';
+ if(vantan?.fel)return '<p class="dampad" role="alert">Panelens läge kunde inte läsas.</p>';
+ const v=pfoVantan(f,vantan);
+ return pfoPanelLaser(v)?'<p role="status" data-pfo-panel-laser>Andra modeller läser förslaget och projektledaren svarar på det de hittar. Förslaget kommer till dig på Idag senast '
+  +esc(tid(v.senast_at))+'. Du kan svara redan nu, men då används inte deras svar.</p>':'';
+}
 function pfoSamtalHtml(d){
  const lista=d.forslag.data,fr=d.fragor.data||[];
  const f=lista[0];
@@ -104,7 +116,7 @@ function pfoSamtalHtml(d){
  const [st]=PFO_STATUS[f.status]||['Okänd status'];
  h+=pfoZeusRad('<p class="pfo-etikett">Produktförslag version '+esc(String(f.version))+' · '+esc(st)+' · '+esc(tid(f.skapad_at))+'</p>'
   +'<p><b>'+esc(f.vad)+'</b></p><p class="dampad">För: '+esc(f.for_vem)+'</p>'
-  +(f.andringar&&f.andringar.fran_version?'<p class="dampad">Ändrat sedan version '+esc(String(f.andringar.fran_version))+': se fliken Förslaget.</p>':''));
+  +(f.andringar&&f.andringar.fran_version?'<p class="dampad">Ändrat sedan version '+esc(String(f.andringar.fran_version))+': se fliken Förslaget.</p>':'')+pfoVantanHtml(f,d.vantan));
  h+=fr.map(pfoFragaHtml).join('');
  if(f.agarens_svar)h+='<div class="pfo-rad pfo-du"><div class="pfo-bubbla">Du: '+esc({godkann:'Godkänn',andra:'Ändra',nej:'Nej'}[f.agarens_svar]||f.agarens_svar)
   +(f.agarens_kommentar?' · '+esc(f.agarens_kommentar):'')+' <span class="dampad">· '+esc(tid(f.besvarad_at))+'</span></div></div>';
@@ -122,19 +134,33 @@ function pfoSkillnadHtml(a){
   +till.map(x=>rad('+','pfo-plus',x)).join('')+bort.map(x=>rad('−','pfo-minus',x)).join('')
   +andr.map(x=>'<li class="pfo-andrat"><span aria-hidden="true">~</span> '+esc(String(x))+' ändrat</li>').join('')+'</ul></div>';
 }
-function pfoPanelHtml(f,panel){
+const PFO_PM={andrat:'Åtgärdat',avvisat:'Avvisat',fraga_agaren:'Fråga till dig'};
+// 540: vad som hände med panelens läsning, i en mening.
+function pfoPanelUtfall(v,fynd){
+ const n=k=>fynd.filter(x=>x.pm_utfall===k).length,lasta='Panelen läste version '+v.version;
+ if(v.lage!=='klar')return pfoPanelLaser(v)?lasta+' och projektledaren har inte svarat än.':lasta+', men svaret har dröjt för länge.';
+ if(v.utfall==='pm_svarade')return lasta+'. Projektledaren svarade: '+n('andrat')+(n('andrat')===1?' åtgärdat, ':' åtgärdade, ')+n('avvisat')+(n('avvisat')===1?' avvisat, ':' avvisade, ')+n('fraga_agaren')+(n('fraga_agaren')===1?' fråga till dig.':' frågor till dig.');
+ return ({inga_fynd:lasta+' och hittade inget som hindrar bygget.',pm_svarade_inte:'Projektledaren gav inget giltigt svar på panelens fynd, så förslaget är oförändrat.',
+  besvarad:'Förslaget fick svar innan panelen och projektledaren var klara.'})[v.utfall]||'Panelen blev inte klar, så förslaget är oförändrat.';
+}
+function pfoPanelHtml(f,panel,vantan){
  if(!f||!panel||panel.saknas)return '';
- if(panel.fel)return '<h3>Förslagspanelen</h3><p class="dampad" role="alert">Panelens fynd kunde inte läsas. Läget är okänt, inte tomt.</p>';
- const fynd=pfoLista(panel.data).filter(x=>x&&x.forslag_id===f.id)
+ if(panel.fel||vantan?.fel)return '<h3>Förslagspanelen</h3><p class="dampad" role="alert">Panelens fynd kunde inte läsas. Läget är okänt, inte tomt.</p>';
+ const v=pfoVantan(f,vantan),last=v?v.forslag_id:f.id,version=v?v.version:f.version;
+ const fynd=pfoLista(panel.data).filter(x=>x&&x.forslag_id===last)
   .sort((a,b)=>(['stopp','viktig','rad'].indexOf(a.allvar)-['stopp','viktig','rad'].indexOf(b.allvar))||String(a.provider).localeCompare(String(b.provider))||(a.nr-b.nr));
- const skugga=fynd.some(x=>x.skugga!==false)?' Skuggläge: projektledaren och EM har inte sett fynden.':'';
- if(!fynd.length)return '<h3>Förslagspanelen</h3><p class="dampad">Inga fynd från panelen för version '+esc(String(f.version))+' än.</p>';
+ if(v&&v.lage==='panel'&&pfoPanelLaser(v))return '<h3>Förslagspanelen</h3><p class="dampad">Panelen läser version '+esc(String(version))+'.</p>';
+ const utfall=v?'<p class="pfo-panel" data-pfo-panel-utfall>'+esc(pfoPanelUtfall(v,fynd))+'</p>':'';
+ const skugga=!v&&fynd.some(x=>x.skugga!==false)?' Skuggläge: projektledaren och EM har inte sett fynden.':'';
+ if(!fynd.length)return '<h3>Förslagspanelen</h3>'+(utfall||'<p class="dampad">Inga fynd från panelen för version '+esc(String(version))+' än.</p>');
  const n=k=>fynd.filter(x=>x.allvar===k).length,modeller=new Set(fynd.map(x=>x.provider)).size;
  const delar=[['stopp','stopp','stopp'],['viktig','viktigt','viktiga'],['rad','råd','råd']].filter(([k])=>n(k)).map(([k,en,fler])=>n(k)+' '+(n(k)===1?en:fler));
- return '<h3>Förslagspanelen</h3><p class="pfo-panel">'+esc(String(modeller))+(modeller===1?' modell':' modeller')+' gav '+esc(String(fynd.length))
-  +' fynd för version '+esc(String(f.version))+': '+esc(delar.join(', '))+'.'+'<span class="dampad">'+esc(skugga)+'</span></p>'
+ return '<h3>Förslagspanelen</h3>'+utfall+'<p class="pfo-panel">'+esc(String(modeller))+(modeller===1?' modell':' modeller')+' gav '+esc(String(fynd.length))
+  +' fynd för version '+esc(String(version))+': '+esc(delar.join(', '))+'.'+'<span class="dampad">'+esc(skugga)+'</span></p>'
   +'<details class="pfo-panel-detaljer"><summary>Detaljer</summary><ul>'+fynd.map(x=>{const [a,kl]=PFO_ALLVAR[x.allvar]||[x.allvar,''];
-   return '<li><span class="pfo-allvar '+kl+'">'+esc(a)+'</span> '+esc(x.fraga)+'<br><span class="dampad">'+esc(PFO_TYP[x.typ]||x.typ)+' · avsnitt '+esc(x.avsnitt)
+   return '<li><span class="pfo-allvar '+kl+'">'+esc(a)+'</span> '+esc(x.fraga)
+    +(x.pm_utfall?'<br><b>'+esc(PFO_PM[x.pm_utfall]||x.pm_utfall)+':</b> '+esc(x.pm_skal||''):'')
+    +'<br><span class="dampad">'+esc(PFO_TYP[x.typ]||x.typ)+' · avsnitt '+esc(x.avsnitt)
     +' · ”'+esc(x.citat)+'” · '+esc(x.provider)+'</span></li>';}).join('')+'</ul></details>';
 }
 // 485: antaganden och alternativ med källa, eller tydligt märkta som overifierade (pm har ingen webbsökning).
@@ -149,7 +175,7 @@ function pfoUnderlagHtml(f){
   +(alt.length?'<h3>Alternativ</h3><ul class="pfo-underlag">'+alt.map(rad).join('')+'</ul>':'')
   +(f.farskhet?'<p class="dampad">Färskhet: '+esc(f.farskhet)+'</p>':'');
 }
-function pfoForslagetHtml(f,panel){
+function pfoForslagetHtml(f,panel,vantan){
  if(!f)return '<p class="tom">Inget förslag än.</p>';
  const kostnad=f.kostnad_sek!==null&&f.kostnad_sek!==undefined?kr(f.kostnad_sek):'–';
  return pfoSkillnadHtml(f.andringar)
@@ -159,7 +185,7 @@ function pfoForslagetHtml(f,panel){
   +'<h3>Klart och lönsamt när</h3><ol class="pfo-krav">'+pfoLista(f.krav).map(k=>'<li>'+esc(k?.text||'')+'<span class="dampad"> · mäts: '+esc(k?.matt||'–')+'</span></li>').join('')+'</ol>'
   +pfoUnderlagHtml(f)
   +'<p class="dampad">Kostnad: '+esc(kostnad)+' · tid: '+esc(f.tid_dagar!==null&&f.tid_dagar!==undefined?f.tid_dagar+' dagar':'–')+'</p>'
-  +pfoPanelHtml(f,panel);
+  +pfoPanelHtml(f,panel,vantan);
 }
 // Finns produkten redan ska fliken visa den, inte säga att det saknas en mockup (Tobias 2026-12-22, Kommunradar).
 function pfoMockupHtml(f,url,okand){
@@ -185,7 +211,7 @@ function pfoTeamHtml(f){
 }
 function pfoForhandHtml(d){
  const f=d.forslag.data?.[0];
- const inre={forslaget:()=>pfoForslagetHtml(f,d.panel),mockup:()=>pfoMockupHtml(f,d.produktUrl,d.produktOkand),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel));
+ const inre={forslaget:()=>pfoForslagetHtml(f,d.panel,d.vantan),mockup:()=>pfoMockupHtml(f,d.produktUrl,d.produktOkand),beslut:()=>pfoBeslutListaHtml(d),team:()=>pfoTeamHtml(f)}[pfoFlik]||(()=>pfoForslagetHtml(f,d.panel,d.vantan));
  return '<section class="kort pfo-forhand" aria-label="Förhandsvisning"><div class="pfo-flikar" role="tablist">'
   +PFO_FLIKAR.map(([id,namn])=>'<button type="button" role="tab" class="pfo-flik" data-pfo-flik="'+id+'" aria-selected="'+(pfoFlik===id)+'">'+esc(namn)+'</button>').join('')
   +'</div><div class="pfo-flikinnehall" role="tabpanel">'+inre()+'</div></section>';

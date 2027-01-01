@@ -49,6 +49,13 @@ const status = {}, form = (id, text) => { status.textContent = ''; return { data
   s = setup({ tabeller: { zeus_produktforslag: [forslag({ project_id: P2 })] } }); await s.ctx.vy();
   assert.equal(s.ctx.rader().length, 0); assert(s.h().includes('väntar på dig'));
 
+  // 540: medan panelen läser väntar förslaget inte på ägaren; när tiden gått ut gör det det, också om svepet står still.
+  const vantan = (min) => [{ forslag_id: F1, lage: 'pm', senast_at: new Date(Date.now() + min * 60000).toISOString() }];
+  s = setup({ tabeller: { zeus_forslagspanel_vantan_540: vantan(10) } }); await s.ctx.vy(); assert.equal(s.ctx.rader().length, 0);
+  s = setup({ tabeller: { zeus_forslagspanel_vantan_540: vantan(-16) } }); await s.ctx.vy(); assert.equal(s.ctx.rader().length, 1);
+  s = setup({ fel: { zeus_forslagspanel_vantan_540: { code: '42P01', message: 'x' } } }); await s.ctx.vy(); assert.equal(s.ctx.rader().length, 1);
+  s = setup({ fel: { zeus_forslagspanel_vantan_540: { message: 'nej' } } }); await s.ctx.vy(); assert(s.h().includes('Produktförslagen kunde inte läsas'));
+
   // Läsfel sägs; saknas tabellen (431 inte i drift) sägs inget. En lista som når taket är inte fullständig.
   for (const t of ['zeus_produktforslag', 'zeus_produktforslag_fraga', 'board_projects']) { s = setup({ fel: { [t]: { message: 'nej' } } }); await s.ctx.vy(); assert(s.h().includes('Produktförslagen kunde inte läsas'), t); }
   s = setup({ fel: { zeus_produktforslag: { code: '42P01', message: 'x' } } }); await s.ctx.vy(); assert(!s.h().includes('Produktförslagen kunde inte läsas'));
