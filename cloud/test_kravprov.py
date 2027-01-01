@@ -930,7 +930,7 @@ class Inkoppling(unittest.TestCase):
             'zeus_import_granskad', 'zeus_byggorder_granskningshinder', 'zeus_granskning_uppfoljning_508', 'zeus_projekt_publicerad_moln',
             'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
             'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400',
-            'zeus_projekt_leveranskvitto_arende_400', 'zeus_qa_underlag_415', 'zeus_felko_krav_spara_419', 'zeus_kravprov_order_435',
+            'zeus_projekt_leveranskvitto_arende_400', 'zeus_felko_krav_spara_419', 'zeus_kravprov_order_435',
             'zeus_kravprov_olasta_441', 'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
             'zeus_provarloop_underlag_514',
         ))

@@ -57,6 +57,13 @@ kopieras till ett annat projekts repo.
 | `tests/` | `python -m unittest discover tests` |
 | `archive/v1.0-v1.1/` | Frysta kontrollpunkter (v0.19, v1.0-agenten, `safety.py`, v1.1-workern, v1.1-handoffen). Historik — körs inte |
 
+## Boka migrationsnummer från 533
+
+1. Hämta aktuell main. Kör `python3 scripts/reservera_migration.py` för ett förslag som även ser andra grenars lås. Ett förslag är ingen bokning.
+2. Lägg reservationsraden i `docs/zeus/reservationer/migrationer/NNN.json` med rätt nummer, ägare, gren, syfte, status `reserverad` och `pr: null`. Pusha den på den egna bygggrenen före SQL.
+3. Kör `python3 scripts/reservera_migration.py NNN` vid just den committen (Git med skrivåtkomst över HTTPS till Project-Zeus). Fortsätt först efter bekräftelse. Två samtidiga anspråk kan inte båda skapa samma lås. Vid osäkert svar, kontrollera samma version igen. Om någon annan hann före: välj nytt förslag och rätta den egna, ej mergade raden innan SQL skrivs.
+4. Låset är en beständig pekare `reservationer/migrationer/NNN` till reservationscommiten. Flytta, merga eller radera aldrig den grenen. Fortsätt arbetet på bygggrenen. PR-provet jämför nya nummer med låsens ägare och gren. Detta är samordning inom samma repo, inte ett behörighetsskydd. Äldre reservationer följer tidigare regler.
+
 ## Köra
 
 Zeus kör i molnet sedan 2026-10-28 (migration 172): svepet i databasen begär en

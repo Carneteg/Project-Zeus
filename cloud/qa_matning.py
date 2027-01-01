@@ -6,7 +6,7 @@ Okända eller osäkra krav får en uttrycklig orsak och får aldrig ett påhitta
 """
 from __future__ import annotations
 
-import html
+from html.parser import HTMLParser
 import re
 from typing import Any
 
@@ -15,20 +15,56 @@ _RULE = re.compile(
     r"(?P<op>>=|<=|=|<|>) "
     r"(?P<value>-?[0-9]+(?:\.[0-9]+)?|true|false)\]$"
 )
-_TEXT = re.compile(r"(?is)<(script|style|noscript)\b.*?</\1\s*>")
-_TAG = re.compile(r"(?s)<[^>]*>")
-_TITLE = re.compile(r"(?is)<title\b[^>]*>(.*?)</title\s*>")
-_META_DESCRIPTION = re.compile(
-    r"(?is)<meta\b(?=[^>]*\sname\s*=\s*['\"]description['\"])[^>]*"
-    r"\scontent\s*=\s*['\"]([^'\"]*)"
-)
 
 
-def _visible(body: bytes | str) -> str:
-    if isinstance(body, bytes):
-        body = body.decode("utf-8", "replace")
-    text_value = _TEXT.sub(" ", str(body))
-    return re.sub(r"\s+", " ", html.unescape(_TAG.sub(" ", text_value))).strip()
+class _Sida(HTMLParser):
+    """DOM-text utan metadata och explicit dolda element. Beräknar inte extern CSS."""
+    _void = frozenset("area base br col embed hr img input link meta param source track wbr".split())
+    _dolda = frozenset("script style noscript template".split())
+
+    def __init__(self):
+        super().__init__()
+        self.dold = []
+        self.i_titel = False
+        self.titel = []
+        self.text = []
+        self.beskrivning = None
+        self.i_huvud = False
+
+    def handle_starttag(self, tag, attrs):
+        if self.dold:
+            if tag == self.dold[-1]:
+                self.dold.append(tag)
+            return
+        a = dict(attrs)
+        if tag in self._dolda or "hidden" in a or re.search(
+                r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)",
+                a.get("style") or "", re.I):
+            if tag not in self._void:
+                self.dold.append(tag)
+        elif tag == "head":
+            self.i_huvud = True
+        elif tag == "title":
+            self.i_titel = True
+        elif tag == "meta" and (a.get("name") or "").lower() == "description" and self.beskrivning is None:
+            self.beskrivning = (a.get("content") or "").strip()
+
+    def handle_endtag(self, tag):
+        if self.dold:
+            if tag == self.dold[-1]:
+                self.dold.pop()
+        elif tag == "title":
+            self.i_titel = False
+        elif tag == "head":
+            self.i_huvud = False
+
+    def handle_data(self, data):
+        if self.dold:
+            return
+        if self.i_titel:
+            self.titel.append(data)
+        elif not self.i_huvud:
+            self.text.append(data)
 
 
 def _value(raw: str) -> Any:
@@ -51,7 +87,7 @@ def _measurement_kind(text_value: str) -> tuple[str, str] | None:
         marker = label + " /"
         if prefix.startswith(marker):
             rest = prefix[len(marker):].strip()
-            if rest.startswith("|"):
+            if rest.startswith("|") and rest[1:].strip():
                 return label, rest[1:].strip()
     return None
 
@@ -60,8 +96,12 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
     """Produce only fixed QA fields supported by this producer."""
     result: dict[str, Any] = {}
     rows = krav if isinstance(krav, list) else []
-    visible = _visible(kropp)
     source = kropp.decode("utf-8", "replace") if isinstance(kropp, bytes) else str(kropp)
+    sida = _Sida()
+    sida.feed(source)
+    sida.close()
+    visible = " ".join(" ".join(sida.text).split())
+    title = " ".join("".join(sida.titel).split())
     seen: set[int] = set()
     for row in rows:
         if not isinstance(row, dict):
@@ -113,13 +153,13 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
             else:
                 actual = status
         elif kind[0] == "HTML-titel":
-            title = _TITLE.search(source)
-            actual = title is not None and _visible(title.group(1)) == kind[1]
+            actual = title == kind[1]
         elif kind[0] == "HTML-beskrivning":
-            found = _META_DESCRIPTION.search(source)
-            actual = found is not None and html.unescape(found.group(1)).strip() == kind[1]
-        else:
+            actual = sida.beskrivning == kind[1]
+        elif kind[0] == "HTML-text":
             actual = kind[1] in visible
+        else:
+            actual = None
         if actual is None:
             result[f"qa_orsak_k{position}"] = "sidan gav inget säkert mätvärde"
             continue
@@ -129,14 +169,8 @@ def mat(krav: Any, status: Any, kropp: bytes | str) -> dict[str, Any]:
         if type(actual) is bool and match.group("op") != "=":
             result[f"qa_orsak_k{position}"] = "booleskt QA-värde kräver ="
             continue
-        op = match.group("op")
-        result[key] = {
-            "=": actual == expected,
-            ">=": actual >= expected,
-            "<=": actual <= expected,
-            ">": actual > expected,
-            "<": actual < expected,
-        }[op]
+        # 482 jämför det uppmätta värdet med gränsen, även vid "= false".
+        result[key] = actual
     return result
 
 

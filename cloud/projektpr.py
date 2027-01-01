@@ -109,8 +109,6 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_projekt_webblasarprov_moln', 'zeus_projekt_leveranskvitto_prova',
        # 400: kraven ur projektets kriterier, webbläsarprovets fakta och ärendet för ett kvitto som förblir ofullständigt.
        'zeus_projekt_provkrav_moln_400', 'zeus_projekt_innehallsprov_moln_400', 'zeus_projekt_leveranskvitto_arende_400',
-       # 415/482: K1-K5 underlag read by the producer and QA gate.
-       'zeus_qa_underlag_415',
        # 419: det blockerade försökets krav (den lästa revisionen och filerna som saknades i den).
        'zeus_felko_krav_spara_419',
        # 435: orderns låsta kravprov (null när kravprov.aktiv är av).
@@ -763,11 +761,29 @@ def webblasarprov(url, *, run=kor_processgrupp, binar=None, krav=None, qa_krav=N
     resultat = {'gick': True, **fakta, 'svarade_inte': vardar,
                 'orsak': None if fakta['priser'] or krav is not None else 'inga priser på sidan'}
     if krav is not None:
-        status, kropp = hamta(bas.rstrip('/') + '/')
-        # 1631: mätbara QA-rader läggs i samma webbprov-fakta som 482 läser.
-        # Producenten får bara skapa fasta qa_k1..qa_k5-fält ur den aktuella sidan.
-        from cloud import qa_matning
-        resultat['webbprov'].update(qa_matning.mat(qa_krav, status, dom))
+        status, _ = hamta(bas.rstrip('/') + '/')
+        if qa_krav:
+            try:
+                from cloud import qa_matning
+                extra = qa_matning.mat(qa_krav, status, dom)
+                webb = dict(resultat['webbprov'])
+                markorer = dict(resultat['markorer'])
+                for key, value in extra.items():
+                    if type(value) is bool:
+                        if key not in webb and len(webb) < 5:
+                            webb[key] = value
+                            continue
+                        value = 'webbprov fullt eller upptaget'
+                    orsak = 'qa-orsak-' + key.rsplit('_', 1)[-1]
+                    if len(markorer) < 20 and orsak not in markorer:
+                        markorer[orsak] = value[:80]
+                    else:
+                        print(f'QA: {orsak} kunde inte sparas i markörfältet', file=sys.stderr)
+                resultat.update(webbprov=webb, markorer=markorer)
+            except Avbruten:
+                raise
+            except Exception:
+                print('QA: mätning uteblev, ordinarie prov fortsätter', file=sys.stderr)
         for k in krav if isinstance(krav, list) else []:
             # 509: en del utan egna provbara krav ger kravet sida delens egna sidor. De ska svara som startsidan.
             if isinstance(k, dict) and k.get('typ') == 'sida' and isinstance(k.get('sidor'), list):
@@ -934,14 +950,12 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
               file=sys.stderr)
         krav = None
     krav = krav.get('krav') if isinstance(krav, dict) and isinstance(krav.get('krav'), list) else None
-    # 1631: production Databas reads the same K1-K5 underlag that the QA gate
-    # validates. Existing test doubles keep the legacy 400 path.
+    # Samma ordning som 415/482. Molnet får redan kriterierna från byggordern.
+    texter = order.get('klart_nar')
     qa_krav = None
-    if isinstance(db, Databas):
-        qa_underlag = db.rpc('zeus_qa_underlag_415', {'p_order': order['order_id']})
-        if not isinstance(qa_underlag, dict) or not isinstance(qa_underlag.get('krav'), list)                 or not qa_underlag['krav']:
-            raise pb.ByggFel('QA-underlaget 415 saknas eller är tomt')
-        qa_krav = qa_underlag['krav']
+    if krav is not None and isinstance(texter, list) and any(
+            isinstance(t, str) and '[QA ' in t for t in texter[:5]):
+        qa_krav = [{'id': f'K{i}', 'text': t} for i, t in enumerate(texter[:5], 1)]
 
     def ett_prov():
         if qa_krav is not None:
@@ -962,21 +976,6 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
             fakta = {k: resultat[k] for k in FAKTA_NYCKLAR if k in resultat}
             fakta['gick'] = gick
             fakta['exempel'] = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
-            # 1631: 400 bevarar fasta webbprov och markörer. Förklara mätbortfall
-            # genom den befintliga markörvägen, så QA-lagret kan skilja saknat
-            # värde från ett faktiskt falskt mätutfall.
-            orsaker = {k: v for k, v in (fakta.get('webbprov') or {}).items()
-                       if isinstance(k, str) and k.startswith('qa_orsak_')
-                       and isinstance(v, str)}
-            if orsaker:
-                markorer = dict(fakta.get('markorer') or {})
-                if len(orsaker) > max(0, 20 - len(markorer)):
-                    raise RuntimeError('QA-mätningens orsaker ryms inte i 400:s markörfält')
-                for key, value in orsaker.items():
-                    if len(markorer) >= 20:
-                        break
-                    markorer[key.replace('_', '-')[:40]] = value[:80]
-                fakta['markorer'] = markorer
             from cloud import flodesprov as fpm  # 437 (lokal import: krockar inte med 435:s importrad)
             if gick and fpm.floden(krav):  # 437: flödesproven, bara när databasen gav flöden (spärren på)
                 fakta.update(fpm.kor(url, krav, binar=bv.chrome(), ua=WEBBLASARE_UA))
