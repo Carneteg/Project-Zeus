@@ -1898,18 +1898,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 'motivering': skal, 'verifieringsarbete': 'provare_saknas',
                 'text': f"PR #{pr} {'mergad' if mergad else 'byggd'}; leveransen är inte provad. {skal}"}
 
-    bevis_rader = {}
-    if ok and typad and lage == 'gron':
-        # Z019: de prov som granskaren pekar ut körs var för sig på den granskade versionen. Stoppar aldrig delen.
-        try:
-            def oforandrad():
-                return (git(gitdir, wt, 'rev-parse', 'HEAD', run=run).strip() == head
-                        and not git(gitdir, wt, 'status', '--porcelain', '--untracked-files=all', run=run).strip())
-            bevis_rader = kbm.prova(wt, kbm.tolka(svar['radsvar'], order, set(filer)), sandbox, oforandrad)
-        except Avbruten:
-            raise
-        except Exception as e:  # noqa: BLE001  raderna förblir oprövade i kvalitetskontrollen
-            print(f'Bevisen per orderrad uteblev ({type(e).__name__})', file=sys.stderr)
+    # Z019: proven som granskaren pekar ut för orderns rader. De körs först efter mergen och kan aldrig stoppa delen.
+    pekat = kbm.tolka(svar['radsvar'], order, set(filer)) if ok and typad and lage == 'gron' else {}
     merge_sha = None
     underlag514 = None
     if ok and typad and provning is not None:
@@ -2004,14 +1994,16 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     publicerad = None
     if ok and publicering is not None:
         # #1134, 376: leveranskvittot efter merge; inget här får ändra orderns utfall eller stoppa körningen.
-        if bevis_rader:
+        if pekat:
             try:
+                tid = provning.bevistid() if hasattr(provning, 'bevistid') else kbm.MAX_TID_S
                 if kbm.samma_innehall(gh, head, merge_sha):
-                    order['_kravbevis'] = bevis_rader
+                    order['_kravbevis'] = kbm.bevisa(pekat, head, lambda rot, *a: git(gitdir, rot, *a, run=run), sandbox,
+                                                     pb.INSTALL, tid)
             except Avbruten:
                 raise
-            except Exception as e:  # noqa: BLE001
-                print(f'Den mergade versionen kunde inte jämföras ({type(e).__name__})', file=sys.stderr)
+            except Exception as e:  # noqa: BLE001  raderna förblir oprövade i kvalitetskontrollen
+                print(f'Bevisen per orderrad uteblev ({type(e).__name__})', file=sys.stderr)
         # Publik logg: bara antal.
         print(f"Bevis per orderrad: {len(order.get('_kravbevis') or {})} av {len(kbm.rader(order))}", file=sys.stderr)
         order['_last_commit'] = base  # 376: projektrepots main som bygget läste (kvittots första värde)
@@ -2051,6 +2043,11 @@ class Provning:
         jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
         kvar = (jobb_min - JOBBSTART_MIN - EFTER_BYGGET_MIN - float(tak_min or jobb_min)) * 60 - (self.now() - self.borjan)
         return max(0.0, kvar)
+
+    def bevistid(self):
+        """Z019: sekunder för bevisen per orderrad, utan att ta av tiden som är reserverad för leveranskvittot."""
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        return (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan)
 
     def forhinder(self, familjer, kostnad):
         """Prövas före mergen: ryms publiceringen och det kortaste provet?"""

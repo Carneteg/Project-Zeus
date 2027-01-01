@@ -1,24 +1,31 @@
 """Z019: bevis per orderrad till kvalitetskontrollen (415).
 
 Granskaren, i en annan modellfamilj än byggaren, pekar för varje rad i orderns klart_nar ut den provfil i ändringen som
-visar raden. Koden litar inte på svaret: filen ska höra till ändringen, köras grönt för sig i samma container som bygget
-på exakt den granskade versionen, och den mergade versionen ska ha samma innehåll. Det som håller sparas som kvittots
-markör krav-k<n>, som 415 redan läser. Allt annat ger ingen markör, och då är raden fortfarande oprövad.
+visar raden. Koden litar inte på svaret: filen ska höra till ändringen och köras grönt för sig i en engångskopia av den
+granskade versionen, och den mergade versionen ska ha samma innehåll. Det som håller sparas som kvittots markör
+zeus-bevis-k<n>, som 415 redan läser. Allt annat ger ingen markör, och då är raden fortfarande oprövad.
 
-Bevisen stoppar eller godkänner aldrig en del. Ett fel här gör bara att de uteblir.
+Bevisen stoppar eller godkänner aldrig en del: de körs efter mergen, aldrig i byggytan, och markörens text har ingen siffra,
+eftersom 400 räknar en markör med siffra som ett värde på sidan. Ett fel här gör bara att de uteblir.
+
+Gränsen: proven är byggarens kod. En byggare som med avsikt skriver kod som gör sitt eget prov grönt stoppas inte här, bara
+av granskaren som läser diffen.
 """
 import os
 from pathlib import Path
 import re
 import stat
+import tempfile
+import time
 
 from cloud import kravprov as kpm
 
 MAX_RADER = 20      # 415 läser högst 20 rader, och kvittot rymmer högst 20 markörer
 MAX_FILER = 8       # provfiler som körs
 FIL_TID_S = 60
-MAX_VARDE = 80      # databasen (400) kortar markörens värde här
-NYCKEL = re.compile(r'^krav-k[0-9]+$', re.I)
+MAX_TID_S = 120     # installation och alla provfiler tillsammans
+VARDE = 'Zeus körde provet som visar hela kravet: grönt på mergad version'  # utan siffror, se ovan
+NYCKEL = re.compile(r'^zeus-bevis-', re.I)
 PROVFIL = re.compile(r'(?:[A-Za-z0-9_][A-Za-z0-9._-]*/)*[A-Za-z0-9_][A-Za-z0-9._-]*\.(?:test|spec|krav)\.(?:js|mjs|cjs)')
 TOPP = re.compile(r'^(not ok|ok) [0-9]+ - (.*)$', re.MULTILINE)
 
@@ -90,16 +97,40 @@ def _vanlig_fil(wt, path):
         return False
 
 
-def prova(wt, pekat, sandbox, oforandrad):
-    """De utpekade raderna vars provfil är grön. oforandrad() säger att arbetskatalogen är exakt den granskade
-    versionen; den prövas före och efter varje fil, eftersom proven är byggarens kod."""
+def prova(wt, pekat, sandbox, oforandrad, kvar=lambda: MAX_TID_S):
+    """De utpekade raderna vars provfil är grön. oforandrad() säger att kopian är exakt den granskade versionen; den
+    prövas före och efter varje fil, eftersom proven är byggarens kod. kvar() är sekunderna som är kvar."""
     resultat = {}
     for path in sorted(set(pekat.values()))[:MAX_FILER]:
-        if not _vanlig_fil(wt, path) or not oforandrad():
+        tid = min(FIL_TID_S, int(kvar()))
+        if tid < 1 or not _vanlig_fil(wt, path) or not oforandrad():
             continue
-        code, out = sandbox(wt, ['node', '--test', '--test-reporter=tap', path], timeout=FIL_TID_S)
+        code, out = sandbox(wt, ['node', '--test', '--test-reporter=tap', path], timeout=tid)
         resultat[path] = gron(path, code, out) and oforandrad()
     return {n: p for n, p in pekat.items() if resultat.get(p) is True}
+
+
+def bevisa(pekat, head, git, sandbox, install, tid_s=MAX_TID_S, now=time.monotonic):
+    """Raderna med bevis, körda i en engångskopia av head. git(katalog, *args) är git mot byggets objekt med katalog som
+    arbetskatalog. Kopian har bara det som är incheckat och det som låsfilen installerar."""
+    slut = now() + min(MAX_TID_S, tid_s)
+    if not pekat or tid_s < 1:
+        return {}
+    with tempfile.TemporaryDirectory(prefix='zeus-bevis-', ignore_cleanup_errors=True) as tmp:
+        kopia = Path(tmp) / 'w'
+        kopia.mkdir()
+        git(kopia, 'checkout', '-q', '-f', '--detach', head)
+
+        def oforandrad():
+            rader = git(kopia, 'status', '--porcelain', '--untracked-files=all', '--ignored').splitlines()
+            return git(kopia, 'rev-parse', 'HEAD').strip() == head and all(r.startswith(('!! node_modules/', '?? node_modules/')) for r in rader)
+        if not oforandrad():
+            return {}
+        if _vanlig_fil(kopia, 'package-lock.json'):
+            code, _ = sandbox(kopia, list(install), network=True, timeout=max(1, int(slut - now())))
+            if code != 0:
+                return {}
+        return prova(kopia, pekat, sandbox, oforandrad, lambda: slut - now())
 
 
 def samma_innehall(gh, head, mergad):
@@ -112,17 +143,11 @@ def samma_innehall(gh, head, mergad):
     return isinstance(trad[0], str) and len(trad[0]) == 40 and trad[0] == trad[1]
 
 
-def _varde(path):
-    text = 'visat av grönt prov på mergad version: '
-    plats = MAX_VARDE - len(text)
-    return text + (path if len(path) <= plats else '…' + path[-(plats - 1):])
-
-
 def markorer(sidans, bevis):
-    """Kvittots markörer: sidans egna och bevisen. Sidan kan aldrig skriva krav-k<n>; de namnen tas alltid bort.
+    """Kvittots markörer: sidans egna och bevisen. Sidan kan aldrig skriva zeus-bevis-…; de namnen tas alltid bort.
     Sidans markörer har företräde när platserna tar slut, eftersom 400 prövar krav mot dem."""
     ut = {k: v for k, v in (sidans if isinstance(sidans, dict) else {}).items() if not NYCKEL.match(str(k).strip())}
-    for n, path in sorted((bevis or {}).items()):
+    for n in sorted(bevis or {}):
         if len(ut) < 20:
-            ut[f'krav-k{n}'] = _varde(path)
+            ut[f'zeus-bevis-k{n}'] = VARDE
     return ut

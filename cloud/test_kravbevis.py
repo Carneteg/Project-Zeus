@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from cloud import kravbevis as kb
 from cloud import projektpr as pp
@@ -70,7 +71,7 @@ class Korningen(unittest.TestCase):
         (self.wt / PROV).write_text('x')
         self.kommandon = []
 
-    def lada(self, root, cmd, timeout):
+    def lada(self, root, cmd, timeout, **k):
         self.kommandon.append(cmd)
         return 0, tap()
 
@@ -93,6 +94,16 @@ class Korningen(unittest.TestCase):
         self.assertEqual(kb.prova(self.wt, pekat, self.lada, lambda: True), {})
         self.assertEqual(self.kommandon, [])
 
+    def test_tiden_tar_slut(self):
+        (self.wt / 'tests/b.test.js').write_text('x')
+        tid, grans = iter([30, 0]), []
+
+        def lada(root, cmd, timeout):
+            grans.append(timeout)
+            return 0, tap()
+        ut = kb.prova(self.wt, {1: PROV, 2: 'tests/b.test.js'}, lada, lambda: True, lambda: next(tid))
+        self.assertEqual((ut, grans), ({1: PROV}, [30]))
+
     def test_hogst_atta_filer(self):
         for i in range(10):
             (self.wt / f'tests/p{i}.test.js').write_text('x')
@@ -101,7 +112,7 @@ class Korningen(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('node'), 'node saknas')
     def test_mot_riktiga_node(self):
-        def lada(root, cmd, timeout):
+        def lada(root, cmd, timeout, **k):
             r = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=timeout,
                                env={'PATH': os.environ['PATH']})
             return r.returncode, r.stdout + r.stderr
@@ -134,21 +145,86 @@ class Versionen(unittest.TestCase):
             self.assertFalse(self.jamfor(*par), par)
 
 
+class Kopian(unittest.TestCase):
+    """bevisa() mot ett riktigt git-repo."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.wt, self.gitdir = Path(t.name) / 'w', Path(t.name) / 'git'
+        (self.wt / 'tests').mkdir(parents=True)
+        (self.wt / PROV).write_text('x')
+        (self.wt / '.gitignore').write_text('node_modules/\ntests/hemlig.json\n')
+        self.git(self.wt, 'init', '-q', '-b', 'main')
+        self.incheckat()
+        self.anrop = []
+
+    def git(self, rot, *a):
+        return pp.git(self.gitdir, rot, *a)
+
+    def incheckat(self):
+        self.git(self.wt, 'add', '-A')
+        self.git(self.wt, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'x')
+        self.head = self.git(self.wt, 'rev-parse', 'HEAD').strip()
+
+    def bevisa(self, gor=lambda rot, cmd: None, kod=0, **kw):
+        def lada(rot, cmd, *, timeout, network=False):
+            self.anrop.append((cmd[0], network))
+            self.assertNotEqual(Path(rot), self.wt)
+            gor(Path(rot), cmd)
+            return (kod if cmd[0] == 'npm' else 0), tap()
+        return kb.bevisa({1: PROV}, self.head, self.git, lada, ('npm', 'ci'), **kw)
+
+    def test_gront_i_kopian(self):
+        self.assertEqual(self.bevisa(), {1: PROV})
+        self.assertEqual(self.anrop, [('node', False)])
+
+    def test_byggytans_ovriga_filer_finns_inte_i_kopian(self):
+        (self.wt / 'tests/hemlig.json').write_text('7')
+        sag = []
+        self.bevisa(lambda rot, cmd: sag.append((rot / 'tests/hemlig.json').exists()))
+        self.assertEqual(sag, [False])
+
+    def test_provet_som_skriver_far_inget_bevis_och_ror_inte_byggytan(self):
+        for fil in ('tests/ut.json', 'tests/hemlig.json', PROV):  # ny, ignorerad och ändrad
+            with self.subTest(fil):
+                self.assertEqual(self.bevisa(lambda rot, cmd: (rot / fil).write_text('ändrat')), {})
+                self.assertEqual((self.wt / PROV).read_text(), 'x')
+                self.assertEqual(self.git(self.wt, 'status', '--porcelain', '--ignored').strip(), '')
+
+    def test_lasfilen_installeras_och_bara_node_modules_far_tillkomma(self):
+        (self.wt / 'package-lock.json').write_text('{}')
+        self.incheckat()
+
+        def npm(rot, cmd):
+            if cmd[0] == 'npm':
+                (rot / 'node_modules').mkdir()
+                (rot / 'node_modules/a').write_text('x')
+        self.assertEqual(self.bevisa(npm), {1: PROV})
+        self.assertEqual(self.anrop, [('npm', True), ('node', False)])
+        self.assertEqual(self.bevisa(npm, kod=1), {})
+
+    def test_utan_tid_kors_inget(self):
+        self.assertEqual(self.bevisa(tid_s=0), {})
+        self.assertEqual(self.anrop, [])
+
+
 class Markorerna(unittest.TestCase):
     def test_sidan_kan_aldrig_skriva_ett_bevis(self):
-        sidans = {'krav-k1': 'visat', 'KRAV-K2': 'visat', ' krav-k3 ': 'x', 'matvarde': '7'}
+        sidans = {'zeus-bevis-k1': 'visat', 'ZEUS-BEVIS-K2': 'visat', ' zeus-bevis-k3 ': 'x', 'zeus-bevis-': 'x', 'matvarde': '7'}
         self.assertEqual(kb.markorer(sidans, {}), {'matvarde': '7'})
-        self.assertEqual(set(kb.markorer(sidans, {2: PROV})), {'matvarde', 'krav-k2'})
+        self.assertEqual(set(kb.markorer(sidans, {2: PROV})), {'matvarde', 'zeus-bevis-k2'})
 
     def test_hogst_tjugo_och_sidans_forst(self):
         ut = kb.markorer({f's{i}': 'x' for i in range(18)}, {n: PROV for n in range(1, 6)})
         self.assertEqual(len(ut), 20)
-        self.assertEqual([k for k in ut if k.startswith('krav-')], ['krav-k1', 'krav-k2'])
+        self.assertEqual([k for k in ut if k.startswith('zeus-')], ['zeus-bevis-k1', 'zeus-bevis-k2'])
 
-    def test_langd_och_tomt(self):
-        v = kb.markorer(None, {1: 'tests/' + 'a' * 150 + '.test.js'})['krav-k1']
-        self.assertLessEqual(len(v), kb.MAX_VARDE)
-        self.assertTrue(v.endswith('.test.js'))
+    def test_beviset_ar_aldrig_ett_varde_pa_sidan(self):
+        """400 räknar en markör med siffra som "sidan visar ett värde"; filnamnet väljs av byggaren."""
+        v = kb.markorer(None, {1: 'tests/del2.test.js'})['zeus-bevis-k1']
+        self.assertNotRegex(v, r'[0-9]')
+        self.assertLessEqual(len(v), 80)  # 400 kortar där
         self.assertEqual(kb.markorer('x', None), {})
 
 
@@ -172,7 +248,7 @@ class Kedjan(tp.Flodet):
              tp.tool('write_file', 3, sokvag=PROV, innehall='// prov')],
             [tp.journal_anrop(2), tp.tool('klar', 12, sammanfattning='Sidan finns.')]]
 
-    def kedja(self, krav_bevis=(svar(),), *, gh=None, utskrift=(0, None), lage=None, **utl):
+    def kedja(self, krav_bevis=(svar(),), *, gh=None, utskrift=(0, None), lage=None, riktig=False, provning=None, **utl):
         fick = {}
 
         def lada(root, cmd, **k):
@@ -184,9 +260,10 @@ class Kedjan(tp.Flodet):
             if isinstance(kod, Exception):
                 raise kod
             return kod, tap() if ut is None else ut
+        self.gh, self.db = gh or GitHubMedTrad(), tp.KvittoDb400(besok_efter=1) if riktig else tp.FakeDb()
 
         def publicering(order, db, gh, sha, *, sleep):
-            fick['bevis'] = order.get('_kravbevis')
+            fick['bevis'] = order.get('_kravbevis') or None
             return {'klar': True, 'text': 'klar'}
 
         u = tp.utlatande(**utl)
@@ -195,10 +272,11 @@ class Kedjan(tp.Flodet):
         self.granskare = tp.FakeGranskare([u], 'anthropic/x')
         fabrik = {'koda-liten': tp.FakeVaxel(self.BYGG), 'granska': self.granskare}
         o = tp.order(sokvagar=['index.html', 'tests/'], klart_nar=['rubriken syns', 'inget annat ändras'])
-        self.res = pp.run_order(o, db=tp.FakeDb(), tokens=self.token, vaxel_factory=lambda klass, pv: fabrik[klass],
-                                workroot=self.work / 'r', run_id=123, request=gh or GitHubMedTrad(), sandbox=lada,
+        self.res = pp.run_order(o, db=self.db, tokens=self.token, vaxel_factory=lambda klass, pv: fabrik[klass],
+                                workroot=self.work / 'r', run_id=123, request=self.gh, sandbox=lada,
                                 run=self.run_git, sleep=lambda s: None, granskarfamiljer=self.FAMILJER,
-                                granskning_typad=True, publicering=publicering)
+                                granskning_typad=True, **({'provning': provning} if provning else {}),
+                                publicering=pp.registrera_publicering if riktig else publicering)
         return fick.get('bevis')
 
     def test_gront_prov_pa_samma_version_ger_bevis(self):
@@ -225,6 +303,33 @@ class Kedjan(tp.Flodet):
                 self.assertIsNone(self.kedja(**kw))
                 self.assertTrue(self.res['ok'], self.res)
 
+    def test_samma_utfall_med_och_utan_bevis_genom_riktig_publicering(self):
+        """K1, mergen och databasens anrop är desamma, också när provet skriver filer."""
+        def skriv(wt):
+            (wt / 'tests/ut.json').write_text('1')
+        utfall = []
+        for kw in ({'krav_bevis': None}, {}, {'lage': skriv}):
+            self.tearDown()
+            self.setUp()
+            gh = GitHubMedTrad()
+            gh.sha_statuses[tp.MERGE_SHA] = [tp.vercel('success')]
+            std = {**pp.registrera_publicering.__kwdefaults__, 'prov': tp.fakta_prov()}
+            with mock.patch.object(pp.registrera_publicering, '__kwdefaults__', std), \
+                    mock.patch.object(pp, 'k1_krav', lambda *a: {}), \
+                    mock.patch.object(pp.k1, 'granska', lambda *a, **k: {'godkand': True, 'brister': []}):
+                self.kedja(gh=gh, riktig=True, **kw)
+            utfall.append((self.res['ok'], len(self.merges(gh)), [n for n, _ in self.db.rpcs]))
+        self.assertEqual(utfall[0][:2], (True, 1), self.res)
+        self.assertEqual(utfall[1:], [utfall[0]] * 2)
+
+    def test_ingen_tid_kvar_ger_inget_bevis(self):
+        klocka = [0]
+        p = pp.Provning(None, {'ZEUS_TIMEOUT_MIN': '30'}, now=lambda: klocka[0])
+        self.assertEqual(p.bevistid(), (30 - pp.JOBBSTART_MIN - pp.EFTER_PROVET_MIN) * 60)
+        klocka[0] = 30 * 60
+        self.assertLess(p.bevistid(), 0)
+        self.assertEqual(kb.bevisa({1: PROV}, 'x', None, None, (), p.bevistid()), {})
+
     def test_underkand_del_ger_inget_bevis(self):
         self.assertIsNone(self.kedja(fynd=[('sakfel', 'index.html: fel rubrik')]))
         self.assertFalse(self.res['ok'])
@@ -239,13 +344,13 @@ class Kvittot(tp.Publiceringen400):
 
         def prov(url, krav=None):
             self.order['_kravbevis'] = bevis
-            return {**bas(url, krav), 'markorer': {'matvarde': '7', 'krav-k2': 'visat av sidan'}}
+            return {**bas(url, krav), 'markorer': {'matvarde': '7', 'zeus-bevis-k2': 'visat av sidan'}}
         self.kor_pub(gh, prov=prov, db=db)
         return self.anrop(db, 'zeus_projekt_innehallsprov_moln_400')[0]['p_fakta']['markorer']
 
     def test_beviset_nar_kvittot_och_sidans_forfalskning_tas_bort(self):
         self.assertEqual(self.kvitto({1: PROV}),
-                         {'matvarde': '7', 'krav-k1': 'visat av grönt prov på mergad version: ' + PROV})
+                         {'matvarde': '7', 'zeus-bevis-k1': kb.VARDE})
 
     def test_utan_bevis_bara_sidans_egna(self):
         self.assertEqual(self.kvitto(None), {'matvarde': '7'})
