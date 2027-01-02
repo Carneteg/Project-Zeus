@@ -1,6 +1,35 @@
-# Målbevis #1922 · isolerat PostgreSQL-prov
+# Målbevis #1922 · isolerat integrationsprov
 
-**Rättningsversion efter [Claudes prov på bace5f2e](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8308427613).** Föregående version föll med 42601. Den här versionen har endast kontrollerats statiskt av Codex. Claude kör PostgreSQL-provet.
+[Ägarbeslut](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8308750435) och [godkänd bas a7698d10](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8308594301). Endast Claude kör och granskar i PostgreSQL 16.16. Codex har kontrollerat kandidaten statiskt. Använd en ren utcheckning av exakt överlämnad SHA med LF, utan lokala ändringar. Kör endast run.py enligt nedan, aldrig bridge.sql separat.
+
+## Källor och ordning
+
+De fem filerna i supabase/migrations är byteidentiska på basgrenen vid a7698d10 och på [main vid ab8a1fb5](https://github.com/Carneteg/Project-Zeus/tree/ab8a1fb56af3ccb69fa683f8cbf3e7f7a6e5b6b0/supabase/migrations). SOURCES i run.py låser Git-blob och radintervall före initdb. Inga nätanrop. Endast följande definitioner läses ur utcheckningen i den tomma lokala databasen.
+
+| Fil och rader | Oförändrad kod | Provets användning |
+|---|---|---|
+| 143 55–58, 109–123 | zeus_projekt_krav_senaste, kravbindning med index | Senaste krav mot fryst bigint-bindning, uppdrag och granskning |
+| 229 215–219 | zeus_byggorder_budget_las_projekt | Separat session håller samma projektlås som 390 prövar |
+| 390 78–88, 151–197 | zeus_projektledare_las_390 och zeus_projektslut_kvitton_390 | Försök till projektlås och entydig slut-SHA från två order |
+| 400 214–312 | zeus_leveranskvitto_innehall_400 | Varje utvalt kvittos syntetiska sidprov måste godkännas |
+| 466 94–97, 297–302 | zeus_skugga_466 och zeus_projektslut_krav_466 | Läs projektidentitet, klass och skuggläge. Endast test utan skuggläge tillåts av provadaptern |
+
+Adaptern följer 390 rader 389–410 för nya effekter. Arbetsrad SKIP LOCKED, försök till 229:s rådgivande lås, projektrad NOWAIT, senaste krav och senaste godkända eller klara plan NOWAIT. Därefter läser den 466, 390, 400 och 143 och anropar lab.finish i samma transaktion. 229 används som konkurrerande låshållare, aldrig som en väntande genväg i avslutet. 466:s skrivande planväg med lås 4330 och 400:s skrivande kvittoväg ingår inte. Historisk omspelning går till lab.finish före ny planprövning. Dess interna lab-lås kvarstår på egna tabeller.
+
+## Godkännandekrav för tillägget
+
+Efter basens två PASS krävs följande i en sjätte syntetisk cell.
+
+- Saknat delkvitto och bruten kedja ger chain390. HTTP 503 i första delen ger content400. Underkänd granskning, ny kravversion och ändrad kravhash ger binding143. Skuggläge ger context466 och en ännu inte klar plan ger plan. Kontrollera oförändrade antal före varje rollback.
+- Fel mätkälla ger stale och REPEATABLE READ ger unsupported_isolation.
+- Fem samtidiga låshållare prövas en i taget. Arbetsrad ger work_busy. 229, oavslutat revisionsbyte och projektrad ger project_busy. Plan ger plan_busy. Ingen extra effekt eller händelse. Låshållarna rullar tillbaka. Timeout räknas som fel.
+- Fria lås ger new. Spara sedan revision 2, ta bort plan och arbetsunderlag, starta om klustret. Samma tid med annan tidszon ger replay och annan observation conflict. Revision 2 står kvar utan effekt. Exakt ett par effekt och händelse hör till cell 6 revision 1. Totalt tre par i hela provet.
+
+Kvitto kräver exakt SHA, serverversion, exit 0, tre observerade låsväntor från basen, fem busy-rader, åtta rejected-rader och alla tre PASS. Redovisa första fel vid avbrott.
+
+## Avgränsning
+
+bridge.sql skapar lokala tabellprojektioner i den tomma databasens public-schema. Endast 143:s bindning och index är verklig tabelldefinition. Underlag, identiteter, godkännande, tid, arbetsrad, bevis, URL och granskning är syntetiska. lab.integrated är provkod. Den prövar ett urval av slutvillkoren i 390 rader 432–461. Den kör inte hela steg_390, mandat, ägarbeslut, budgetbeslut, äkthetskontroll, faktisk webbläsare eller extern leverans. Inga migreringskedjor, senare dynamiska omskrivningar, verkliga behörigheter eller driftsatta definitioner verifieras. Provet visar inte att alla produktionslås samverkar eller att ett kundmål är uppnått.
 
 ## Reproduktion i separat lokal miljö
 
@@ -12,7 +41,7 @@ python3 -I -B tests/isolated_1922_pg/run.py
 
 Kör inte model.sql separat. Skriptet skapar ett nytt lokalt kluster med privat Unix-socket utan TCP, startar om samma datakatalog och avslutar den. Det skickar inte vidare befintliga PG-inställningar. Inga nätanrop, paketinstallationer, tjänstekonton eller anslutningssträngar behövs. Ingen automatisk testupptäckt eller CI-koppling. NOT RUN betyder att ingen databas verifierats.
 
-## Vad som ska prövas
+## Basprov från a7698d10
 
 - Revisionsbyte i en öppen transaktion ska blockera ett samtidigt avslut av revision 1. Läs tillbaka den andra sessionens isoleringsnivå och observera låsväntan före commit av revision 2. READ COMMITTED ska sedan ge `stale`, REPEATABLE READ ska ge `unsupported_isolation`. Båda kräver revision 2 med `no_effect` och noll effekter och händelser. Även READ UNCOMMITTED och SERIALIZABLE nekas.
 
@@ -23,9 +52,9 @@ Kör inte model.sql separat. Skriptet skapar ett nytt lokalt kluster med privat 
 - Nytt beslut kräver föregående revision plus ett. Endast högsta revision gäller. X → Y → X återanvänder aldrig gammal revision. Två extra celler testar revision som ersatts respektive återkallats före bokföring.
 - Efter omstart och borttagen arbetsrad ska tidigare sparade kvitton ge replay. Kontrollera två effekter med exakt två händelser, aktuella statusar no_effect respektive revoked och ingen återaktivering från historik.
 
-Klart för oberoende bedömning först efter exit 0, serverversion, verifierad låsväntan och båda PASS-raderna på exakt granskad commit. Spara negativfallens utfall och eventuella avvikelser. Ingen sådan körning redovisas här.
+Klart för oberoende bedömning först efter exit 0, serverversion, verifierad låsväntan och basens båda PASS-rader på exakt granskad commit. Spara negativfallens utfall och eventuella avvikelser. Basens kvitto gäller endast a7698d10.
 
-## Gräns mot Zeus
+## Avgränsning för enbart basens model.sql
 
 Utgår från [390](https://github.com/Carneteg/Project-Zeus/blob/af73b76c96be6325e70720164eb33bb9101f307d/supabase/migrations/390_projektledare_verkstall.sql#L389-L467) och [143](https://github.com/Carneteg/Project-Zeus/blob/af73b76c96be6325e70720164eb33bb9101f307d/supabase/migrations/143_projekt_tillagg.sql#L109-L125). PostgreSQL-koden använder riktiga typer, unika nycklar, främmande nycklar, rättigheter, triggrar och transaktionslås. Det är en egen testmodell i lab. Inga Zeus-migrationer laddas.
 

@@ -1,4 +1,5 @@
 """Disposable PostgreSQL 16 acceptance test. Never uses an existing cluster."""
+import hashlib
 import os
 from pathlib import Path
 import select
@@ -48,7 +49,33 @@ def finish(cell=1, measured=stamp(5), reviewer=42, source="X", obs=50, binding=N
         {passed})::lab.evidence,{now})"""
 
 
+# Git blob IDs on ab8a1fb56af3ccb69fa683f8cbf3e7f7a6e5b6b0 and a7698d10.
+SOURCES = (
+    ("143_projekt_tillagg.sql", "e302735ff5bfde853b2f9d2a99c6c36bebb736da", [[55,58],[109,123]]),
+    ("229_byggorder_budget.sql", "f7c9e079689006e7f9969396570934a380ac1cad", [[215,219]]),
+    ("390_projektledare_verkstall.sql", "98cd1bd0a478a4fe400320069c86c575c2b800b0", [[78,88],[151,197]]),
+    ("400_g0_kedja.sql", "5b4a358a75ec0d60b6346400fa951642d42a1551", [[214,312]]),
+    ("466_k1.sql", "0b6060f2773d25ddeb32cdbe9e9ffd0dc79042a0", [[94,97],[297,302]]),
+)
+
+
+def bridge():
+    here = Path(__file__).resolve().parent
+    blocks = []
+    for name, blob, ranges in SOURCES:
+        data = (here.parents[1] / "supabase" / "migrations" / name).read_bytes()
+        if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != blob:
+            raise RuntimeError("wrong migration blob: " + name)
+        lines = data.decode("utf-8").split("\n")
+        for start, end in ranges:
+            blocks.append("\n".join(lines[start-1:end]))
+    sql = (here / "bridge.sql").read_text(encoding="utf-8")
+    return (sql.replace("-- PINNED DEFINITIONS", "\n".join(blocks))
+            .replace("@CELL@", uid(6)).replace("@ORDER1@", uid(71)).replace("@ORDER2@", uid(72)))
+
+
 def test(root):
+    definitions = bridge()
     data = root / "data"
     env = dict(PATH=os.environ["PATH"], LC_ALL="C", HOME=str(root), TZ="UTC")
     # pg_ctl interprets server options through a shell. Only use mkdtemp in /tmp.
@@ -190,6 +217,72 @@ def test(root):
         count(2)
         sql("SELECT count(*) FROM lab.effect JOIN lab.event USING(cell,goal,rev)", "2")
         print("PASS normalized time, protection, revision order, restart and cell isolation")
+
+        # No integration writes until the entire original acceptance run passes.
+        sql(fixture(6))
+        sql(definitions)
+
+        def integrated(**kwargs):
+            return finish(6, **kwargs).replace("lab.finish(", "lab.integrated(")
+
+        def reject(change, expected):
+            sql("BEGIN; " + change + "; " + integrated() + "; SELECT count(*) FROM lab.effect;"
+                " SELECT count(*) FROM lab.event; ROLLBACK", expected + "\n2\n2")
+            print("rejected:", expected, change)
+
+        reject("DELETE FROM zeus_projekt_leveranskvitton WHERE pr_nummer=11", "chain390")
+        reject("UPDATE zeus_projekt_leveranskvitton SET last_commit=repeat('9',40) WHERE pr_nummer=12",
+               "chain390")
+        reject("UPDATE zeus_projekt_leveranskvitton SET webblasarprov="
+               "jsonb_set(webblasarprov,'{fakta,http_status}','503') WHERE pr_nummer=11", "content400")
+        reject("UPDATE zeus_granskningar SET godkand=false", "binding143")
+        reject("INSERT INTO zeus_projekt_produktkrav SELECT project_id,2,sha256 "
+               "FROM zeus_projekt_produktkrav", "binding143")
+        reject("UPDATE zeus_projekt_produktkrav SET sha256=repeat('e',64)", "binding143")
+        reject("INSERT INTO zeus_projekt_import SELECT id,false FROM board_projects", "context466")
+        reject("UPDATE zeus_byggplaner SET status='godkand'", "plan")
+        sql(integrated(source="Y"), "stale")
+        sql("BEGIN ISOLATION LEVEL REPEATABLE READ; "+integrated()+"; COMMIT", "unsupported_isolation")
+        count(2)
+
+        for hold, expected in [
+            ("SELECT 'held' FROM zeus_projektledare_arbete_390 FOR UPDATE", "work_busy"),
+            (f"DO $ BEGIN PERFORM zeus_byggorder_budget_las_projekt({uid(6)}); END $; SELECT 'held'", "project_busy"),
+            (decision(6, 2, "Y") + " RETURNING 'held'", "project_busy"),
+            ("SELECT 'held' FROM board_projects FOR UPDATE", "project_busy"),
+            ("SELECT 'held' FROM zeus_byggplaner FOR UPDATE", "plan_busy"),
+        ]:
+            with sp.Popen(client, env=env, stdin=sp.PIPE, stdout=sp.PIPE,
+                          text=True, cwd=root) as owner:
+                try:
+                    owner.stdin.write("BEGIN; " + hold + ";\n")
+                    owner.stdin.flush()
+                    if not select.select([owner.stdout], [], [], 10)[0] or owner.stdout.readline().strip() != "held":
+                        raise RuntimeError("lock setup failed: " + hold)
+                    sql("SET lock_timeout='2s'; " + integrated(), expected)
+                    count(2)
+                    owner.stdin.write("ROLLBACK;\n")
+                    owner.stdin.close()
+                    if owner.wait(timeout=10):
+                        raise RuntimeError("lock holder failed")
+                    print("busy:", hold, expected)
+                finally:
+                    if owner.poll() is None:
+                        owner.kill()
+
+        sql(integrated(), "new")
+        count(3)
+        sql(decision(6, 2, "Y"))
+        sql("DELETE FROM zeus_byggplaner; DELETE FROM lab.work390")
+        run(ctl + ["-m", "fast", "stop"])
+        start()
+        sql(integrated(measured="'2027-01-02 13:05:00+01'"), "replay")
+        sql(integrated(obs=51), "conflict")
+        sql(f"SELECT rev,state FROM lab.current_status WHERE cell={uid(6)}", "2|no_effect")
+        sql(f"SELECT count(*) FROM lab.effect JOIN lab.event USING(cell,goal,rev) "
+            f"WHERE cell={uid(6)} AND rev=1", "1")
+        count(3)
+        print("PASS 390/143/229/400/466: busy, reject, new, restart, replay, conflict, one pair")
     finally:
         if (data / "postmaster.pid").exists():
             run(ctl + ["-m", "fast", "stop"])
