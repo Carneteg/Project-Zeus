@@ -56,21 +56,29 @@ SOURCES = (
     ("390_projektledare_verkstall.sql", "98cd1bd0a478a4fe400320069c86c575c2b800b0", [[78,88],[151,197]]),
     ("400_g0_kedja.sql", "5b4a358a75ec0d60b6346400fa951642d42a1551", [[214,312]]),
     ("466_k1.sql", "0b6060f2773d25ddeb32cdbe9e9ffd0dc79042a0", [[94,97],[297,302]]),
+    ("437_flodesprov.sql", "8506099e3620b7334b51abdfd1d4f79531d01a02", [[182,197]]),
+    ("517_slutrelease.sql", "adf9c778c5e4cb3decaab3b9442eb62b9f9f38e6", [[45,137]]),
 )
 
 
 def bridge():
     here = Path(__file__).resolve().parent
     blocks = []
+    patches = {}
     for name, blob, ranges in SOURCES:
         data = (here.parents[1] / "supabase" / "migrations" / name).read_bytes()
         if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != blob:
             raise RuntimeError("wrong migration blob: " + name)
         lines = data.decode("utf-8").split("\n")
         for start, end in ranges:
-            blocks.append("\n".join(lines[start-1:end]))
+            block = "\n".join(lines[start-1:end])
+            if name.startswith(("437_", "517_")):
+                patches[name[:3]] = block
+            else:
+                blocks.append(block)
     sql = (here / "bridge.sql").read_text(encoding="utf-8")
     return (sql.replace("-- PINNED DEFINITIONS", "\n".join(blocks))
+            .replace("-- PATCH437", patches["437"]).replace("-- RELEASE517", patches["517"])
             .replace("@CELL@", uid(6)).replace("@ORDER1@", uid(71)).replace("@ORDER2@", uid(72)))
 
 
@@ -221,6 +229,14 @@ def test(root):
         # No integration writes until the entire original acceptance run passes.
         sql(fixture(6))
         sql(definitions)
+        print("installed md5 517|437", sql(
+            "SELECT md5(pg_get_functiondef('public.zeus_projektslut_kvitton_390(uuid,uuid)'::regprocedure)),"
+            "md5(pg_get_functiondef('public.zeus_leveranskvitto_innehall_400(jsonb)'::regprocedure))"))
+        for flag, result in [("false", "false"), ("true", "true")]:
+            sql("""SELECT public.zeus_leveranskvitto_innehall_400(
+                '{"gick":true,"krav":[{"typ":"flode","id":"kop"}],
+                  "fakta":{"flode":{"kop":FLAG}}}'::jsonb)->>'ok'""".replace("FLAG", flag), result)
+        print("verified 437: failed and passed flow")
 
         def integrated(**kwargs):
             return finish(6, **kwargs).replace("lab.finish(", "lab.integrated(")
@@ -247,7 +263,7 @@ def test(root):
 
         for hold, expected in [
             ("SELECT 'held' FROM zeus_projektledare_arbete_390 FOR UPDATE", "work_busy"),
-            (f"DO $ BEGIN PERFORM zeus_byggorder_budget_las_projekt({uid(6)}); END $; SELECT 'held'", "project_busy"),
+            (f"DO $las$ BEGIN PERFORM zeus_byggorder_budget_las_projekt({uid(6)}); END $las$; SELECT 'held'", "project_busy"),
             (decision(6, 2, "Y") + " RETURNING 'held'", "project_busy"),
             ("SELECT 'held' FROM board_projects FOR UPDATE", "project_busy"),
             ("SELECT 'held' FROM zeus_byggplaner FOR UPDATE", "plan_busy"),
@@ -270,7 +286,20 @@ def test(root):
                     if owner.poll() is None:
                         owner.kill()
 
+        # Both full receipts still pass before testing replacement on the same plan.
+        sql("BEGIN; " + integrated() + "; ROLLBACK", "new")
+        count(2)
+        partial = ("UPDATE zeus_projekt_leveranskvitton SET status='vantar', "
+                   "saknas=ARRAY['webblasarprov'], klar_at=NULL, webblasarprov=NULL WHERE pr_nummer=")
+        sql(partial + "11")
+        receipt = f"public.zeus_projektslut_kvitton_390({uid(6)},{uid(16)})"
+        sql(f"SELECT {receipt} #>> '{{klara,0,ersatt_av}}', "
+            f"{receipt} #>> '{{klara,1,mergad_sha}}'", "d"*40 + "|" + "d"*40)
+        reject(partial + "12", "chain390")
+        reject("UPDATE zeus_projekt_leveranskvitton SET webblasarprov="
+               "jsonb_set(webblasarprov,'{fakta,http_status}','503') WHERE pr_nummer=12", "content400")
         sql(integrated(), "new")
+        print("verified 517: ersatt_av + full final receipt -> new")
         count(3)
         sql(decision(6, 2, "Y"))
         sql("DELETE FROM zeus_byggplaner; DELETE FROM lab.work390")
