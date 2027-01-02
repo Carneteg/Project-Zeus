@@ -8656,8 +8656,8 @@ document.addEventListener('change',e=>{
 // ägaren själv skickar den, genom samma uppladdning som Ny idé redan använder (ideUppSkicka, 110).
 // Samtalet ligger bara i webbläsarflikens minne, så att en omladdning inte kostar ägaren svaren.
 const INT_NYCKEL='zeus-ide-intervju',INT_MAX=8,INT_VET_INTE='Vet inte. Zeus får föreslå och märka det som ett antagande.';
-const INT_NOT='Ägaren har svarat på Zeus frågor. Ta med Mål, Ingår inte och Klart när ordagrant sist i fältet problem. Ändra dem inte. Det som står under Antaganden är inte bekräftat av ägaren.';
-const intTomt=()=>({steg:'ide',ide:'',svar:[],nu:null,utkast:'',text:'',titel:'',fel:''});
+const INT_NOT='Ägaren har svarat på Zeus frågor. Fältet problem ska vara hela stycket under rubriken Problem, kopierat ordagrant med alla rader: mål, vad som inte ingår och klart när. Korta inte och ändra inget. Det som står under Antaganden är inte bekräftat av ägaren.';
+const intTomt=()=>({steg:'ide',ide:'',svar:[],nu:null,utkast:'',text:'',titel:'',andrad:false,fel:''});
 let intUpptagen=false,intNr=0,intLage=intLas();
 function intLas(){
  const tomt=intTomt();
@@ -8665,15 +8665,26 @@ function intLas(){
   const x=JSON.parse(sessionStorage.getItem(INT_NYCKEL)||'null');
   if(!x||!['ide','fraga','klar'].includes(x.steg)||['ide','utkast','text','titel'].some(k=>typeof x[k]!=='string')||!Array.isArray(x.svar)
    ||x.svar.length>INT_MAX||x.svar.some(s=>typeof s?.fraga!=='string'||typeof s?.svar!=='string')||x.steg==='fraga'&&typeof x.nu?.fraga!=='string')return tomt;
-  return {...tomt,steg:x.steg,ide:x.ide,svar:x.svar,nu:x.nu,utkast:x.utkast,text:x.text,titel:x.titel};
+  return {...tomt,steg:x.steg,ide:x.ide,svar:x.svar,nu:x.nu,utkast:x.utkast,text:x.text,titel:x.titel,andrad:x.andrad===true};
  }catch{return tomt;}
 }
 function intSpara(){try{if(intLage.ide||intLage.svar.length)sessionStorage.setItem(INT_NYCKEL,JSON.stringify(intLage));else sessionStorage.removeItem(INT_NYCKEL);}catch{}}
-function intRita(){intSpara();if(!aktuellRutt||aktuellRutt.id==='ideer'){ideRita();$('intFalt')?.focus?.();}}
+// Bara intervjun ritas om, så att text i sidans andra formulär står kvar.
+function intRita(){
+ intSpara();if(aktuellRutt&&aktuellRutt.id!=='ideer')return;
+ const ruta=$('vy').querySelector?.('.ide-intervju');
+ if(ruta){const d=ruta.querySelector('details[data-ide-oppen="int-svar"]');if(d)ideOppna[d.open?'add':'delete']('int-svar');ruta.outerHTML=intHtml();}else ideRita();
+ $('intFalt')?.focus?.();
+}
+// Analysen får bara lägga ägarens egna ord i idékortets problem om de är ett ordagrant citat ur ETT stycke (workerns
+// _underlag_problem_belagt). Därför står mål, gränser och klart när som rader i samma stycke som problemet. En tom rad
+// eller en rad som börjar med "Ord:" delar stycket; intStycke tar bort båda, också efter ägarens egna ändringar.
+const intStycke=t=>t.split('\n').map(x=>x.trim()).filter(Boolean).map((x,n)=>n?(x.startsWith('- ')?x:'- '+x):x.replace(/^(- )?problem *: */i,'')).join('\n');
+const intLagat=t=>t.replace(/\r\n/g,'\n').replace(/^## Problem[ \t]*\n([\s\S]*?)(?=\n## |$(?![\s\S]))/m,(_,x)=>'## Problem\n\n'+intStycke(x)+'\n');
 function intText(s,ide,svar){
- const rader=(r,tom)=>r.length?r.map(x=>'- '+x).join('\n'):tom;
- return ['# '+s.titel,'## Problem\n'+s.problem,'## Målgrupp\n'+s.malgrupp,'## Mål\n'+s.mal,'## Ingår inte\n'+rader(s.ingar_inte,'- Inget bestämt.'),
-  '## Klart när\n'+s.klart_nar.map((x,n)=>(n+1)+'. '+x).join('\n'),'## Intäktsmodell\n'+s.intaktsmodell,'## Stoppvillkor\n'+s.stoppvillkor,
+ const enrad=x=>x.replace(/\s+/g,' ').trim(),rader=(r,tom)=>r.length?r.map(x=>'- '+x).join('\n'):tom;
+ return ['# '+s.titel,'## Problem\n\n'+intStycke([enrad(s.problem),'Mål: '+enrad(s.mal),...s.ingar_inte.map(x=>'Ingår inte: '+enrad(x)),
+  ...s.klart_nar.map((x,n)=>'Klart när '+(n+1)+': '+enrad(x))].join('\n')),'## Målgrupp\n'+s.malgrupp,'## Intäktsmodell\n'+s.intaktsmodell,'## Stoppvillkor\n'+s.stoppvillkor,
   '## Antaganden (inte bekräftade av ägaren)\n'+rader(s.antaganden,'- Inga.'),
   '## Ägarens egna ord\n'+ide.trim()+(svar.length?'\n\n'+svar.map(x=>'Fråga: '+x.fraga+'\nSvar: '+x.svar).join('\n\n'):'')].join('\n\n')+'\n';
 }
@@ -8689,8 +8700,8 @@ async function intNasta(svar,avsluta=false){
   if(error){let m='';try{m=(await error.context?.json?.())?.message||'';}catch{}throw new Error(m||'Zeus svarade inte');}
   const r=data?.intervju;
   if(!schemaCheck(FRAGA_V3.svar,data)||!r||(r.klar?!r.sammanfattning:!r.fraga))throw new Error('Svaret följer inte kontraktet');
-  if(r.klar)intLage={...l,steg:'klar',svar,nu:null,utkast:'',fel:'',titel:r.sammanfattning.titel,text:intText(r.sammanfattning,l.ide,svar)};
-  else intLage={...l,steg:'fraga',svar,nu:{fraga:r.fraga,varfor:r.varfor,forslag:r.forslag},utkast:'',fel:''};
+  if(r.klar)intLage={...l,steg:'klar',svar,nu:null,utkast:'',andrad:false,fel:'',titel:r.sammanfattning.titel,text:intText(r.sammanfattning,l.ide,svar)};
+  else intLage={...l,steg:'fraga',svar,nu:{fraga:r.fraga,varfor:r.varfor,forslag:r.forslag},utkast:'',andrad:false,fel:''};
   return true;
  }catch(e){if(nr===intNr)l.fel='Zeus kunde inte fortsätta: '+String(e?.message||'okänt fel').slice(0,300)+'. Det du skrivit står kvar. Försök igen.';return false;}
  finally{if(nr===intNr){intUpptagen=false;intRita();}}
@@ -8704,16 +8715,19 @@ function intSvara(text){
 // Ångra: den senaste besvarade frågan visas igen med svaret ifyllt. Inget nytt anrop görs.
 function intTillbaka(){
  const l=intLage,s=l.svar.at(-1);if(intUpptagen||!s)return false;
- intLage={...l,steg:'fraga',svar:l.svar.slice(0,-1),nu:{fraga:s.fraga,varfor:null,forslag:null},utkast:s.svar,text:'',titel:'',fel:''};intRita();return true;
+ if(l.andrad&&!confirm(l.steg==='klar'?'Gå tillbaka till frågan? Dina ändringar i sammanfattningen försvinner.':'Gå tillbaka? Det du skrivit på den här frågan försvinner.'))return false;
+ intLage={...l,steg:'fraga',svar:l.svar.slice(0,-1),nu:{fraga:s.fraga,varfor:null,forslag:null},utkast:s.svar,text:'',titel:'',andrad:false,fel:''};intRita();return true;
 }
 function intBorjaOm(){if(!confirm('Kasta idén och svaren och börja om?'))return false;intNr++;intUpptagen=false;intLage=intTomt();intRita();return true;}
 async function intSkicka(){
- const l=intLage,t=l.text.trim();if(l.steg!=='klar'||intUpptagen||ideUppUpptagen||ideUppOsaker)return false;
+ const l=intLage,t=intLagat(l.text).trim();if(l.steg!=='klar'||intUpptagen||ideUppUpptagen||ideUppOsaker)return false;
  if(t.length<20){l.fel='Sammanfattningen är tom.';intRita();return false;}
  const namn=(l.titel.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)||'ide')+'.md';
+ // En avbruten bekräftelse skriver inget meddelande. Ett äldre får då inte se ut som svaret på det här försöket.
+ const forra=ideUppMeddelande;ideUppMeddelande='';l.fel='';
  const ok=await ideUppSkicka(new Blob([t+'\n'],{type:IDE_UPP_TYPER.md}),namn,INT_NOT,'Skicka idén till analys?\nZeus läser sammanfattningen, skapar ett idékort och låter expertgranskningar, Domaren och Styrelsen bedöma den. Det är debiterade modellanrop. Inget byggs innan du har godkänt idén.');
  if(ok){intLage=intTomt();intSpara();await vyIdeer();}
- else{if(ideUppMeddelande)l.fel=ideUppMeddelande==='Laddar upp privat…'?'':ideUppMeddelande;intRita();}
+ else{l.fel=ideUppMeddelande;ideUppMeddelande=ideUppMeddelande||forra;intSpara();ideRita();}
  return ok;
 }
 function intHtml(){
@@ -8728,7 +8742,7 @@ function intHtml(){
   +'<textarea id="intFalt" data-int-falt="utkast" rows="3" maxlength="1000"'+dis+'>'+esc(l.utkast)+'</textarea>'+fel
   +'<div class="rad"><button type="submit" class="primar"'+dis+'>'+(intUpptagen?'Zeus tänker…':'Svara')+'</button>'+(l.nu.forslag?'<button type="button" data-int="forslag"'+dis+'>Använd förslaget</button>':'')+'<button type="button" data-int="vetinte"'+dis+'>Vet inte</button></div>'
   +'<div class="rad">'+(l.svar.length?'<button type="button" data-int="tillbaka"'+dis+'>Ändra förra svaret</button>':'')+'<button type="button" data-int="avsluta"'+dis+'>Sammanfatta nu</button>'+om+'</div></form>'+tidigare;
- else h+='<form class="formular" data-int-form="skicka"><p>Läs igenom och rätta det som är fel. Det här är vad Zeus arbetar efter.</p><label>Sammanfattning<textarea id="intFalt" data-int-falt="text" rows="18" maxlength="20000">'+esc(l.text)+'</textarea></label>'+fel
+ else h+='<form class="formular" data-int-form="skicka"><p>Läs igenom och rätta det som är fel. Det här är vad Zeus arbetar efter.</p><label>Sammanfattning<textarea id="intFalt" data-int-falt="text" rows="18">'+esc(l.text)+'</textarea></label>'+fel
   +'<div class="rad"><button type="submit" class="primar"'+(ideUppUpptagen||ideUppOsaker||!ideRaderna()?' disabled':'')+'>'+(ideUppUpptagen?'Skickar…':'Skicka till analys')+'</button>'+(l.svar.length?'<button type="button" data-int="tillbaka">Ändra förra svaret</button>':'')+om+'</div></form>';
  return h+'</section>';
 }
@@ -8742,7 +8756,7 @@ function intAtgard(a){
  return false;
 }
 function intFormular(typ){return typ==='ide'?intBorja():typ==='svar'?intSvara(intLage.utkast):typ==='skicka'?intSkicka():false;}
-document.addEventListener('input',e=>{const k=e.target?.dataset?.intFalt;if(['ide','utkast','text'].includes(k)){intLage[k]=e.target.value;intSpara();}});
+document.addEventListener('input',e=>{const k=e.target?.dataset?.intFalt;if(['ide','utkast','text'].includes(k)){intLage[k]=e.target.value;if(k!=='ide')intLage.andrad=true;intSpara();}});
 document.addEventListener('submit',e=>{const f=e.target?.closest?.('[data-int-form]');if(!f)return;e.preventDefault();intFormular(f.dataset.intForm);});
 document.addEventListener('click',e=>{const t=e.target?.closest?.('[data-int]');if(t)intAtgard(t.dataset.int);});
 // ---------- v3: Projekt → Kunder ----------

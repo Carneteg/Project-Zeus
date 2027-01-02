@@ -4,6 +4,8 @@ the goal, and never reaches the goal in the database, the result or the logs.
 The agent gets idea_submit and idea_incomplete (field names only)."""
 import contextlib
 import io
+import json
+import subprocess
 import sys
 import types
 import unittest
@@ -298,6 +300,26 @@ class Uppdraget(unittest.TestCase):
                                              if name == "zeus_ide_skapa" else base_rpc(name, args))
                 ops = worker.make_underlag_ops(db, "u1", go_ahead, underlag=material)
                 self.assertEqual(ops["idea_submit"]({"titel": "Mätning", "problem": problem})["success"], expected)
+
+    def test_the_interview_summary_can_be_quoted_as_problem(self):
+        """Ägarens bekräftade mål, gränser och klart när ska gå att lägga ordagrant i problem. Texten görs av sidans
+        egen kod och prövas mot samma kontroll som i drift, också efter att ägaren har lagt in tomma rader."""
+        js = r"""
+const vm=require('node:vm'),fs=require('node:fs');
+const ctx={sessionStorage:{getItem:()=>null},document:{addEventListener(){}},JSON};vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(process.argv[1],'utf8')+';this.t=intText;this.l=intLagat;',ctx);
+const s={titel:'Tider',problem:'Problem: Ingen ser lediga tider.\n\nNotera: det är inte\nbara kvällar.',malgrupp:'Boende',mal:'Se en tid. Boka den.',
+ intaktsmodell:'Avgift',ingar_inte:['Påminnelser','Betalning: kort'],klart_nar:['En tid går att boka','Tiden blir upptagen'],stoppvillkor:'En månad',antaganden:[]};
+const t=ctx.t(s,'En sida för tider',[{fraga:'Vem?',svar:'Boende'}]);
+console.log(JSON.stringify([t,ctx.l(t),ctx.l(t.replace('- Klart när 1:','\n\nEget: tillägg\n\nKlart när 1:'))]));"""
+        kod = Path(worker.__file__).resolve().parent / "sites-admin/v3/src/js/50d-ideer-intervju.js"
+        ut = subprocess.run(["node", "-e", js, str(kod)], capture_output=True, text=True, encoding="utf-8", check=True)
+        for text in json.loads(ut.stdout):
+            stycke = text.split("## Problem\n\n", 1)[1].split("\n\n## ", 1)[0]
+            for del_ in ("Mål: Se en tid. Boka den.", "Ingår inte: Betalning: kort", "Klart när 2: Tiden blir upptagen"):
+                self.assertIn(del_, stycke)
+            self.assertTrue(worker._underlag_problem_belagt(stycke, {"text": text, "anteckning": ""}, False), stycke)
+            self.assertFalse(worker._underlag_problem_belagt(stycke + " Påhittat.", {"text": text}, False))
 
     def test_owner_assignment_does_not_stop_for_business_fields(self):
         """Tobias 2026-12-01 ("Rätta Zeus, kör om G0"): G0 stannade på egen_ide.txt med sex saknade affärsfält.

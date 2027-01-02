@@ -762,8 +762,11 @@ class ForenkladBryggaResor:
                 p.evaluate(LAS_NU)
                 self.assertEqual(p.input_value('[data-int-falt="utkast"]'), 'Ja, men bara boende')
                 self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd)
+                # Text i sidans andra formulär står kvar när nästa fråga visas.
+                p.evaluate("document.querySelector('[data-ide-form=\"skapa\"] [name=titel]').value='Påbörjad'")
                 p.click('[data-int-form="svar"] button[type=submit]')
                 p.wait_for_function("document.querySelector('.ide-intervju').textContent.includes('Fr\u00e5ga 2')")
+                self.assertEqual(p.input_value('[data-ide-form="skapa"] [name=titel]'), 'Påbörjad')
                 p.evaluate('window.__fkSvar=window.__klar')
                 p.click('[data-int="forslag"]')
                 p.wait_for_selector('[data-int-form="skicka"]')

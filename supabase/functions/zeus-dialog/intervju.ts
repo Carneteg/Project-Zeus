@@ -48,7 +48,7 @@ export function intervjuSystem(i: Intervju): string {
       : "Är något av det viktiga oklart: ställ exakt EN fråga, den vars svar ändrar produkten mest. Frågan får bara gälla en sak. Ge också ett konkret förslag på svar " +
         "som Tobias kan godta som det är. Är inget viktigt oklart: sammanfatta och svara med klar=true. Ställ hellre för få frågor än för många.",
     "Hitta aldrig på kunder, siffror eller källor. Sammanfattningen bygger på idén och svaren. Allt du själv har fyllt i, och allt Tobias inte visste, ska stå i antaganden. " +
-    "Varje rad i klart_nar ska gå att prova i den färdiga produkten med ja eller nej.",
+    "Varje rad i klart_nar ska gå att prova i den färdiga produkten med ja eller nej. Skriv kort: högst 250 tecken per fält och 150 tecken per rad i listorna.",
     "Svara med enbart ett JSON-objekt och ingen annan text. En fråga: " +
     '{"klar":false,"fraga":"högst 300 tecken","varfor":"en kort mening","forslag":"förslag på svar, högst 300 tecken"}. ' +
     "En sammanfattning: " +
