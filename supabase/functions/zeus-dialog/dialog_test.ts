@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import { compactContext, contextPath, extractAnswer, systemPrompt, validateDialogRequest } from "./core.ts";
+import { intervjuPrompt, intervjuSystem, MAX_FRAGOR, tolkaIntervju } from "./intervju.ts";
 
 const valid = {
   contract_version: 1,
@@ -49,7 +50,7 @@ Deno.test("project_id och trad_id är valfria, giltiga id och tråden kräver ce
 
 Deno.test("kontraktet och valideringen har samma fält, och svaret kan bära trådens svar-id", () => {
   const fields = Object.keys(requestSchema.properties).sort();
-  assertEquals(fields, ["contexts", "contract_version", "idempotency_key", "project_id", "project_slug", "question", "trad_id"]);
+  assertEquals(fields, ["contexts", "contract_version", "idempotency_key", "intervju", "project_id", "project_slug", "question", "trad_id"]);
   assertEquals(requestSchema.dependentRequired, { trad_id: ["project_id"] });
   assert(!requestSchema.required.includes("project_id") && !requestSchema.required.includes("trad_id"));
   assert("trad_svar_id" in responseSchema.properties && !responseSchema.required.includes("trad_svar_id"));
@@ -99,4 +100,50 @@ Deno.test("trådens historik: äldst först, utan den nyss sparade frågan, kapa
   assert(text.includes("CELLENS KONTEXT (JSON):\nsaknas") && text.includes("TRÅDENS HISTORIK") && text.endsWith("FRÅGA FRÅN TOBIAS:\nVad saknas?"));
   assert(cellSystemPrompt("Bas.", { cell: null, cellMissing: true, history: [] }).includes("kunde inte hämtas"));
   assert(cellSystemPrompt("Bas.", { cell: {}, cellMissing: false, history: [] }).includes("inte av dig"));
+});
+
+// ---- ideintervjun
+const INTERVJU = { contract_version: 1, question: "En sida som visar lediga tvättider", contexts: [], idempotency_key: "intervju-1", intervju: { svar: [], avsluta: false } };
+const PAR = { fraga: "För vem?", svar: "Min förening" };
+const SAMMANFATTNING = { titel: "Tvättider", problem: "Ingen ser lediga tider", malgrupp: "Boende", mal: "Se och boka en tid", intaktsmodell: "", ingar_inte: [], klart_nar: ["En tid går att boka"], stoppvillkor: "", antaganden: ["Gratis"] };
+
+Deno.test("intervju: ett giltigt anrop går igenom, och det läser ingen Zeus-kontext eller cell", () => {
+  assertEquals(validateDialogRequest(INTERVJU), []);
+  assertEquals(validateDialogRequest({ ...INTERVJU, intervju: { svar: Array(MAX_FRAGOR).fill(PAR), avsluta: true } }), []);
+  assert(validateDialogRequest({ ...INTERVJU, contexts: ["zeus"] }).length > 0);
+  assert(validateDialogRequest({ ...INTERVJU, project_id: P }).length > 0);
+  // Utan intervju krävs fortfarande en kontext, fast schemat tillåter en tom lista.
+  const { intervju: _, ...utan } = INTERVJU;
+  assert(validateDialogRequest(utan).includes("ogiltiga contexts"));
+});
+
+Deno.test("intervju: trasiga svar nekas", () => {
+  for (const intervju of [null, [], {}, { svar: [] }, { svar: [], avsluta: "ja" }, { svar: [{ fraga: "a" }], avsluta: false }, { svar: [{ ...PAR, x: 1 }], avsluta: false },
+    { svar: [{ fraga: "a", svar: " " }], avsluta: false }, { svar: [{ fraga: "a", svar: "x".repeat(1001) }], avsluta: false }, { svar: Array(MAX_FRAGOR + 1).fill(PAR), avsluta: false }, { svar: [], avsluta: false, modell: "x" }]) {
+    assert(validateDialogRequest({ ...INTERVJU, intervju }).length > 0, JSON.stringify(intervju));
+  }
+  assertEquals(requestSchema.properties.intervju.properties.svar.maxItems, MAX_FRAGOR);
+});
+
+Deno.test("intervju: vid taket eller på ägarens begäran ställs ingen mer fråga", () => {
+  const full = { svar: Array(MAX_FRAGOR).fill(PAR), avsluta: false }, fraga = '{"klar":false,"fraga":"En till?"}';
+  assert(intervjuSystem(full).includes("Inga fler frågor") && !intervjuSystem({ svar: [], avsluta: false }).includes("Inga fler frågor"));
+  assertEquals(tolkaIntervju(fraga, full), null);
+  assertEquals(tolkaIntervju(fraga, { svar: [], avsluta: true }), null);
+  assertEquals(tolkaIntervju(fraga, { svar: [PAR], avsluta: false }), { klar: false, fraga: "En till?", varfor: null, forslag: null, sammanfattning: null });
+  assert(intervjuPrompt(" idé ", { svar: [PAR], avsluta: false }).includes("1. Fråga: För vem?\n   Svar: Min förening"));
+  // Ett "vet inte" märks som avgjort, så att samma fråga inte kommer tillbaka.
+  assert(intervjuPrompt("idé", { svar: [{ fraga: "Pris?", svar: "Vet inte. Zeus får föreslå." }], avsluta: false }).includes("AVGJORD"));
+  assert(!intervjuPrompt("idé", { svar: [PAR], avsluta: false }).includes("AVGJORD"));
+});
+
+Deno.test("intervju: sammanfattningen kräver mål och klart när, och det som saknas sägs öppet", () => {
+  const i = { svar: [PAR], avsluta: true };
+  const r = tolkaIntervju("```json\n" + JSON.stringify({ klar: true, sammanfattning: SAMMANFATTNING }) + "\n```", i)!;
+  assertEquals([r.klar, r.fraga, r.sammanfattning!.intaktsmodell, r.sammanfattning!.stoppvillkor], [true, null, "Inte bestämt.", "Inte bestämt."]);
+  assertEquals(Object.keys(r).sort(), Object.keys(responseSchema.properties.intervju.properties).sort());
+  assertEquals(Object.keys(r.sammanfattning!).sort(), [...responseSchema.properties.intervju.properties.sammanfattning.required].sort());
+  for (const fel of ["", "hej", "{trasig}", '{"klar":true}', '{"klar":"ja","fraga":"x"}', JSON.stringify({ klar: true, sammanfattning: { ...SAMMANFATTNING, klart_nar: [] } }), JSON.stringify({ klar: true, sammanfattning: { ...SAMMANFATTNING, mal: " " } })]) {
+    assertEquals(tolkaIntervju(fel, i), null, fel);
+  }
 });
