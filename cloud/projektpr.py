@@ -54,6 +54,7 @@ from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
 from cloud import bevis as bv  # noqa: E402
 from cloud import grund as gr  # noqa: E402
+from cloud import kravbevis as kbm  # noqa: E402
 from cloud import kravprov as kpm  # noqa: E402
 from cloud import provare as pvm  # noqa: E402
 
@@ -992,6 +993,7 @@ def registrera_publicering(order, db, gh, sha, *, sleep=time.sleep, prov=webblas
         else:
             fakta = {k: resultat[k] for k in FAKTA_NYCKLAR if k in resultat}
             fakta['gick'] = gick
+            fakta['markorer'] = kbm.markorer(fakta.get('markorer'), order.get('_kravbevis'))  # Z019
             fakta['exempel'] = [str(e)[:80] for e in (resultat.get('exempel') or []) if str(e).strip()][:5] if gick else []
             from cloud import flodesprov as fpm  # 437 (lokal import: krockar inte med 435:s importrad)
             if gick and fpm.floden(krav):  # 437: flödesproven, bara när databasen gav flöden (spärren på)
@@ -1166,7 +1168,7 @@ def typade_fynd(inp, dolj):
 
 
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
-            familjer=None, dolj=None, orderbilagor=(), typade=None, flagga=None):
+            familjer=None, dolj=None, orderbilagor=(), typade=None, flagga=None, radsvar=None):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
     kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
 
@@ -1177,7 +1179,10 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
 
     Ägarbeslutet 2026-12-24: typade är en lista som fylls med granskarens fynd med typ (projektvägen). Ett utlåtande
     utan giltiga typer räknas då som inget utlåtande (utslag None), och en styrflagga är ett fel, inget omdöme.
-    flagga är styrflaggan i ett tidigare svar på samma underlag: då krävs minst ett fynd, så att den aldrig försvinner tyst."""
+    flagga är styrflaggan i ett tidigare svar på samma underlag: då krävs minst ett fynd, så att den aldrig försvinner tyst.
+
+    Z019: radsvar är en lista som fylls med granskarens osorterade svar om bevis per orderrad (kravbevis). Ett svar som
+    saknas eller är fel gör aldrig utlåtandet ogiltigt."""
     dolj = dolj or (lambda t: t)
     kriterier = [k for k in (kriterier or []) if isinstance(k, dict) and 'nr' in k and k.get('text')]
     omskrivna = {f: t for f, t in (order.get('kravprov_omskrivna') or {}).items() if f in orderbilagor}
@@ -1216,13 +1221,20 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                            'säger, är det ett sakfel.')
     if typade is not None:
         system += GRANSKA_TYPER + (GRANSKA_PLANDEL if order.get('plandelar_md') else '')
+    fragar_rader = typade is not None and radsvar is not None and bool(kbm.rader(order))
+    verktyg = GRANSKA_TOOL if typade is None else GRANSKA_TOOL_TYPAD
+    if fragar_rader:
+        system += kbm.INSTRUKTION
+        text += kbm.fraga(order)
+        schema = verktyg['input_schema']
+        verktyg = {**verktyg, 'input_schema': {**schema, 'properties': {**schema['properties'], 'krav_bevis': kbm.FALT}}}
     if flagga:
         system += GRANSKA_EFTER_FLAGGA
         text += '\n\n## Styrflaggan i ett tidigare svar\n' + flagga
     try:
         svar = client.create(system=system, messages=[{'role': 'user', 'content': text}],
-                             tools=[GRANSKA_TOOL if typade is None else GRANSKA_TOOL_TYPAD], tool_choice={'type': 'auto'},
-                             max_tokens=2500, **({'las_familjer': familjer} if familjer else {}))
+                             tools=[verktyg], tool_choice={'type': 'auto'},
+                             max_tokens=4000 if fragar_rader else 2500, **({'las_familjer': familjer} if familjer else {}))
     except pb.ByggFel as exc:
         flagga = STYRFLAGGA.match(str(exc))
         if not flagga or typade is not None:
@@ -1265,6 +1277,8 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                 if fynd is None or flagga and not fynd:
                     continue
                 typade.extend(fynd)
+                if fragar_rader and isinstance(inp.get('krav_bevis'), list):
+                    radsvar.extend(inp['krav_bevis'])
                 return not any(f['typ'] == 'sakfel' for f in fynd), mot[:2000], utslag
             if inp['godkand'] and brister:
                 return False, (mot + ' Underkänt: kriterium ' + ', '.join(str(u['nr']) for u in brister)
@@ -1280,7 +1294,7 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
                   sleep=time.sleep, now=time.monotonic):
     """Ägarbeslutet 2026-12-24: en familj i taget tills ett giltigt utlåtande finns, "försök med en annan modell".
 
-    Ger {'granskare', 'motivering', 'kriterier', 'fynd'} eller {'fel': varför ingen kunde granska}. Går det första varvet
+    Ger {'granskare', 'motivering', 'kriterier', 'fynd', 'radsvar'} eller {'fel': varför ingen kunde granska}. Går det första varvet
     fort görs ett till efter en minut, så att ett kort avbrott hos Växeln inte stoppar delen.
 
     En styrflagga är inget utlåtande. Samma granskare frågas då en gång till direkt och får skriva flaggan som typade fynd
@@ -1296,10 +1310,10 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
         for familj in familjer:
             def fraga():
                 client.modeller.clear()
-                typade = []
+                typade, radsvar = [], []
                 try:
                     _, mot, utslag = granska(order, client, diff, rader, sammanfattning, kriterier, bevis, familjer=[familj],
-                                             dolj=dolj, orderbilagor=orderbilagor, typade=typade,
+                                             dolj=dolj, orderbilagor=orderbilagor, typade=typade, radsvar=radsvar,
                                              flagga='\n\n'.join(flaggor) or None)
                 except pb.ByggFel as e:
                     flaggad = STYRFLAGGA.match(str(e))
@@ -1307,15 +1321,15 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
                     if flagga and flagga not in flaggor:
                         flaggor.append(flagga)
                     raise
-                return mot, utslag, typade
+                return mot, utslag, typade, radsvar
             try:
                 redan = len(flaggor)
                 try:
-                    mot, utslag, fynd = fraga()
+                    mot, utslag, fynd, radsvar = fraga()
                 except pb.ByggFel:
                     if redan or not flaggor:
                         raise
-                    mot, utslag, fynd = fraga()
+                    mot, utslag, fynd, radsvar = fraga()
             except pb.ByggFel as e:
                 skal[familj] = (dolj or str)(str(e))[:200]
                 continue
@@ -1325,7 +1339,8 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
             elif utslag is None:
                 skal[familj] = 'inget giltigt utlåtande med typade fynd'
             else:
-                return {'granskare': modeller[0], 'motivering': mot, 'kriterier': utslag, 'fynd': fynd}
+                return {'granskare': modeller[0], 'motivering': mot, 'kriterier': utslag, 'fynd': fynd,
+                        'radsvar': radsvar}
     return {'fel': ('Ingen modell i en annan familj kunde granska: '
                     + '; '.join(f'{f}: {t}' for f, t in skal.items()))[:1500]}
 
@@ -1902,6 +1917,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
                 'motivering': skal, 'verifieringsarbete': 'provare_saknas',
                 'text': f"PR #{pr} {'mergad' if mergad else 'byggd'}; leveransen är inte provad. {skal}"}
 
+    # Z019: proven som granskaren pekar ut för orderns rader. De körs först efter mergen och kan aldrig stoppa delen.
+    pekat = kbm.tolka(svar.get('radsvar'), order, set(filer)) if ok and typad and lage == 'gron' else {}
     merge_sha = None
     underlag514 = None
     if ok and typad and provning is not None:
@@ -1996,6 +2013,19 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     publicerad = None
     if ok and publicering is not None:
         # #1134, 376: leveranskvittot efter merge; inget här får ändra orderns utfall eller stoppa körningen.
+        if pekat:
+            try:
+                if kbm.samma_innehall(gh, head, merge_sha):
+                    # Läses efter GitHub-anropen, så att de räknas av och kvittots reserv står kvar.
+                    tid = provning.bevistid() if hasattr(provning, 'bevistid') else kbm.MAX_TID_S
+                    order['_kravbevis'] = kbm.bevisa(pekat, head, lambda rot, *a: git(gitdir, rot, *a, run=run), sandbox,
+                                                     pb.INSTALL, tid)
+            except Avbruten:
+                raise
+            except Exception as e:  # noqa: BLE001  raderna förblir oprövade i kvalitetskontrollen
+                print(f'Bevisen per orderrad uteblev ({type(e).__name__})', file=sys.stderr)
+        # Publik logg: bara antal.
+        print(f"Bevis per orderrad: {len(order.get('_kravbevis') or {})} av {len(kbm.rader(order))}", file=sys.stderr)
         order['_last_commit'] = base  # 376: projektrepots main som bygget läste (kvittots första värde)
         try:
             publicerad = publicering(order, db, gh, merge_sha, sleep=sleep)
@@ -2033,6 +2063,11 @@ class Provning:
         jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
         kvar = (jobb_min - JOBBSTART_MIN - EFTER_BYGGET_MIN - float(tak_min or jobb_min)) * 60 - (self.now() - self.borjan)
         return max(0.0, kvar)
+
+    def bevistid(self):
+        """Z019: sekunder för bevisen per orderrad, utan att ta av tiden som är reserverad för leveranskvittot."""
+        jobb_min = float(self.env.get('ZEUS_TIMEOUT_MIN') or 30)
+        return (jobb_min - JOBBSTART_MIN - EFTER_PROVET_MIN) * 60 - (self.now() - self.borjan)
 
     def forhinder(self, familjer, kostnad):
         """Prövas före mergen: ryms publiceringen och det kortaste provet?"""

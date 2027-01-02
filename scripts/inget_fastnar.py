@@ -100,7 +100,7 @@ def observe(pr, now, prior=None):
         reason = "Invänta Tobias merge av DRIFT_JA"
     elif agarfraga:
         reason = "Beslut behövs efter tre granskningsrundor"
-    elif etikett(sha):
+    elif not pr.get("draft", False) and etikett(sha):
         reason = "OM kontrollerar etikettgrinden"
     elif now - updated >= dt.timedelta(hours=24):
         reason = "Följ upp PR utan rörelse"

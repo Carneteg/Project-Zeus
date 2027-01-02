@@ -1,0 +1,16 @@
+{
+  "id": "claude-kravbevis-20270102",
+  "vad": "Z019: kvalitetskontrollen får bevis per rad i Klart när, ur prov som körts på den mergade versionen.",
+  "kedjesteg": "7 Kvalitetskontroll",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/kravbevis.py (ny), cloud/test_kravbevis.py (ny), cloud/projektpr.py (granska, granska_typat, run_order, registrera_publicering)",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI och Tobias ja till drift.",
+  "beroenden": "Inga.",
+  "kraver_tobias": "Ja: cloud/ är i drift vid merge. Merge sker inte utan hans ja.",
+  "gren": "claude/project-thread-jlf78m",
+  "pr": 1937,
+  "lage": "Pågår."
+}

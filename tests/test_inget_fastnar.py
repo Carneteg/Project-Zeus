@@ -125,3 +125,41 @@ class Vakt(unittest.TestCase):
                 self.assertEqual(rpc.call_args.kwargs["p_varv"], 4, rader)
             else:
                 rpc.assert_not_called()
+
+    @patch.object(v, "rpc")
+    @patch.object(v, "etikett", return_value=True)
+    @patch.object(v, "granskning", return_value=(0, False, False))
+    def test_utkast_och_etikett(self, granskning, etikett, rpc):
+        start = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
+        pr = dict(number=23, head=dict(repo=dict(full_name=v.REPO), ref="codex/prov", sha=SHA),
+                  updated_at=start.isoformat(), draft=True)
+        tidigare = dict(id="ref", tid=start.isoformat())
+        v.observe(pr, start + dt.timedelta(hours=24, seconds=-1), tidigare)
+        rpc.assert_not_called()
+        etikett.assert_not_called()
+
+        v.observe(pr, start + dt.timedelta(hours=24), tidigare)
+        rpc.assert_called_once()
+        self.assertEqual(rpc.call_args.kwargs["p_steg"], "Följ upp PR utan rörelse")
+        etikett.assert_not_called()
+
+        rpc.reset_mock()
+        v.observe(dict(pr, draft=False), start)
+        etikett.assert_called_once_with(SHA)
+        rpc.assert_called_once()
+        self.assertEqual(rpc.call_args.kwargs["p_steg"], "OM kontrollerar etikettgrinden")
+
+    @patch.object(v, "rpc")
+    @patch.object(v, "pages", return_value=[dict(filename=v.DRIFT)])
+    @patch.object(v, "granskning")
+    def test_utkast_behaller_drift_och_agarfraga(self, granskning, pages, rpc):
+        now = dt.datetime(2026, 12, 16, tzinfo=dt.timezone.utc)
+        pr = dict(number=24, head=dict(repo=dict(full_name=v.REPO), ref="codex/prov", sha=SHA),
+                  updated_at=now.isoformat(), draft=True)
+        granskning.return_value = (1, True, True)
+        v.observe(pr, now)
+        self.assertIn("DRIFT_JA", rpc.call_args.kwargs["p_steg"])
+        rpc.reset_mock()
+        granskning.return_value = (3, False, False)
+        v.observe(pr, now)
+        self.assertEqual(rpc.call_args.kwargs["p_steg"], "Beslut behövs efter tre granskningsrundor")

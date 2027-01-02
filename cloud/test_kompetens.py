@@ -149,6 +149,7 @@ class Kompetens(unittest.TestCase):
         fall = [
                 ('qa', 'granska', 'conversion-tracking', paket(415, 'zeus_qa_rollpaket_415')),
                 ('qa', 'granska', 'conversion-tracking', paket(452, 'zeus_qa_rollpaket_415')),
+                ('qa', 'granska', 'conversion-tracking', paket(541, 'zeus_qa_rollpaket_415')),
                 ('supportagent', 'skriva', 'job-stories', support),
                 ('pm', 'skriva', 'beachhead-segment', paket(452, 'zeus_produktforslag_rollpaket_433')),
         ]

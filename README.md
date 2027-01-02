@@ -14,7 +14,7 @@ Vem som gör vad står i [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md), och arbet
 
 ## Från idé till försäljning
 
-1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.
+1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Under Idéer → Ny idé frågar Zeus ut en egen idé, en fråga i taget och högst åtta, och sammanfattar den innan Tobias skickar den till analys. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.
 2. **Analys:** alla aktiva rådsskills, sedan Domaren och sist The board. En rekommendation är aldrig ett godkännande.
 3. **Beslut:** Zeus beslutar om interna starter, budget inom taken och mandat (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B).
 4. **Genomförande:** inom godkänd budget och mandat bygger och publicerar Zeus produkten, marknadsför, säljer, tar betalt och svarar kunder. Kalla B2B-utskick kräver även granskning av första omgången enligt uppdraget.
@@ -98,6 +98,11 @@ spärrarna innan något byggs och ger en samlad lista. Den rapporterar bara och 
 
 **Provarloopen (514)** är på sedan 2026-12-29 (`provarloop.aktiv`, Tobias ja) och provar varje publicerad del innan den godkänns. `zeus-provarloop-prov.yml` startas för hand från main och provar den på rökprovets
 sandlåda utan att ändra inställningen, se [KRAVPROV.md](docs/zeus/KRAVPROV.md).
+
+**Bevis per orderrad (Z019):** granskaren pekar för varje rad i orderns Klart när ut provfilen som visar raden. Efter mergen kör
+`cloud/kravbevis.py` filen i en engångskopia av den granskade versionen, om den mergade har samma innehåll. Grönt prov blir markören
+`zeus-bevis-k<n>` i leveranskvittot, som QA-rollen (415) läser. Bevisen stoppar eller godkänner aldrig en del.
+Migration 541 (ej i drift) förklarar markören i QA-rollens instruktion.
 
 ## Doktrin och dokument
 
