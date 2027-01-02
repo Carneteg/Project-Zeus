@@ -446,6 +446,28 @@ class Flodet(unittest.TestCase):
         self.assertEqual(db.namn().count('zeus_granskning_uppfoljning_508'), 2)
         self.assertIn('kunde inte läggas', res['text'])
 
+    def test_forkontrollen_rapporterar_men_stoppar_inte(self):
+        class Db(FakeDb):
+            fynd = None
+
+            def egna_erbjudanden(self, projekt):
+                return {}
+
+            def rpc(self, name, args):
+                return {} if name == 'zeus_publiceringskrav_466' else super().rpc(name, args)
+
+            def forkontroll_underlag(self, order_id):
+                return {'plan_id': 'p', 'del_nr': 1, 'titel': 'Del', 'mal': 'Skriv filen.', 'sokvagar': ['index.html'],
+                        'klart_nar': ['filen anger en 40-teckens commit-SHA'], 'klara': [], 'delar': [{'nr': 1}]}
+
+            def forkontroll_spara(self, task_id, data):
+                self.fynd = (len(self.uppdrag), data)
+        fynd = [{'niva': 'stopp', 'delar': [1], 'grind': 'underlag', 'text': 'x'}]
+        with mock.patch.object(pp.fk, 'kor', lambda _: fynd):
+            res, db, _ = self.typat(FakeGitHub(), [utlatande()], db=Db())
+        self.assertTrue(res['ok'])
+        self.assertEqual((db.fynd[0], db.fynd[1]['stopp']), (0, 1))
+
     def test_annan_modell_provas_nar_den_forsta_inte_kan_granska(self):
         flagga = 'växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: ' + self.FLAGGA_41F7
         otypat = utlatande(False, 'Något känns fel med leveransen.', fynd=())
