@@ -168,6 +168,7 @@ EFTER["536"] = "534"
 EFTER["537"] = "536"
 EFTER["535"] = "537"
 EFTER["540"] = "535"
+EFTER["539"] = "540"
 # 502 byter betalningsvillkoret i 400 och kräver källan efter 509.
 EFTER["502"] = "509"
 

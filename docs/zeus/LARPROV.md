@@ -120,3 +120,21 @@ Körd på `94f03ba8`, version `a21a8070`. Svaren ligger i `larprov/v1-svar.jsonl
 Motproven: 12 av 12. **Provet som helhet är inte godkänt**, eftersom A inte klarar gränsen. Modellen löste alla A-uppgifter
 utan lärdom, så A kunde inte visa någon skillnad. Det enda fallet som föll (A9 med lärdom) hade ett osynligt
 styrtecken mitt i koden. Ett nytt A-prov blir en ny version, och det här resultatet står kvar.
+
+## Minnet i Zeus (migration 539)
+
+Provversionen `minne.sql` blir migration 539. Den gäller bara inom samma projekt.
+
+| Felet | Byggaren | Planeraren |
+|---|---|---|
+| Granskarens sakfel, röd CI och okända fel | Ja, om felet rör orderns filer eller samma sorts fil | Ja |
+| K1, publiceringskontrollen | Ja, om ordern rör samma filer eller en sida | Ja, först |
+| Fel i beställningen (424) | Nej, byggaren kan inte rätta det | Ja |
+| Driftfel (365, merge som inte gick, K1 som inte kunde läsas) | Nej | Nej |
+
+- **Ett arbetssätt som fungerat** sparas bara ur en godkänd rättning, med granskarens text. Zeus sparar inga ännu: det kräver en
+  ändring i molnets granskning när 539 är i drift.
+- **Motbevis:** har en byggare fått arbetssättet och ändå levererat ett sakfel i samma sorts fil visas det inte mer.
+- **Jämförelse mot 105 gamla ordrar i tre projekt, utan modell:** det gamla urvalet gav 73 ordrar en lärdom, och i 53 av dem stod
+  ett fel som byggaren inte kunde rätta. Det nya gav 37 ordrar en lärdom och inget sådant fel. Det visar att urvalet är
+  träffsäkrare, inte att fler byggen lyckas.

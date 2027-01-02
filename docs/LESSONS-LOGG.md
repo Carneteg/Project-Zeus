@@ -1873,3 +1873,7 @@ alltid i planen att varje klart-när går att bevisa med filerna som delen får 
 2027-01-01, fynd ur molnbygget utan migration: en rapport som bara ska läsas kan sparas som en rad i `agent_events` med
 molnbyggets befintliga nyckel. Det kräver ingen databaskedja. Spara aldrig fynden i jobbloggen, som är publik. Läs ordern ur
 `zeus_byggorder`, inte ur `order['mal']`: där ligger också tidigare försök, och de ger falska stopp.
+
+2027-01-02, urval av lärdomar (539): kör ett nytt urval mot de gamla ordrarna, en i taget med bara det som fanns då, innan
+granskningen. Det visade att tre nästan lika K1-fel tog alla platser, vilket de påhittade fallen inte hade visat. X7:s bas går att
+bygga lokalt med PG16 på cirka två och en halv minut: pröva en ny migration där innan den går till databaskedjan.

@@ -1,0 +1,16 @@
+{
+  "id": "claude-larande-steg2-20270102",
+  "vad": "Zeus lärande steg 2 (#1243, krav 5): rätt lärdom till rätt mottagare inom samma projekt (migration 539).",
+  "kedjesteg": "K4 (bygge)",
+  "byggare": "claude",
+  "granskare": "fristående underagent",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "supabase/migrations/539_projektminne.sql, supabase/rollback/539_projektminne.sql, tests/db/projektminne_539.sql, tests/test_migration_539.py, kedjans ordningslistor, docs/zeus/LARPROV.md, docs/LESSONS-LOGG.md, egna uppdragsrader",
+  "klart": "GODKÄNN på exakt head, grön databaskedja och merge. Drift kräver ett eget ja av Tobias.",
+  "beroenden": "Databaskedjan körs först efter Pants fem godkända supportprov. Att granskaren lämnar ett arbetssätt görs i molnkoden när 539 är i drift.",
+  "kraver_tobias": "Summabundet drift-ja. Inte för merge.",
+  "lage": "Påbörjad 2027-01-02.",
+  "gren": "claude/project-thread-0h7gih",
+  "pr": null
+}
