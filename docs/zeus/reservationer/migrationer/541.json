@@ -4,6 +4,6 @@
   "agare": "claude",
   "gren": "claude/project-thread-jlf78m",
   "syfte": "Kvalitetskontrollens instruktion får en mening om markören zeus-bevis-k<n>, så att provet som visar ett krav räknas som mätning av kravet.",
-  "status": "reserverad",
-  "lage": "Under arbete i #1937."
+  "status": "i_drift",
+  "lage": "Mergad #1937, i drift via #1945/#1947; version 20270102080142, självtest 3/3."
 }
