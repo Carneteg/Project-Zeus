@@ -118,7 +118,9 @@ RPC = ('zeus_moln_bygge_start', 'zeus_byggorder_inlamnad', 'zeus_byggorder_grans
        'zeus_kravprov_order_435', 'zeus_kravprov_olasta_441',
        'zeus_publiceringskrav_466', 'zeus_publiceringskvitto_466',
        # 514: provarens krav (null när provarloop.aktiv är av).
-       'zeus_provarloop_underlag_514', 'zeus_byggkvitto_535')
+       'zeus_provarloop_underlag_514', 'zeus_byggkvitto_535',
+       # 539: arbetssättet som löste felet i en godkänd rättning.
+       'zeus_projektlardom_spara_539')
 BEVIS_SOKVAG = re.compile(r'^[0-9a-f-]{36}/[0-9a-f-]{36}/(fore|efter)-(desktop|mobil)-(ljus|mork)\.png$')
 
 
@@ -1129,6 +1131,25 @@ GRANSKA_TOOL_TYPAD = {
                      'text': {'type': 'string', 'description': 'Filen, vad som är fel eller saknas och när det märks.'}},
                      'required': ['typ', 'text']}}},
         'required': ['godkand', 'motivering', 'kriterier', 'fynd']}}
+# 539: databasen (zeus_byggorder_granskad) skriver felet i förra försöket efter de här orden i rättningens mål.
+RATTNING = 'Granskningen underkände förra försöket: '
+# Nya försök på andra vägar (251, 513, 521) behåller det gamla målet och skriver sitt fel under en egen rubrik. Då hör felet
+# efter RATTNING till ett äldre försök än det som databasen prövar, så ingen fråga ställs.
+ANDRA_FORSOK = ('\n\nUtredningsorder (251): ', '\n\nNytt försök efter ägarens ja.', '\n\nNytt försök som Zeus startar själv.')
+GRANSKA_ARBETSSATT = (
+    ' Ordern är en rättning. Felet i förra försöket står i ordern efter "' + RATTNING.strip() + '" Står orden flera gånger '
+    'gäller bara den sista. Visar diffen vad som löste det felet, skriv det i arbetssatt: en instruktion till nästa byggare i samma projekt, med filen och det '
+    'konkreta greppet. Lämna arbetssatt tomt om du inte ser i diffen att felet är löst, om ett av dina fynd gäller samma '
+    'sak eller om rådet bara är allmänt. Att CI är grön räcker inte. Arbetssatt påverkar inte ditt utlåtande.')
+ARBETSSATT_FALT = {'type': 'string', 'description': 'Vad som löste felet i förra försöket, 20–250 tecken på en rad. Annars tom.'}
+
+
+def ar_rattning(order):
+    """539: sant när målets senaste försöksrubrik är granskningens rättning och felet står kvar efter den."""
+    _, rubrik, fel = str(order.get('mal') or '').rpartition(RATTNING)
+    return bool(rubrik) and len(fel.split('\n\nKlart när:')[0].strip()) >= 10 and not any(r in fel for r in ANDRA_FORSOK)
+
+
 LASFILER = ('package-lock.json', 'npm-shrinkwrap.json')
 BILDFILER = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.otf')
 MAX_FYND = 20  # zeus_granskning_uppfoljning_508 tar högst så många
@@ -1168,7 +1189,7 @@ def typade_fynd(inp, dolj):
 
 
 def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis=None, ci_lage='gron',
-            familjer=None, dolj=None, orderbilagor=(), typade=None, flagga=None, radsvar=None):
+            familjer=None, dolj=None, orderbilagor=(), typade=None, flagga=None, radsvar=None, arbetssatt=None):
     """(godkand, motivering, utslag). 203 (F39): godkänt kräver att granskaren godkänner och att varje
     kriterium har ett utslag och är uppfyllt. Ett svar utan giltigt utlåtande underkänns.
 
@@ -1182,7 +1203,10 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
     flagga är styrflaggan i ett tidigare svar på samma underlag: då krävs minst ett fynd, så att den aldrig försvinner tyst.
 
     Z019: radsvar är en lista som fylls med granskarens osorterade svar om bevis per orderrad (kravbevis). Ett svar som
-    saknas eller är fel gör aldrig utlåtandet ogiltigt."""
+    saknas eller är fel gör aldrig utlåtandet ogiltigt.
+
+    539: arbetssatt är en lista som får granskarens råd om vad som löste felet, bara när ordern är en rättning. Också det
+    svaret är frivilligt."""
     dolj = dolj or (lambda t: t)
     kriterier = [k for k in (kriterier or []) if isinstance(k, dict) and 'nr' in k and k.get('text')]
     omskrivna = {f: t for f, t in (order.get('kravprov_omskrivna') or {}).items() if f in orderbilagor}
@@ -1228,6 +1252,11 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
         text += kbm.fraga(order)
         schema = verktyg['input_schema']
         verktyg = {**verktyg, 'input_schema': {**schema, 'properties': {**schema['properties'], 'krav_bevis': kbm.FALT}}}
+    fragar_arbetssatt = typade is not None and arbetssatt is not None and ar_rattning(order)
+    if fragar_arbetssatt:
+        system += GRANSKA_ARBETSSATT
+        schema = verktyg['input_schema']
+        verktyg = {**verktyg, 'input_schema': {**schema, 'properties': {**schema['properties'], 'arbetssatt': ARBETSSATT_FALT}}}
     if flagga:
         system += GRANSKA_EFTER_FLAGGA
         text += '\n\n## Styrflaggan i ett tidigare svar\n' + flagga
@@ -1279,6 +1308,8 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                 typade.extend(fynd)
                 if fragar_rader and isinstance(inp.get('krav_bevis'), list):
                     radsvar.extend(inp['krav_bevis'])
+                if fragar_arbetssatt and isinstance(inp.get('arbetssatt'), str):
+                    arbetssatt.append(inp['arbetssatt'])
                 return not any(f['typ'] == 'sakfel' for f in fynd), mot[:2000], utslag
             if inp['godkand'] and brister:
                 return False, (mot + ' Underkänt: kriterium ' + ', '.join(str(u['nr']) for u in brister)
@@ -1294,7 +1325,7 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
                   sleep=time.sleep, now=time.monotonic):
     """Ägarbeslutet 2026-12-24: en familj i taget tills ett giltigt utlåtande finns, "försök med en annan modell".
 
-    Ger {'granskare', 'motivering', 'kriterier', 'fynd', 'radsvar'} eller {'fel': varför ingen kunde granska}. Går det första varvet
+    Ger {'granskare', 'motivering', 'kriterier', 'fynd', 'radsvar', 'arbetssatt'} eller {'fel': varför ingen kunde granska}. Går det första varvet
     fort görs ett till efter en minut, så att ett kort avbrott hos Växeln inte stoppar delen.
 
     En styrflagga är inget utlåtande. Samma granskare frågas då en gång till direkt och får skriva flaggan som typade fynd
@@ -1310,10 +1341,11 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
         for familj in familjer:
             def fraga():
                 client.modeller.clear()
-                typade, radsvar = [], []
+                typade, radsvar, arbetssatt = [], [], []
                 try:
                     _, mot, utslag = granska(order, client, diff, rader, sammanfattning, kriterier, bevis, familjer=[familj],
                                              dolj=dolj, orderbilagor=orderbilagor, typade=typade, radsvar=radsvar,
+                                             arbetssatt=arbetssatt,
                                              flagga='\n\n'.join(flaggor) or None)
                 except pb.ByggFel as e:
                     flaggad = STYRFLAGGA.match(str(e))
@@ -1321,15 +1353,15 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
                     if flagga and flagga not in flaggor:
                         flaggor.append(flagga)
                     raise
-                return mot, utslag, typade, radsvar
+                return mot, utslag, typade, radsvar, arbetssatt
             try:
                 redan = len(flaggor)
                 try:
-                    mot, utslag, fynd, radsvar = fraga()
+                    mot, utslag, fynd, radsvar, arbetssatt = fraga()
                 except pb.ByggFel:
                     if redan or not flaggor:
                         raise
-                    mot, utslag, fynd, radsvar = fraga()
+                    mot, utslag, fynd, radsvar, arbetssatt = fraga()
             except pb.ByggFel as e:
                 skal[familj] = (dolj or str)(str(e))[:200]
                 continue
@@ -1340,9 +1372,27 @@ def granska_typat(order, client, familjer, diff, rader, sammanfattning, *, krite
                 skal[familj] = 'inget giltigt utlåtande med typade fynd'
             else:
                 return {'granskare': modeller[0], 'motivering': mot, 'kriterier': utslag, 'fynd': fynd,
-                        'radsvar': radsvar}
+                        'radsvar': radsvar, 'arbetssatt': arbetssatt[0] if arbetssatt else None}
     return {'fel': ('Ingen modell i en annan familj kunde granska: '
                     + '; '.join(f'{f}: {t}' for f, t in skal.items()))[:1500]}
+
+
+def spara_arbetssatt(db, order, text, dolj):
+    """539: sparar granskarens råd om vad som löste felet. Databasen prövar själv att ordern är en godkänd rättning av ett
+    byggfel. Ett råd som är för kort, för långt eller innehåller något som skyddsreglerna döljer sparas inte alls, för ett
+    avklippt råd kan säga fel sak. Ett fel här ändrar aldrig orderns utfall. Loggen är publik: aldrig rådets text."""
+    text = ' '.join(str(text or '').split())
+    if not 20 <= len(text) <= 250 or dolj(text) != text:
+        return False
+    try:
+        sparat = db.rpc('zeus_projektlardom_spara_539', {'p_order': order['order_id'], 'p_arbetssatt': text}) is True
+    except Avbruten:
+        raise
+    except Exception as e:  # noqa: BLE001  databasens nej (ingen rättning av ett byggfel) eller ett transportfel
+        print(f'Arbetssättet kunde inte sparas ({type(e).__name__})', file=sys.stderr)
+        return False
+    print('Arbetssätt sparat: ' + ('ja' if sparat else 'nej'), file=sys.stderr)
+    return sparat
 
 
 def fyndrader(fynd):
@@ -2041,6 +2091,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         text += ' Publicering: ' + publicerad['text'] + '.'
         if '_k1_byggd' in order and not publicerad.get('klar') and not k1_bara_kvar(order, publicerad):
             ok, mot = False, publicerad['text']
+    # Sist, så att ett råd aldrig sparas för en del som föll efter mergen. Ett ouppfyllt kriterium: orsaken är inte bekräftad.
+    if ok and typad and svar.get('arbetssatt') and all(k['uppfyllt'] for k in svar['kriterier']):
+        spara_arbetssatt(db, order, svar['arbetssatt'], skydd.dolj)
     utfall_rad = {'granskning': granskning, 'granskningsfynd': granskningsfynd} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
             'motivering': mot, 'granskad': res, 'publicering': publicerad, 'text': text, **utfall_rad}

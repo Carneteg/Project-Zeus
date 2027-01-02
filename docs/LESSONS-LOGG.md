@@ -1833,6 +1833,12 @@ värde självtestet läser. Samma prisbyte gjorde `old_gemini` i 285 grön: det 
 så den uppställningen låser priset. Kedjan har fler datumfällor: `zeus_selftest_moln_kokopplad` blir falskt röd första dryga
 timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter bakåt.
 
+2027-01-01, 538 (leadregistret, Claude): personuppgifter läcker till loggen genom databasens egna felrader ("Failing row contains ..."). Pröva
+all text före skrivningen och byt oväntade fel mot en fast kod med bara sqlstate. Bevisa det med ett prov som framkallar ett fel i skrivningen
+och läser både meddelandet och detaljen, och sök ett unikt märke i alla tabeller före och efter raderingen. Ett påhittat projekt i ett prov
+skapas i fasen Validering: 481 nekar Bygge utan startunderlag. Upprepning i ett Postgres-mönster går högst till 255.
+- 2027-01-01 (538, #1921): Skriv `create policy` utskrivet per tabell, inte i en slinga med `format()`. `scripts/advisors_kontrakt.py` ser aktivering av RLS i en slinga men inte policyer, och räknade fyra tabeller som saknade policy. Kör `tests.test_advisors_kontrakt` före push av varje ny migration; provet låg utanför de riktade proven och föll först i Kontrakt efter 9 minuter.
+
 2027-01-01, formatkrav och verifieraren: två rätta supportsvar underkändes med att JSON-blocket saknades, fast det fanns.
 Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Kod avgör det som kod kan avgöra: är formatet fel
 faller svaret utan modellanrop, och är det rätt får modellen uppdraget och svaret utan formatkravet. Ett kvitto till modellen
@@ -1901,3 +1907,6 @@ inte. PR-kontrollen hoppas över lokalt, så 539 blev röd först på GitHub. K�
 
 2027-01-02, drift-post: `datum` i `DRIFT_JA.json` är dagen då citatet sades, inte dagen då posten skrivs. Skriv bara krav i `vantar/<nr>.json`
 som SQL:en verkligen har. 539 angav 535 utan att använda den, och driftflödet hade stoppat.
+
+2027-01-02, råd från granskaren: be bara om ett råd när ordern är en rättning, och släng ett råd som är för långt i stället för att klippa
+det, för ett avklippt råd kan säga motsatsen. Spara det sist i körningen, annars kan en del som faller efter mergen lära ut fel sak.

@@ -159,7 +159,7 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, provning=None, byggkvitto_535=False, **kw):
+            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, provning=None, byggkvitto_535=False, publicering=None, **kw):
         db = db or FakeDb()
         granskare = FakeGranskare(granskning or [utlatande()], granskarens_modell, granskarfel)
         byggare = FakeVaxel(svar)
@@ -168,7 +168,8 @@ class Flodet(unittest.TestCase):
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
                            run_id=run_id, request=gh, byggkvitto_535=byggkvitto_535, sandbox=lambda root, cmd, **k: (0, 'ok'),
                            run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer, prov=prov,
-                           **({'granskning_typad': True} if typad else {}), **({'bevis': bevis} if bevis else {}), **({'provning': provning} if provning else {}))
+                           **({'granskning_typad': True} if typad else {}), **({'bevis': bevis} if bevis else {}), **({'provning': provning} if provning else {}),
+                           **({'publicering': publicering} if publicering else {}))
         return res, db, granskare
 
     # Ägarbeslutet 2026-12-24: på projektvägen stoppar sakfel mergen, övriga fynd följs upp, och utan granskning ingen merge.
@@ -227,6 +228,102 @@ class Flodet(unittest.TestCase):
         self.assertTrue(args['p_motivering'].startswith('Granskaren: Sakfel: elpris.js slår ihop'))
         self.assertNotIn('Journalen', args['p_motivering'])  # rättningen gäller felet
         self.assertIn('stoppar mergen', self.kommentarer(gh)[0])
+
+    # 539: granskaren lämnar det arbetssätt som löste felet, bara i en godkänd rättning.
+    RATTMAL = order()['mal'] + '\n\nRättning 1 av 2. Granskningen underkände förra försöket: Granskaren: Sakfel: elpris.js räknar fel.'
+    RAD = 'Räkna dygnets timmar ur tidsstämpeln i elpris.js, aldrig ur listans ordning.'
+
+    def rattning(self, rad=RAD, *, mal=RATTMAL, db=None, run_id=123, mer=None, **kw):
+        svar = utlatande(**kw)
+        svar[0]['input']['arbetssatt'] = rad
+        gh = FakeGitHub()
+        res, db, granskare = self.typat(gh, [svar], mal=mal, db=db, run_id=run_id, **(mer or {}))
+        return res, [a for n, a in db.rpcs if n == 'zeus_projektlardom_spara_539'], db, granskare
+
+    def test_godkand_rattning_sparar_granskarens_arbetssatt(self):
+        res, sparade, db, granskare = self.rattning('  ' + self.RAD.replace(' ', '\n', 1))
+        self.assertTrue(res['ok'])
+        self.assertEqual(sparade, [{'p_order': order()['order_id'], 'p_arbetssatt': self.RAD}])
+        self.assertEqual(db.namn()[-1], 'zeus_projektlardom_spara_539')
+        req = granskare.anrop[0]
+        self.assertIn(pp.GRANSKA_ARBETSSATT, req['system'])
+        self.assertIn('arbetssatt', req['tools'][0]['input_schema']['properties'])
+        self.assertNotIn('arbetssatt', req['tools'][0]['input_schema']['required'])
+        self.assertNotIn('arbetssatt', pp.GRANSKA_TOOL_TYPAD['input_schema']['properties'])
+
+    def test_forsta_forsoket_fragar_inte_och_sparar_inte(self):
+        res, sparade, _, granskare = self.rattning(mal=order()['mal'])
+        self.assertTrue(res['ok'])
+        self.assertEqual(sparade, [])
+        self.assertNotIn(pp.GRANSKA_ARBETSSATT, granskare.anrop[0]['system'])
+        self.assertNotIn('arbetssatt', granskare.anrop[0]['tools'][0]['input_schema']['properties'])
+
+    def test_bara_den_senaste_rubriken_raknas_som_rattning(self):
+        # Rubrikerna så som 251, 513 och 521 skriver dem efter det gamla målet.
+        for rubrik in ('Utredningsorder (251): CI föll', 'Nytt försök efter ägarens ja. Granskarens fel i koden: x',
+                       'Nytt försök som Zeus startar själv. Det förra försöket stoppades av: x'):
+            with self.subTest(rubrik):
+                self.assertFalse(pp.ar_rattning({'mal': self.RATTMAL + '\n\n' + rubrik}))
+                self.assertTrue(pp.ar_rattning({'mal': 'Mål.\n\n' + rubrik + self.RATTMAL}))
+        self.assertTrue(pp.ar_rattning({'mal': self.RATTMAL + '\n\nRättning 2 av 2. ' + pp.RATTNING + 'Ett annat fel.'}))
+        self.assertFalse(pp.ar_rattning({'mal': 'Mål. ' + pp.RATTNING + '\n\nKlart när:\n- Sidan finns.'}))  # felet klipptes bort av ett långt mål
+        kallor = ''.join((ROOT / 'supabase/migrations' / f).read_text(encoding='utf-8') for f in (
+            '251_nasta_atgard.sql', '513_omstart_av_stoppad_del.sql', '521_sjalvstart.sql'))
+        for rubrik in pp.ANDRA_FORSOK:  # byter databasen ord måste listan följa med
+            self.assertIn(rubrik.replace('\n', '\\n'), kallor)
+
+    def test_del_som_faller_efter_mergen_sparar_inget(self):
+        def publicering(order, db, gh, sha, *, sleep):
+            order['_k1_byggd'] = {}
+            return {'klar': False, 'text': 'kvittot är ofullständigt'}
+
+        def provning(*a):
+            return {'utfall': 'underkand', 'motivering': 'Provaren: Dubbelklick ger två bokningar.', 'kostnad_sek': 0}
+        provning.forhinder = lambda *a: None
+        res, sparade, _, _ = self.rattning(mer={'publicering': publicering})
+        self.assertEqual((res['ok'], res['granskning'], sparade), (False, 'godkand', []))
+        self.work = self.work.parent / 'provaren'
+        self.work.mkdir()
+        with mock.patch.object(pp, 'provarunderlag', return_value={'krav': []}), \
+                mock.patch.object(pp, 'vanta_deploy', return_value='klar'):
+            res, sparade, _, _ = self.rattning(run_id=402, mer={'provning': provning})
+        self.assertEqual((res['ok'], res['granskning'], sparade), (False, 'godkand', []))
+
+    def test_ouppfyllt_kriterium_sparar_inget(self):
+        db = FakeDb(kontext={**FakeDb().kontext, 'kriterier': [{'nr': 1, 'text': 'Målet är gjort.'}]})
+        res, sparade, _, _ = self.rattning(db=db, godkand=False, kriterier=[
+            {'nr': 1, 'uppfyllt': False, 'motivering': 'Provet syns inte.'}], fynd=[('bevis_saknas', 'Provet syns inte i diffen.')])
+        self.assertEqual((res['ok'], sparade), (True, []))
+
+    def test_underkand_rattning_sparar_inget(self):
+        res, sparade, _, _ = self.rattning(godkand=False, fynd=[('sakfel', 'elpris.js räknar fortfarande fel i oktober.')])
+        self.assertEqual((res['ok'], sparade), (False, []))
+
+    def test_oanvandbart_arbetssatt_sparas_inte_och_stoppar_inget(self):
+        for nr, rad in enumerate(('', 'För kort.', 'x' * 251, None, 7, ['lista'], self.RAD + ' sk-ant-' + 'a1' * 20)):
+            with self.subTest(rad=str(rad)[:20]):
+                self.work = self.work.parent / f'rad{nr}'
+                self.work.mkdir()
+                res, sparade, _, _ = self.rattning(rad, run_id=400 + nr)
+                self.assertEqual((res['ok'], sparade), (True, []))
+
+    def test_databasens_nej_till_arbetssattet_andrar_inte_utfallet(self):
+        class Nej(FakeDb):
+            fel = RuntimeError('zeus_spärr: 539')
+
+            def rpc(self, name, args):
+                svar = super().rpc(name, args)
+                if name == 'zeus_projektlardom_spara_539':
+                    raise self.fel
+                return svar
+        res, sparade, _, _ = self.rattning(db=Nej())
+        self.assertEqual((res['ok'], len(sparade)), (True, 1))
+        avbrott = Nej()
+        avbrott.fel = pp.Avbruten()
+        self.work = self.work.parent / 'avbrott'
+        self.work.mkdir()
+        with self.assertRaises(pp.Avbruten):  # GitHubs avbrott sväljs aldrig
+            self.rattning(db=avbrott, run_id=401)
 
     def test_godkand_med_ett_sakfel_stoppar_anda(self):
         gh = FakeGitHub()
