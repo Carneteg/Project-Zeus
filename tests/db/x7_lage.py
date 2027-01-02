@@ -34,13 +34,18 @@ SIST_FRAN = 376
 X6_MIGRATION = "supabase/migrations/[0-9][0-9][0-9]_*repokvitto*.sql"
 
 
+# 541 byter samma källa som 482. 482 är inte i drift men ligger i basen, och 541 stannar då på sin md5-kontroll. 541 provas
+# i stället på basen utan 482, som i driften (tests/db/qa_kravbevis_541.sql). Går 482 i drift ska 541 skrivas om.
+UTAN_482 = {"541"}
+
+
 def ordning(repo):
     sys.path.insert(0, os.path.join(repo, "scripts"))
     import isolerat_prov as ip  # noqa: E402
     rader = [f or "-" for f in ip.bas_ordning(repo, SIST_FRAN)]
     katalog = os.path.join(repo, "supabase", "migrations")
     for f in sorted(os.listdir(katalog)):
-        if re.match(r"^[0-9]{3}_.*\.sql$", f) and int(f[:3]) >= SIST_FRAN:
+        if re.match(r"^[0-9]{3}_.*\.sql$", f) and int(f[:3]) >= SIST_FRAN and f[:3] not in UTAN_482:
             rader.append("supabase/migrations/" + f)
     return _beroenden_efter(rader)
 

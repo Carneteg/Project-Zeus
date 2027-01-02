@@ -102,6 +102,7 @@ sandlåda utan att ändra inställningen, se [KRAVPROV.md](docs/zeus/KRAVPROV.md
 **Bevis per orderrad (Z019):** granskaren pekar för varje rad i orderns Klart när ut provfilen som visar raden. Efter mergen kör
 `cloud/kravbevis.py` filen i en engångskopia av den granskade versionen, om den mergade har samma innehåll. Grönt prov blir markören
 `zeus-bevis-k<n>` i leveranskvittot, som QA-rollen (415) läser. Bevisen stoppar eller godkänner aldrig en del.
+Migration 541 (ej i drift) förklarar markören i QA-rollens instruktion.
 
 ## Doktrin och dokument
 

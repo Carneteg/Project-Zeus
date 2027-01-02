@@ -1879,6 +1879,8 @@ den riktiga kedjan, med och utan den, och kräv samma utfall. Resten beror mest 
 flera saker i samma rad, "filen är orörd", "journalen anger" och sådant som kräver riktig databas eller en annan enhet. En rad i
 Klart när ska vara en sak som ett prov kan visa. Prova bevisvägen på verkliga gamla leveranser innan den mergas, och hämta underlaget
 ur G0 med kontrollsummor: en avskrift för hand saknade två fält. En provfils namn som börjar med streck blir en flagga till node.
+Databasprovet X7 går att köra lokalt på några minuter: `PGHOST=/var/run/postgresql sh tests/db/incidentprov_907.sh zeus_selftest` som
+postgres-användaren. Utan PGHOST stannar det i panel_470.sh, och det är inget fel i migrationen.
 
 2027-01-01, fynd ur molnbygget utan migration: en rapport som bara ska läsas kan sparas som en rad i `agent_events` med
 molnbyggets befintliga nyckel. Det kräver ingen databaskedja. Spara aldrig fynden i jobbloggen, som är publik. Läs ordern ur
