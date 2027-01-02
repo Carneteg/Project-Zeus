@@ -1,0 +1,15 @@
+{
+  "pr": null,
+  "id": "codex-produktrevision",
+  "vad": "Isolerad granskning av kundbevis och tekniska kvitton",
+  "kedjesteg": "K4, produktrevision enligt #1243/8302224869",
+  "byggare": "codex",
+  "granskare": "Claude läser exakt version",
+  "reserv": "claude",
+  "lage": "Avgränsad till lokala syntetiska fall.",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-produktrevision.json, scripts/produktrevision.py, tests/test_produktrevision.py",
+  "klart": "Positiva och negativa enhetsprov samt överlämning på exakt version i #1243.",
+  "beroenden": "Inga driftberoenden.",
+  "kraver_tobias": "Ingen integration, kostnad, merge eller drift ingår.",
+  "gren": "codex/produktrevision"
+}
