@@ -1624,6 +1624,13 @@
       "sql_sha256": "5d3e36577c82ecbffc05d7183c239cb34ad6ae8f888be1fce9081446bc9cb13c",
       "rollback_sha256": "53fb1665fd1750f6f8dfd0832a78ef17fcf72a640c61a915c61fd4ff97ca53cc"
     },
+    "529": {
+      "datum": "2027-01-02",
+      "citat": "Sätt 529 och 48 i drift",
+      "kalla": "Tobias i projektchatten 2027-01-02 03:13 svensk tid. Meddelandet nämner numret men inte SQL-filens sha256. Bindningen till filerna ger Tobias genom att själv merga den här posten. 529 är en skrivskyddad vakt: två funktioner, ett index på agent_events och ett cronjobb var femtonde minut som noterar uteblivna beslut, fastnade byggorder och ofullständiga rökprov som händelsen utfall_529 när fynden ändras. Inga befintliga rader, funktioner eller rättigheter ändras, och inga modellanrop görs. PR #1930, head 86069eea1b5b3b1386b8434c75985b0d54e2d4a0, squash-merge 0c46ff5d462f116f2362a884e10de4981b35066e, fristående GODKÄNN 8291821497 på exakt head, grön obligatorisk CI med databaskedjan (körning 53205197957). Avgränsat till filerna med nedanstående SHA-256; ändras de gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "2d02af59ca14b15fc9f240967aba83d6d139934a96533f4dc3732ef51e315568",
+      "rollback_sha256": "e612e5c0e80a2817ebaa3ca2c1b12b9bda065647c31f193edb4502d17888ae54"
+    },
     "540": {
       "datum": "2027-01-02",
       "citat": "Sätt 529 och 48 i drift",
