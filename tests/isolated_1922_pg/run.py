@@ -381,7 +381,7 @@ def test(root):
         sql("SET SESSION AUTHORIZATION other1922; " + accept, "denied")
         untouched()
         for ticket, outcome in [(90, "denied"), (92, "denied"), (93, "denied"), (94, "stale"),
-                                (95, "time"), (96, "delivery"), (97, "unverified")]:
+                                (95, "time"), (96, "binding143"), (97, "unverified")]:
             sql(identity + f"SELECT lab.accept1922({uid(ticket)})", outcome)
             untouched()
             print("receipt refusal", ticket, outcome)
