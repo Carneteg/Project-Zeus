@@ -573,6 +573,9 @@ def main():
             if number == 540:
                 # Requires 450, 485 and 499. Covered in X7 by tests/db/forslagspanel_pm_540.sql.
                 continue
+            if number == 541:
+                # Requires 452. Covered in X7 by tests/db/qa_kravbevis_541.sql.
+                continue
             if number == 532:
                 # 532 (fewer unnecessary owner questions) requires 497, 505, 519 and 524, which are absent here. It is
                 # tested on an X7 production-shaped base (tests/db/farre_onodiga_fragor_532.sql).

@@ -101,6 +101,8 @@ PGDATABASE="$DB" sh "$DIR/panel_470.sh" || fel "P1 469–470"
 $Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"
 $Q -d "$DB" -f "$DIR/cell_ekonomi_479.sql" || fel "Ekonomi 479"
 $Q -d "$DB" -f "$DIR/qa_matning_482.sql" || fel "G-Q 482"
+# 541 byter samma källa som 482 (ej i drift). Provet lyfter bort 482 i sin egen transaktion, och 541 läggs inte i basen.
+$Q -d "$DB" -f "$DIR/qa_kravbevis_541.sql" || fel "QA:s instruktion 541"
 $Q -d "$DB" -f "$DIR/grundstabilitet_472.sql" || fel "G1 472"
 echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
 $Q -d "$DB" -f "$DIR/inget_fastnar_476.sql" || fel "L1.0 476"
