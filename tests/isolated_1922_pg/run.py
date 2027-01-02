@@ -78,19 +78,21 @@ def test(root):
         sql("SELECT (SELECT count(*) FROM lab.effect),(SELECT count(*) FROM lab.event)",
             f"{n}|{n}")
 
-    def race():
+    def race(first_query, first_result, cell, isolation, expected):
         # Leave writer 1 uncommitted. Prove writer 2 is blocked before commit.
         with sp.Popen(client, env=env, stdin=sp.PIPE, stdout=sp.PIPE,
                       text=True, cwd=root) as first:
-            first.stdin.write("BEGIN; " + finish() + ";\n")
+            first.stdin.write("BEGIN ISOLATION LEVEL READ COMMITTED; " + first_query + ";\n")
             first.stdin.flush()
             try:
                 if not select.select([first.stdout], [], [], 10)[0]:
                     raise RuntimeError("first writer timed out")
-                if first.stdout.readline().strip() != "new":
+                if first.stdout.readline().strip() != first_result:
                     raise RuntimeError("first writer failed")
                 count(0)
-                with sp.Popen(client + ["-c", finish()], env=dict(env, PGAPPNAME="second1922"),
+                commands = ["-c", "BEGIN ISOLATION LEVEL " + isolation,
+                            "-c", "SHOW transaction_isolation", "-c", finish(cell), "-c", "COMMIT"]
+                with sp.Popen(client + commands, env=dict(env, PGAPPNAME="second1922"),
                               stdout=sp.PIPE, text=True, cwd=root) as second:
                     try:
                         for _ in range(40):
@@ -105,16 +107,20 @@ def test(root):
                         if first.wait(timeout=10) != 0:
                             raise RuntimeError("commit failed")
                         out, _ = second.communicate(timeout=10)
-                        if second.returncode or out.strip() != "replay":
-                            raise RuntimeError("second writer failed")
+                        if second.returncode or out.splitlines() != [isolation.lower(), expected]:
+                            raise RuntimeError(("second writer failed", isolation, expected, out))
                     finally:
                         if second.poll() is None:
                             second.kill()
             finally:
                 if first.poll() is None:
                     first.kill()
-        count(1)
-        print("PASS concurrent writers: new, lock, replay, one effect and one event")
+        print("observed lock:", cell, isolation, expected)
+
+    def revision_race(cell, isolation, expected):
+        race(decision(cell, 2, "Y") + " RETURNING rev", "2", cell, isolation, expected)
+        sql(f"SELECT rev,state FROM lab.current_status WHERE cell={uid(cell)}", "2|no_effect")
+        count(0)
 
     run(["initdb", "-D", str(data), "--no-locale", "-E", "UTF8", "-U", "fixture1922",
          "--auth-local=trust", "--auth-host=reject"])
@@ -137,21 +143,29 @@ def test(root):
             finish() + "; ROLLBACK", "delivery")
         sql("BEGIN; " + finish() + "; ROLLBACK", "new")
         count(0)
-        sql("""CREATE FUNCTION lab.fail_event() RETURNS trigger LANGUAGE plpgsql AS $
-               BEGIN RAISE EXCEPTION 'synthetic event failure' USING ERRCODE='P1924'; END $;
+        sql("""CREATE FUNCTION lab.fail_event() RETURNS trigger LANGUAGE plpgsql AS $$
+               BEGIN RAISE EXCEPTION 'synthetic event failure' USING ERRCODE='P1924'; END $$;
                CREATE TRIGGER inject_failure BEFORE INSERT ON lab.event
                FOR EACH ROW EXECUTE FUNCTION lab.fail_event()""")
         sql(finish(), error="P1924")
         count(0)
         sql("DROP TRIGGER inject_failure ON lab.event")
         sql(fixture(3))
-        sql(decision(3,2,"Y"))
+        revision_race(3, "READ COMMITTED", "stale")
         sql(finish(3), "stale")
         sql(fixture(4))
         sql(decision(4,2,"X",False))
         sql(finish(4), "stale")
         count(0)
-        race()
+        sql(fixture(5))
+        revision_race(5, "REPEATABLE READ", "unsupported_isolation")
+        for level in ("READ UNCOMMITTED", "SERIALIZABLE"):
+            sql(f"BEGIN ISOLATION LEVEL {level}; " + finish() + "; COMMIT",
+                "unsupported_isolation")
+        count(0)
+        race(finish(), "new", 1, "READ COMMITTED", "replay")
+        count(1)
+        print("PASS concurrent writers: new, lock, replay, one effect and one event")
         sql("SET TIME ZONE 'Europe/Stockholm'; " +
             finish(measured="'2027-01-02 13:05:00+01'"), "replay")
         sql(finish(obs=51), "conflict")
@@ -172,7 +186,7 @@ def test(root):
         start()
         sql(finish(), "replay")
         sql(finish(2), "replay")
-        sql("SELECT rev,state FROM lab.current_status ORDER BY cell", "3|no_effect\n2|revoked\n2|no_effect\n2|revoked")
+        sql("SELECT rev,state FROM lab.current_status ORDER BY cell", "3|no_effect\n2|revoked\n2|no_effect\n2|revoked\n2|no_effect")
         count(2)
         sql("SELECT count(*) FROM lab.effect JOIN lab.event USING(cell,goal,rev)", "2")
         print("PASS normalized time, protection, revision order, restart and cell isolation")

@@ -101,6 +101,11 @@ BEGIN
   IF NOT (q IS NOT NULL) THEN RETURN 'missing'; END IF;
   SELECT * INTO w FROM work390 WHERE project_id=q.cell FOR UPDATE;
   PERFORM pg_advisory_xact_lock(hashtext('zeus_byggorder_budget'),hashtext(q.cell::text));
+  -- Wait on the same revision lock at both levels. Reject an old snapshot
+  -- before reading the current decision, replaying or recording any effect.
+  IF current_setting('transaction_isolation') IS DISTINCT FROM 'read committed' THEN
+    RETURN 'unsupported_isolation';
+  END IF;
   PERFORM 1 FROM project WHERE id=q.cell FOR UPDATE;
   SELECT * INTO saved FROM effect WHERE cell=q.cell AND goal=q.goal AND rev=q.rev;
   IF FOUND THEN
