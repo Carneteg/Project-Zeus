@@ -1,0 +1,15 @@
+{
+  "pr": null,
+  "id": "codex-malbevis-pg-1922",
+  "vad": "Isolerat lokalt PostgreSQL-prov av målbevis #1922",
+  "kedjesteg": "K4, granskning #1243/8305474083",
+  "byggare": "codex",
+  "granskare": "claude",
+  "reserv": "claude",
+  "lage": "Endast provunderlag. Lokal PostgreSQL saknas.",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-malbevis-pg-1922.json, tests/isolated_1922_pg/README.md, tests/isolated_1922_pg/run.py, tests/isolated_1922_pg/model.sql",
+  "klart": "Syntetisk verifiering efter omstart och oberoende granskning",
+  "beroenden": "Lokala PostgreSQL-binärer. Ingen gemensam provtur.",
+  "kraver_tobias": "Inget mandat för inkoppling eller drift.",
+  "gren": "codex/malbevis-pg-1922"
+}
