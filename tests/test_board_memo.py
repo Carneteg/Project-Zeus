@@ -251,6 +251,11 @@ class BoardMemo(unittest.TestCase):
         self.assertEqual([row["line"] for row in proof["unprefixed_excerpts"]], [2])
         self.assertIn("får i stället börja med CURRENT DATA NOT VERIFIED", self.goal)
 
+    def test_instruction_names_every_kind_of_structure_the_role_requires(self):
+        for part in ("debattens rubriker som PRODUCT → MONETIZATION", "svarsrader som bara anger vem som svarar",
+                     "CHAIRMAN och dess numrerade punkter", "memots numrerade avsnitt"):
+            self.assertIn(part, self.goal)
+
     def test_rejects_memo_when_all_untagged_lines_do_not_fit(self):
         receipt = self.write(("Otillräckligt märkt underlag " + "å" * 200 + "\n") * 20)
         self.assertIn("ryms inte", receipt["message"])

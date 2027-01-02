@@ -1912,5 +1912,5 @@ som SQL:en verkligen har. 539 angav 535 utan att använda den, och driftflödet 
 det, för ett avklippt råd kan säga motsatsen. Spara det sist i körningen, annars kan en del som faller efter mergen lära ut fel sak.
 
 2027-01-02, gränser i kontroller (idékö 57): räkna ut vad det minsta godkända svaret kräver innan en storleksgräns sätts. Styrelsens rubriker
-tog ensamma 2 400 byte mot ett tak på 1 800, så inget memo enligt rollen kunde godkännas och modellen skrev om samma text åtta gånger.
+tog ensamma 2 400 byte mot ett tak på 1 800, så inget memo enligt rollen kunde godkännas och modellen skrev texten åtta gånger.
 Låt provet läsa kraven ur rolltexten i stället för en påhittad kort rapport.
