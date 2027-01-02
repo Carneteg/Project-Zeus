@@ -1,0 +1,3 @@
+{
+  "driftordning": "Ej i drift. Efter 180. BK-C. Separat grenprov och versionsbundet drift-ja krävs. Kör i transaktion, kontrollera 8/8 i zeus_selftest_boardos och oförändrade rättigheter. Återställ i transaktion med supabase/rollback/528_provbudget.sql. Sha256 migration 5d3e36577c82ecbffc05d7183c239cb34ad6ae8f888be1fce9081446bc9cb13c, återställning 53fb1665fd1750f6f8dfd0832a78ef17fcf72a640c61a915c61fd4ff97ca53cc."
+}

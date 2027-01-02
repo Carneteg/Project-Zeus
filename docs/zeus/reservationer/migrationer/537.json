@@ -1,0 +1,9 @@
+{
+  "pr": 1917,
+  "nummer": 537,
+  "agare": "claude",
+  "gren": "claude/project-thread-kuy9b9",
+  "syfte": "Supportchefen granskar bara svarstexten i det privata supportprovet; koden prövar åtgärden (531).",
+  "status": "i_drift",
+  "lage": "Mergad och i drift via #1917/#1924; version 20270101115638, självtest 4/4."
+}

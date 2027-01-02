@@ -691,12 +691,49 @@ def make_utskick_ops(client, task_id):
             "utskick_skicka": utskick_skicka}
 
 
+def _internal_findings(client, task_id):
+    # Read the completed receipt after writing. A started or unconfirmed step
+    # cannot serve as evidence, including on a resumed run.
+    rows = (client.table("zeus_sidoeffekter").select("nyckel,resultat")
+            .eq("task_id", task_id).eq("typ", "spaning_intern").eq("status", "klar")
+            .execute().data or [])
+    return {r["nyckel"]: r["resultat"]["kandidat"] for r in rows
+            if isinstance(r.get("resultat"), dict) and isinstance(r["resultat"].get("kandidat"), dict)}
+
+
+def _internal_scout(client, task_id, args):
+    # Save a proposal for human review, never a verified lesson or installation.
+    github = args.get("github")
+    github = github if isinstance(github, dict) else {}
+    def field(value):
+        return value.strip() if isinstance(value, str) else ""
+    item = {key: field(args.get(key))[:500] for key in ("titel", "problem", "risker")}
+    item.update({k: field(github.get(k))[:500] for k in ("repo", "licens", "trend")})
+    if not item["titel"] or not item["problem"] or not item["risker"]:
+        return {"success": False, "message": "Intern kandidat kräver titel, problem och risker."}
+    if args.get("github") is not None and not (
+            re.fullmatch(r"https://github[.]com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?", item["repo"])
+            and item["licens"] and item["trend"]):
+        return {"success": False, "message": "Ange repo, licens och trend för intern granskning."}
+    identity = {"ref": (item["repo"] or item["titel"]).rstrip("/").casefold()}
+    key = side_effect_key(task_id, "spaning_intern", identity)
+    receipt = {"success": True, "kandidat": item, "klass": "zeus_formaga",
+               "message": "Kandidat för intern granskning. Ingen affärsidé eller godkänd lärdom."}
+    result = idempotent(client, task_id, "spaning_intern", lambda _: receipt)(identity)
+    if not result.get("success"):
+        return result
+    if _internal_findings(client, task_id).get(key) != item:
+        return {"success": False, "message": "Matchande kvitto saknas. Kontrollera tidigare fynd."}
+    return result
+
+
 def idea_verification_evidence(client, task_id):
     """Compact, authoritative state for resumed scouting-task verification.
 
     The verifier must count durable rows for this exact task, not only tool
     calls that happen to remain in the current attempt's short history.
     """
+    internal = _internal_findings(client, task_id)
     rows = (client.table("zeus_ideer")
             .select("id,titel,status,kort,created_at")
             .eq("bevakning_task_id", task_id)
@@ -729,15 +766,25 @@ def idea_verification_evidence(client, task_id):
     return {
         "source": "zeus_ideer",
         "task_id": task_id,
+        "internal_review_candidates": list(internal.values()),
         "count": len(ideas),
         "ideas": ideas,
     }
 
 
-def make_idea_ops(client, task_id):
+def make_idea_ops(client, task_id, *, github_required=False):
     """{"idea_submit": fn} for a scouting task. The card is checked again by
     zeus_ide_skapa; a refusal is an answer for the agent, not a crash."""
-    return {"idea_submit": idempotent(client, task_id, "idea_submit", _idea_submit_fn(client, task_id))}
+    business = idempotent(client, task_id, "idea_submit", _idea_submit_fn(client, task_id))
+
+    def submit(args):
+        if args.get("anvandning") == "zeus_formaga":
+            if github_required and not isinstance(args.get("github"), dict):
+                return {"success": False, "message": "GitHub-bevakning kräver repo, licens och trend."}
+            return _internal_scout(client, task_id, args)
+        return business(args)
+
+    return {"idea_submit": submit}
 
 
 def _idea_submit_fn(client, task_id):
@@ -2861,6 +2908,28 @@ def rad_utlatande_for_schema(client, schedule_id, now=None):
     )
 
 
+def _check_board_resume(client, task, rad, experts, judges):
+    """Validate retained work on an idea board retry before invoking the model."""
+    workspace = task.get("workspace_id")
+    idea = _rad_one(client, "zeus_ideer", "id", rad["ide_id"], "id,status,workspace_id")
+    if (not workspace or workspace != rad.get("workspace_id") or workspace != idea.get("workspace_id")
+            or idea.get("status") != "analys" or not rad.get("skills")):
+        raise ValueError("Styrelseomtag saknar aktuell idé eller matchande arbetsyta")
+    decisions = (client.table("zeus_ide_bedomningar").select("id")
+                 .eq("rad_id", rad["id"]).limit(1).execute().data)
+    councils = (client.table("zeus_rad").select("id,created_at").eq("ide_id", idea["id"]).execute().data)
+    boards = (client.table("agent_tasks").select("id").eq("rad_id", rad["id"])
+              .eq("rad_roll", "board").execute().data)
+    if (decisions != [] or not councils or not any(c["id"] == rad["id"] for c in councils)
+            or any(c["id"] != rad["id"] and c["created_at"] >= rad["created_at"] for c in councils)
+            or not boards or len(boards) != 1 or boards[0]["id"] != task["id"]):
+        raise ValueError("Styrelseomtag saknar entydigt råd utan beslut")
+    if (len(judges) != 1 or sorted(row["rad_skill"] for row in experts) != sorted(rad["skills"])
+            or any(row.get("workspace_id") != workspace or row.get("status") != "completed"
+                   or not (row.get("result") or "").strip() for row in experts + judges)):
+        raise ValueError("Styrelseomtag saknar komplett expert- eller domarunderlag")
+
+
 def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, agent_options=None):
     """Return (goal, tool_policy) for a validated council task.
 
@@ -2891,14 +2960,22 @@ def prepare_rad_task(client, task, root=None, snapshot=None, utfall=None, *, age
     experts = names = domare = None
     if task.get("rad_roll") in ("domare", "board"):
         experts = (client.table("agent_tasks")
-                   .select("id,rad_skill,status,result,error,created_at")
+                   .select("id,rad_skill,status,result,error,created_at,workspace_id")
                    .eq("rad_id", task["rad_id"]).eq("rad_roll", "expert")
                    .order("created_at").execute()).data or []
         names = {r["id"]: r["namn"] for r in (client.table("zeus_rad_skills")
                  .select("id,namn").execute()).data or []}
     if task.get("rad_roll") == "board":
-        rows = (client.table("agent_tasks").select("id,status,result,error")
+        rows = (client.table("agent_tasks").select("id,status,result,error,workspace_id")
                 .eq("rad_id", task["rad_id"]).eq("rad_roll", "domare").execute()).data or []
+        if not panel and rad.get("ide_id") and task.get("rad_skill") == "the-board":
+            # 472 preserves the previous error class until a new rejection
+            # reclassifies it. Older retries may only have a queue event.
+            retry = task.get("felklass") is not None or (client.table("agent_events")
+                     .select("id").eq("task_id", task["id"]).eq("event_type", "felko_kor_igen")
+                     .limit(1).execute().data != [])
+            if retry:
+                _check_board_resume(client, task, rad, experts, rows)
         domare = rows[0] if rows else None
     lage = rad_lage(snapshot) if rad.get("schedule_id") and snapshot else None
     root = root or Path(__file__).resolve().parent
@@ -4421,6 +4498,8 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
         if (rad_utfall.get("ideanalys") and task.get("rad_roll") in ("expert", "domare", "board")
                 and task.get("budget_sek") is not None):
             extra["compact_role_output"] = True
+            if task.get("rad_roll") == "board" and task.get("rad_skill") == "the-board":
+                extra["idea_board_output"] = True
         if vaxel.underkannanden:
             log_db_event(client, "task_escalated", {"underkannanden": vaxel.underkannanden},
                          task_id=task_id, worker_id=worker_id)
@@ -4603,6 +4682,13 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
             from cloud.github_bevakning import malblock, sokunderlag
             github_scan = sokunderlag()
             run_goal += malblock(github_scan)
+            if "urval" in github_scan and "hinder" not in github_scan:
+                run_goal += (
+                    "Sökningen är redan gjord. Använd github_search.urval för den hämtade sidan. "
+                    "Hämta inte samma URL igen. Avgränsa urvalet, redovisa bortval och läs båda "
+                    "trendsidorna. Spara en separat anteckning per relevant repo med källa, "
+                    "klass, belägg eller lucka och beslut. Ett urval är inte hela träfflistan."
+                )
         try:
             with (lev.inside() if lev else contextlib.nullcontext()):
                 outcome = {"status": "completed", "summary": avstamd} if avstamd is not None else {
@@ -4628,7 +4714,7 @@ def run_task(client, worker_id, task, timeout_seconds, runner=None):
                                if fordelning_underlag and not task.get("rad_id")
                                else make_fordelning_beslut_ops(client, beslut_underlag["bild_id"], beslut_underlag["forslag"]["id"], fordelning_kvitto)
                                if beslut_underlag and not task.get("rad_id")
-                               else make_idea_ops(client, task_id)
+                               else make_idea_ops(client, task_id, github_required="[GITHUB]" in routing_goal)
                                if IDEA_SCOUT_MARKER in routing_goal and task.get("schedule_id")
                                and not task.get("rad_id")
                                else make_utskick_ops(client, task_id)

@@ -35,6 +35,7 @@ rapporten att K1 inte är prövad.
 | K1 (`scripts/publiceringsgrind.py`) | Körs på riktigt mot projektrepot |
 | K1 för sidor som delen skapar | Ingen sida finns att pröva än. Bara avsändaren prövas, mot delens text: förbjuder delen den är det stopp |
 | Ägaruppgifter | Företagsnamn, adress och kontaktväg som en del ska visa men som saknas i ordern och repot |
+| Underlag i ordern | Betallänk eller commit-SHA som ordern säger att den bär men som saknas |
 | Publicering | Filer som `.vercelignore` utesluter, och adresser utan filändelse när `cleanUrls` saknas |
 | Kravtäckning | Krav i produktförslaget som inte finns i någon del. Nivån är slut, men en sådan plan godkänns inte heller automatiskt |
 
@@ -44,6 +45,36 @@ rapporten att K1 inte är prövad.
 | slut | Delen kan byggas, men projektet blir inte klart eller sidan fungerar inte |
 | risk | Har stoppat förut, eller går inte att avgöra i förväg |
 | info | Bör vara känt |
+
+K1-fel som redan finns på sidan är stopp bara för en del som inte får ändra någon sida. Andra delar får en risk, eftersom
+byggaren kan rätta felet.
+
+## Förkontrollen i molnbygget
+
+Sedan steg 3 i lärandeplanen (ägarbeslutet i Zeus-private #66) kör molnbygget samma regler på varje ny byggorder i
+projektvägen, innan någon modell anropas (`cloud/forkontroll.py`). Den **rapporterar bara**: ett stopp eller ett fel i kontrollen ändrar varken
+ordern eller bygget. Kontrollen tar normalt några sekunder, avbryts efter 60 och gör inga modellanrop.
+Den körs i en egen process utan nycklar. Planspärren och kravproven ingår inte, eftersom kedjan redan prövar dem.
+
+Fynden sparas som händelsen `forkontroll` på orderns uppdrag i `agent_events`. Jobbloggen är publik och visar bara antal.
+Jämför dem med hur ordern gick:
+
+```sql
+select o.status, (e.data ->> 'stopp')::int > 0 as stoppfynd, count(*)
+  from agent_events e join zeus_byggorder o on o.id = (e.data ->> 'order')::uuid
+ where e.event_type = 'forkontroll' group by 1, 2;
+```
+
+Att lämna tillbaka en omöjlig order till planeraren, och att föreslå en ny fast kontroll när ett fel upprepas, är inte byggt. Det
+kräver en migration, och först ska rapporten visa att inga godkända ordrar hade stoppats.
+
+## Mätning mot avgjorda ordrar
+
+`scripts/provkor_historik.py` provkör varje gammal order mot repot som det var då ordern skapades. Mätningen 2027-01-01
+stoppade **ingen godkänd order** och fångade ungefär en femtedel av de misslyckade (talen står i byggplanen i
+Zeus-private #66). Före rättningarna samma dag stoppade verktyget även godkända ordrar. Reglerna är justerade efter samma ordrar, så talen visar att reglerna passar
+historiken, inte hur de träffar på nya planer. De flesta misslyckade gäller kodens kvalitet eller drift och går inte att
+se i beställningen.
 
 ## Vad den inte ser
 

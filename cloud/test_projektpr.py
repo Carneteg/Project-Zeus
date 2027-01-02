@@ -159,14 +159,14 @@ class Flodet(unittest.TestCase):
         return 'tok-' + str(len(self.tokens))
 
     def kor(self, svar, gh, granskning=None, db=None, *, familjer=None, granskarens_modell='anthropic/x',
-            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, provning=None, **kw):
+            run_id=123, typad=False, bevis=None, prov=None, granskarfel=None, provning=None, byggkvitto_535=False, **kw):
         db = db or FakeDb()
         granskare = FakeGranskare(granskning or [utlatande()], granskarens_modell, granskarfel)
         byggare = FakeVaxel(svar)
         fabrik = {'koda-liten': byggare, 'granska': granskare}
         res = pp.run_order(order(**kw), db=db, tokens=self.token,
                            vaxel_factory=lambda klass, pv: fabrik[klass], workroot=self.work / 'r',
-                           run_id=run_id, request=gh, sandbox=lambda root, cmd, **k: (0, 'ok'),
+                           run_id=run_id, request=gh, byggkvitto_535=byggkvitto_535, sandbox=lambda root, cmd, **k: (0, 'ok'),
                            run=self.run_git, sleep=lambda s: None, granskarfamiljer=familjer, prov=prov,
                            **({'granskning_typad': True} if typad else {}), **({'bevis': bevis} if bevis else {}), **({'provning': provning} if provning else {}))
         return res, db, granskare
@@ -174,6 +174,18 @@ class Flodet(unittest.TestCase):
     # Ägarbeslutet 2026-12-24: på projektvägen stoppar sakfel mergen, övriga fynd följs upp, och utan granskning ingen merge.
     BYGG = [[tool('write_file', 1, sokvag='index.html', innehall='<h1>Hej</h1>')],
             [journal_anrop(2), tool('klar', 12, sammanfattning='Sidan finns.')]]
+
+    def test_ett_byggkvitto_fore_inlamning_trots_flera_varv_och_granskning(self):
+        db = FakeDb()
+        db.kontext['brief'] = {'produkt': 'Privat produkt'}
+        self.kor(self.BYGG, FakeGitHub(), db=db, run_id=456, byggkvitto_535=True)
+        namn = db.namn(utan=())
+        self.assertIn('zeus_byggkvitto_535', pp.RPC)
+        self.assertEqual(namn.count('zeus_byggkvitto_535'), 1)
+        i = namn.index('zeus_byggkvitto_535')
+        self.assertLess(i, namn.index('zeus_byggorder_inlamnad'))
+        self.assertEqual(db.rpcs[i][1]['p_run'], 456)
+        self.assertEqual(db.rpcs[i][1]['p_order'], order()['order_id'])
 
     def test_github_som_inte_svarar_vid_publiceringen_kors_inte_om(self):
         """Då är bygget redan betalt; en omkörning skulle bygga allt en gång till."""
@@ -378,7 +390,7 @@ class Flodet(unittest.TestCase):
                 self.assertEqual(historik['kravprov_kostnad_sek'], 2.0)
                 self.assertGreaterEqual(dict(db.rpcs)['zeus_byggorder_inlamnad']['p_kostnad_sek'], 2.0)
                 fraga = granskare.anrop[0]
-                self.assertIn('`tests/krav/K1.krav.mjs` skrevs om av Zeus efter bygget', fraga['system'])
+                self.assertIn('`tests/krav/K1.krav.mjs` skrevs om av Zeus, eftersom', fraga['system'])
                 self.assertIn('Lita inte på den bedömningen', fraga['system'])
                 self.assertIn('provet kräver ett utropstecken', fraga['messages'][0]['content'])
                 self.assertIn("includes('Hej'))", fraga['messages'][0]['content'])  # det som mergas är det nya provet
@@ -433,6 +445,28 @@ class Flodet(unittest.TestCase):
         self.assertEqual((res['ok'], len(self.merges(gh))), (True, 1))
         self.assertEqual(db.namn().count('zeus_granskning_uppfoljning_508'), 2)
         self.assertIn('kunde inte läggas', res['text'])
+
+    def test_forkontrollen_rapporterar_men_stoppar_inte(self):
+        class Db(FakeDb):
+            fynd = None
+
+            def egna_erbjudanden(self, projekt):
+                return {}
+
+            def rpc(self, name, args):
+                return {} if name == 'zeus_publiceringskrav_466' else super().rpc(name, args)
+
+            def forkontroll_underlag(self, order_id):
+                return {'plan_id': 'p', 'del_nr': 1, 'titel': 'Del', 'mal': 'Skriv filen.', 'sokvagar': ['index.html'],
+                        'klart_nar': ['filen anger en 40-teckens commit-SHA'], 'klara': [], 'delar': [{'nr': 1}]}
+
+            def forkontroll_spara(self, task_id, data):
+                self.fynd = (len(self.uppdrag), data)
+        fynd = [{'niva': 'stopp', 'delar': [1], 'grind': 'underlag', 'text': 'x'}]
+        with mock.patch.object(pp.fk, 'kor', lambda _: fynd):
+            res, db, _ = self.typat(FakeGitHub(), [utlatande()], db=Db())
+        self.assertTrue(res['ok'])
+        self.assertEqual((db.fynd[0], db.fynd[1]['stopp']), (0, 1))
 
     def test_annan_modell_provas_nar_den_forsta_inte_kan_granska(self):
         flagga = 'växeln HTTP 409 internt_fel: openai/gpt-6.1-sol: governance_escalation: ' + self.FLAGGA_41F7

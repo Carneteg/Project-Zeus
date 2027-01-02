@@ -1,0 +1,16 @@
+{
+  "pr": null,
+  "id": "codex-rad-1229",
+  "vad": "Rymligare verktygssvar för budgeterad idéstyrelse",
+  "kedjesteg": "undantag (pengar, rött i drift)",
+  "byggare": "codex",
+  "granskare": "Fristående OpenAI-underagent på exakt head. Separat beslut om merge.",
+  "reserv": "claude",
+  "status": "pågår",
+  "skrivomrade": "desktop_agent_v1_2.py, worker_v1_2.py, tests/test_vaxel_klient.py, tests/test_g0_board_truncated_tool_response.py, docs/zeus/reservationer/uppdrag/codex-rad-1229.json, docs/zeus/overlamning/codex-rad-1229.md",
+  "klart": "Avgränsade regressioner gröna och oberoende granskning.",
+  "beroenden": [],
+  "kraver_tobias": "Separat versionsbundet drift-ja enligt DRIFT.md; inga betalda resurser utan gällande mandat.",
+  "lage": "Förslag. Ingen drift.",
+  "gren": "codex/rad-1229"
+}

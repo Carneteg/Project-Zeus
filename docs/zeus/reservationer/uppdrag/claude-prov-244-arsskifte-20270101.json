@@ -1,0 +1,16 @@
+{
+  "id": "claude-prov-244-arsskifte-20270101",
+  "vad": "Databaskedjans prov för 244 och 285 fungerar även efter Gemini-prisets datumskifte 2027-01-01.",
+  "kedjesteg": "Drift (CI): kedjan är röd för alla databas-PR sedan 2027-01-01",
+  "byggare": "claude",
+  "granskare": "fristående granskare på exakt head",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "tests/db/openai_aistudio_244.sql, tests/db/budgetfixtur_populationer_285.sql, docs/LESSONS-LOGG.md, docs/zeus/reservationer/uppdrag/claude-prov-244-arsskifte-20270101.json (ny)",
+  "klart": "Alla mutationer i proven fångas igen och hela databaskedjan är grön på PR:en.",
+  "beroenden": [],
+  "kraver_tobias": "Nej. Bara ett prov, ingen migration och ingen drift.",
+  "lage": "Felet är återskapat och rättat i lokal Postgres 16. Codex hittade orsaken (#1243 8271688073). Hela kedjan återstår.",
+  "gren": "claude/project-thread-s3sn5w",
+  "pr": 1919
+}

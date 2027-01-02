@@ -124,6 +124,86 @@
       "antal": {
         "zeus_selftest_sandlada_492": 4
       }
+    },
+    "522": {
+      "sql_sha256": "173620e9c46dc911ed1476dd85b6dc6e0e7abc3b5acca0e72dfe85c78ad15ba0",
+      "kraver": [
+        "488",
+        "490",
+        "526"
+      ],
+      "testfil": "scripts/driftpaket/budgetvakt_522.sql",
+      "test_sha256": "206f3402b49a7d8d9ca90cb2928a7cd2e319a580571097a7cb243858c4e4d26f",
+      "sjalvtester": [
+        "zeus_selftest_budgetvakt_522"
+      ],
+      "antal": {
+        "zeus_selftest_budgetvakt_522": 4
+      }
+    },
+    "528": {
+      "sql_sha256": "5d3e36577c82ecbffc05d7183c239cb34ad6ae8f888be1fce9081446bc9cb13c",
+      "kraver": [
+        "146",
+        "180"
+      ],
+      "testfil": "scripts/driftpaket/provbudget_528.sql",
+      "test_sha256": "65d3c682cf97dc8c73460de60c8eb93414aab2ce1b83f9bd0ba24e4268e6ff43",
+      "sjalvtester": [
+        "zeus_selftest_provbudget_528"
+      ],
+      "antal": {
+        "zeus_selftest_provbudget_528": 3
+      }
+    },
+    "529": {
+      "sql_sha256": "2d02af59ca14b15fc9f240967aba83d6d139934a96533f4dc3732ef51e315568",
+      "kraver": [
+        "091",
+        "210",
+        "341",
+        "343",
+        "375",
+        "376",
+        "526"
+      ],
+      "testfil": "scripts/driftpaket/utfallsvakt_529.sql",
+      "test_sha256": "cf59a7a374dd303f804fa59068af1ec812eca6aa0c84b541ca0ffb271dd4cdb6",
+      "sjalvtester": [
+        "zeus_selftest_utfallsvakt_529"
+      ],
+      "antal": {
+        "zeus_selftest_utfallsvakt_529": 3
+      }
+    },
+    "536": {
+      "sql_sha256": "1b38afd0611311476e7c8ea4a28facc5dec4019e593b99a64345f80799523956",
+      "kraver": [
+        "531"
+      ],
+      "testfil": "scripts/driftpaket/supportprov_536.sql",
+      "test_sha256": "dba12d301734f28d5821565ee82d6a1fe19e043482f4839de49ca391decbc3da",
+      "sjalvtester": [
+        "zeus_selftest_supportprov_godkannande_536"
+      ],
+      "antal": {
+        "zeus_selftest_supportprov_godkannande_536": 4
+      }
+    },
+    "537": {
+      "sql_sha256": "7b792fba94972260193ea78c4fce3e92e2f6c9ef2531c307a8039da276facb85",
+      "kraver": [
+        "531",
+        "536"
+      ],
+      "testfil": "scripts/driftpaket/supportprov_537.sql",
+      "test_sha256": "d5676faee9ea778c447ffad5f3a60cd4c0fced588962fd66c9eb764bb8783d9f",
+      "sjalvtester": [
+        "zeus_selftest_supportprov_svarstext_537"
+      ],
+      "antal": {
+        "zeus_selftest_supportprov_svarstext_537": 4
+      }
     }
   }
 }

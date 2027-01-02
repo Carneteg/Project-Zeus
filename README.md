@@ -66,6 +66,11 @@ kopieras till ett annat projekts repo.
 
 ## Köra
 
+Byggkvittot är avstängt som standard. Först efter installation av 535 kan projektbygget
+aktivera det med `ZEUS_BYGGKVITTO_535=1` i körmiljön. Efter byggarens första svar
+med innehåll kan kvittot visa vilka planeringsråd som nådde ordermålet
+ordagrant. Ett uteblivet kvitto betyder att överföringen är okänd.
+
 Zeus kör i molnet sedan 2026-10-28 (migration 172): svepet i databasen begär en
 GitHub Actions-körning (`zeus-cloud-run.yml`) för nästa uppdrag, och körningen
 använder alltid koden på `main`. Ingen dator behöver vara på. PC-workerns

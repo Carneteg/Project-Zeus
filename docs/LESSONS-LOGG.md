@@ -1825,3 +1825,51 @@ Fem migrationer (497–501) gick från ja till drift samma kväll. Det här fast
 - 2026-12-30 (#1899): när ett jobb delas i fler matrisdelar behöver fyra ställen följa med: matrisen, `DELAR` i beviset, villkoret
   för steg som bara ska köras en gång (391) och texterna som nämner antalet. Pröva oberoendet genom att köra varje prov ensamt
   i ett nytt kluster innan delningen, och räkna proven i jobbens loggar efteråt.
+
+2027-01-01, prov 244 och årsskiftet (Claude, orsaken hittad av Codex i #1243): mutationsprov E tömde bara
+`zeus_model_prices`, men självtestet läser dagens pris, och från 2027-01-01 kommer det ur `zeus_model_price_schedule`.
+Mutationen blev utan verkan och kedjan röd för alla databasändringar. Ett mutationsprov ska först visa att mutationen ändrade det
+värde självtestet läser. Samma prisbyte gjorde `old_gemini` i 285 grön: det gamla felet syns bara med det gamla priset,
+så den uppställningen låser priset. Kedjan har fler datumfällor: `zeus_selftest_moln_kokopplad` blir falskt röd första dryga
+timmen varje svensk månad, eftersom den lägger körningar upp till 61 minuter bakåt.
+
+2027-01-01, formatkrav och verifieraren: två rätta supportsvar underkändes med att JSON-blocket saknades, fast det fanns.
+Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Kod avgör det som kod kan avgöra: är formatet fel
+faller svaret utan modellanrop, och är det rätt får modellen uppdraget och svaret utan formatkravet. Ett kvitto till modellen
+räcker inte, eftersom den då fortfarande har sista ordet. Lägg aldrig text ur svaret i det betrodda underlaget.
+
+2027-01-01, Pants privata supportprov (531, 536, 537): ett godkännande som bara står i uppdragstexten godtas aldrig pålitligt av
+en granskande modell, och ska inte göra det. Starkare text (536) ändrade inget. Skilj på vad koden kan pröva själv (åtgärden) och
+vad modellen ska bedöma (svarstexten). Även därefter föll två av fem likadana ärenden på en AI-flagga, medan tre gick igenom. Är
+fallet förutsägbart och frågan alltid densamma ska produktens egen kod lösa det, och AI bara ta avvikelserna. Starta inte fler
+likadana prov förrän det första har klarat alla steg. Ett avbrutet uppdrag är inte en avslutad granskning: räkna bara `completed`
+och `failed`.
+
+2027-01-01, prov av om lärdomar hjälper (#1926): första provet kunde inte visa något, eftersom modellen klarade alla uppgifter
+utan lärdom. Kör ett litet förprov utan lärdom innan uppgifterna låses, med andra uppgifter än provets. Förproven visade
+också var minnet gör nytta: `gpt-6.1-sol` gjorde sällan allmänna fel i små uppgifter (4 av 36), men nästan alltid fel som beror på en
+egenhet i projektets data som ordern inte nämner (20 av 20). Spara därför projektets egenheter före allmänna råd.
+Ett prov som kör byggarens kod måste prövas även som vanlig användare: GitHubs maskiner nekade isoleringen som gick lokalt.
+En ny `.sql`-fil var som helst i repot kräver databaskedjan, även om den bara används i ett prov.
+2027-01-01, ett nytt steg före ägaren (540): lägg väntan i en egen tabell i stället för en ny status. En ny status i
+zeus_produktforslag hade rört varje ställe som läser status forslag. Med en egen tabell räckte det att byta notisen och vyn,
+och ett steg som står still kan inte dölja förslaget, eftersom vyn själv slutar dölja det när tiden gått ut. En sida som läser
+en tabell med namngivna kolumner slutar fungera mellan deploy och migration när kolumnerna är nya: läs alla kolumner där.
+
+2027-01-01, låst kravprov som delen inte kan göra grönt (Pants plan 15 del 2): provet kom från en tidigare del och krävde ordet
+"godkänt" i ett dokument utanför delens filer. Delen byggdes klart för 35 kr innan byggaren stoppade ordern för det. Omprövningen
+efter bygget fanns redan, men nås aldrig om byggaren stoppar i stället för att anropa klar. Pröva därför före bygget det som bygget
+inte kan påverka. Provkörningen av planen sa "K1 inte kört", och det lästes som en upplysning: kör repots låsta prov mot main innan
+en plan får ja, ett rött prov som bara läser filer utanför delen är ett stopp i väntan. En domare som får flytta provet fritt citerar
+gärna kodrader som delen sedan skriver om; säg vilka filer den inte får citera. Pröva instruktionen med den riktiga modellen på det
+verkliga fallet, flera gånger, innan den enda omstarten används.
+
+2027-01-01, ett krav på bevis som delen inte kunde ta fram (Pants plan 15 del 2, försök 2): ordern krävde prov mot ett riktigt
+DOM-träd, men paketlistan låg utanför delens filer. Byggaren skrev en egen DOM-modell och granskaren underkände den med rätta.
+Sänk då inte kravet och mjuka inte upp granskaren. Låt Zeus lägga in verktyget före bygget, som databasgrunden. Visa att beviset går
+att ta fram innan nästa betalda försök: samma sju prov kördes med jsdom mot den underkända koden och var gröna. Kontrollera också
+alltid i planen att varje klart-när går att bevisa med filerna som delen får ändra.
+
+2027-01-01, fynd ur molnbygget utan migration: en rapport som bara ska läsas kan sparas som en rad i `agent_events` med
+molnbyggets befintliga nyckel. Det kräver ingen databaskedja. Spara aldrig fynden i jobbloggen, som är publik. Läs ordern ur
+`zeus_byggorder`, inte ur `order['mal']`: där ligger också tidigare försök, och de ger falska stopp.

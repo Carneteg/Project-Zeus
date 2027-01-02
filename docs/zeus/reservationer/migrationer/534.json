@@ -4,5 +4,6 @@
   "agare": "codex",
   "gren": "codex/ideko-52-omplanering-534",
   "syfte": "Idékö 52 (#1540), bevara råd vid omplanering av stoppad del.",
-  "status": "reserverad"
+  "status": "i_drift",
+  "lage": "Mergad och i drift via #1903/#1909; version 20261231082427, självtest 6/6."
 }
