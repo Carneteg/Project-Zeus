@@ -1637,6 +1637,13 @@
       "kalla": "Tobias i projektchatten 2027-01-01 16:45 svensk tid. Meddelandet gäller bygget och är inget drift-ja. Beslutet om 540 och bindningen till filerna ger Tobias genom att själv merga den här posten. 540 låter projektledaren svara på förslagspanelens fynd innan produktförslaget når ägaren (docs/zeus/FORSLAGSPANEL.md steg 4). Funktionen är avstängd efter installationen (forslagspanel.aktiv=false) och påslaget är ett eget ja. C-listad: ny läspolicy för ägaren, och zeus_produktforslag_skapa_431 och vyn zeus_beslutsko byts med md5-kontroll. Inga rader ändras eller tas bort. PR #1928, head 0e0dc2d4c488da115017c269f7c33236bb20b6df, squash-merge cace3287f8f821e158a0622a240d2e35c8b5b7f3, fristående GODKÄNN 8287572725 på exakt head, grön obligatorisk CI med databaskedjan (körning 53178044496). Avgränsat till filerna med nedanstående SHA-256; ändras de gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "5f94cd6b22ded5cb73c152ad1b9fc3f428600c0887d9d52ca7d6ef87b2ff7fec",
       "rollback_sha256": "21392f8e381017d1a2b894349ec75bcfb62200b53c42f46021d92cdc7b86c806"
+    },
+    "541": {
+      "datum": "2027-01-02",
+      "citat": "Ja, kod och instruktion",
+      "kalla": "Tobias svar på beslutskortet i projekttråden 2027-01-02 07:06 svensk tid, på frågan om även kvalitetskontrollens instruktion ska ändras i databasen. Hela meningen som läggs till stod på kortet. Kortet nämner inte SQL-filens sha256. Bindningen till filerna ger Tobias genom att själv merga den här posten. 541 byter en instruktionstext (zeus_qa_rollpaket_415) med md5-kontroll före och efter och lägger till ett självtest. Inga rader, tabeller, rättigheter eller inställningar ändras. PR #1937, head bc06552e10449dbe536222f717ab972aa958cd1b, squash-merge 7c1d89a6261d293fd777d802944f8c05af2534d0, fristående GODKÄNN 8302049983 på exakt head, grön obligatorisk CI med databaskedjan. Avgränsat till filerna med nedanstående SHA-256; ändras de gäller posten inte. Posten påstår ingen genomförd installation.",
+      "sql_sha256": "8df6fae7dc91f93810185a963d7872537a8942bb5fe92339c9f84f70ba12a192",
+      "rollback_sha256": "d583d0dda936e0ec73c6ec1924597af7954bbf15609f77d5fa8b688e5a847195"
     }
   },
   "readback_environment_audit": {
