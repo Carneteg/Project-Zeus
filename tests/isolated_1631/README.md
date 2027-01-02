@@ -23,4 +23,15 @@ Endast run.py ska köras. Den skapar ett tillfälligt kluster med privat Unix-so
 
 Provbindningen är en separat betrodd syntetisk indata per order och uppdrag före svaret. Den fryser order, provkrav, kvitto, publicerad SHA och radobservationer. Den simulerar uppgifter som nuvarande kvitto ensamt inte styrker, bland annat uppmätt sökväg, utförda steg, reproducerbart produktfel, granskad provfil och Git-träd. Saknad versionsbindning nekar bedömningen. Ett okänt mätresultat tillåter enbart redovisat bortfall för den raden.
 
-Plan, order, kvitto och uppgift är lokala tabellprojektioner. Provkravsinsamling, rolltransport, ärenden, loggning och behörighetskontext har stubbar. Inga verkliga modell-, Git-, webbläsar- eller leveransanrop ingår. Provet täcker inte övriga migrationer, samtidiga nya försök, externa behörigheter, produktionsinstallation eller en verklig kundorder. En framtida inkoppling behöver betrodd insamling av provbindningen och separat granskning av hela kedjan inklusive 415/423:s ordinarie självprov.
+Plan och order skapas ur 185, leveranskvitto ur 376. run.py läser även tabelländringarna ur 187, 207, 209, 230, 250, 327, 383, 418 och 466. Bygguppdraget är en lokal projektion av agent_tasks med kravversion och kravhash ur 143. Båda jämförs med provbindningen via orderns task_id och projekt vid läsning och skrivning. last_commit är den main-version bygget läste före start. Den skiljer sig i provet från både granskat head och merge. Adressen är en fiktiv sträng som följer 376:s format och aldrig anropas.
+
+Ett uppmätt värde som strider mot radbindningen ger ett nekat svar med radens konflikt. Detta gäller även om QA försöker redovisa bortfall. En utebliven webbläsare eller en prisnolla utan styrkt räkning kan fortfarande ge okänt. Gränsen för 415 prövas vid 16 000 och 16 001 tecken.
+
+Övriga tabeller är lokala projektioner. Tabellernas fullständiga triggerkedja ingår inte. Exempelvis simuleras ett utbytt kvitto direkt i en återställd transaktion utan 376:s ändringsspärr. Provkravsinsamling, rolltransport, ärenden, loggning och behörighetskontext har stubbar. Inga verkliga modell-, Git-, webbläsar- eller leveransanrop ingår. Provet täcker inte övriga migrationer, samtidiga nya försök, externa behörigheter, produktionsinstallation eller en verklig kundorder. En framtida inkoppling behöver betrodd insamling av provbindningen och separat granskning av hela kedjan inklusive 415/423:s ordinarie självprov.
+
+
+## Klarkrav före verklig inkoppling
+
+1. Zeus måste först kunna samla in och frysa betrodd provbindning före QA, oberoende av modellens svar. I dag saknas den insamlingen. Utan bindning nekas även ett ärligt ofullstandigt. Två nekade försök för samma kvitto leder till ett ärende.
+2. Besluta och prova en särskild hantering av äldre kvitton utan bindning innan grinden aktiveras. Bevara historiken och tillskriv aldrig äldre kvitton bevis som saknas.
+3. Begränsa frysningen till de fält som identifierar leveransen och dess bevis. I denna isolerade kandidat jämförs ännu hela ordern och kvittot via to_jsonb. Även en titeländring kan därför göra underlaget obundet. Prova före inkoppling att redaktionella ändringar tillåts medan utbytt leverans, ändrade krav och fel version stoppas.

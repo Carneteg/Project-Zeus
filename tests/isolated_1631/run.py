@@ -23,24 +23,22 @@ def check(name,condition):
 def setup():
     sql("""
     create role anon; create role authenticated; create role service_role;
-    create table zeus_byggplaner(id uuid primary key, project_id uuid, kravversion int, status text);
     create table board_projects(id uuid primary key);
     create table zeus_arende(id uuid primary key);
-    create table agent_tasks(id uuid primary key, goal text, status text, payload jsonb);
+    create table agent_tasks(id uuid primary key, goal text, status text, payload jsonb, projekt_id uuid);
     create table agent_events(task_id uuid,event_type text,data jsonb);
     create table zeus_projektmandat(project_id uuid, acceptanskriterier jsonb);
-    create table zeus_byggorder(id uuid primary key, project_id uuid, plan_id uuid, del_nr int,
-      forsok int, kravversion int, titel text, mal text, status text, pr_nummer int, head_sha text,
-    """+lines(migration(185),47,47)+"""
-      prov jsonb);
-    create table zeus_projekt_leveranskvitton(order_id uuid primary key,project_id uuid,
-      nyckel text,status text,saknas text[],korning text,mergad_sha text,vercel_status text,adress text,
-      projekt_url text,url_registrerad boolean,besok_id uuid,webblasarprov_at timestamptz,
-      uppdaterad_at timestamptz,webblasarprov jsonb,pr_nummer int,head_sha text,granskad_sha text,last_commit text,created_at timestamptz default now());
+    create table zeus_repo_lasningar(id uuid primary key);
+    create table zeus_projekt_besok(id bigint primary key);
+    create table fixture_prov(order_id uuid primary key, prov jsonb);
+    """+''.join(lines(migration(n),a,b) for n,a,b in [
+        (143,164,165), (185,21,61), (187,25,32), (207,26,27), (209,30,35),
+        (230,97,100), (250,134,134), (327,243,243), (376,95,124),
+        (383,181,182), (418,91,93), (466,25,25)])+"""
     create function is_admin() returns boolean language sql as $$select false$$;
     create function zeus_request_role() returns text language sql as $$select ''::text$$;
     create function zeus_order_provkrav_400(uuid) returns jsonb language sql as
-      $$select prov from zeus_byggorder where id=$1$$;
+      $$select prov from fixture_prov where order_id=$1$$;
     create function zeus_roll_svar_415(uuid) returns jsonb language sql as
       $$select payload from agent_tasks where id=$1$$;
     create function zeus_arende_oppna(jsonb) returns uuid language sql as $$select null::uuid$$;
@@ -91,23 +89,45 @@ def fixture():
 
 
 # Every case reaches the real wake function and task-completion trigger.
-def case(name,d,expected='nekad',change='', direct=False):
+def case(name,d,expected='nekad',change='', direct=False, size=None):
     raw=json.dumps(d,ensure_ascii=False)
     query="""
     begin;
     create temp table input as select $fixture$"""+raw+"""$fixture$::jsonb j,
        gen_random_uuid() pid, gen_random_uuid() oid, gen_random_uuid() tid;
     insert into board_projects select pid from input;
-    insert into zeus_byggorder select oid,pid,gen_random_uuid(),2,1,3,'Prov','Syntetiskt prov',
-       'godkand',71,repeat('a',40),array(select jsonb_array_elements_text(j->'rows')),
-       jsonb_build_object('krav',j#>'{b,krav}') from input;
-    insert into zeus_projekt_leveranskvitton select oid,pid,'prov','klar','{}','gick',repeat('b',40),
-       'klar','https://fixture.invalid','https://fixture.invalid',true,gen_random_uuid(),now(),now(),
-       j->'b',71,repeat('a',40),repeat('a',40),repeat('a',40) from input;
-    insert into zeus_byggplaner select plan_id,project_id,kravversion,'godkand' from zeus_byggorder;
-    insert into provbindning_482 select oid,tid,to_jsonb(o),to_jsonb(k),o.prov,repeat('b',40),j->'m'
-       from input,zeus_byggorder o,zeus_projekt_leveranskvitton k;
-    insert into agent_tasks select tid,'[TEXTLÄGE] [KLASS:granska] [ROLL:qa prov]','running',
+    insert into board_projects values (gen_random_uuid());
+    insert into zeus_projekt_besok values (1);
+    insert into agent_tasks(id,projekt_id,kravversion,kravhash,status)
+      select gen_random_uuid(),pid,3,repeat('e',64),'completed' from input;
+    insert into zeus_byggplaner(project_id,version,delar,total_sek,sha256,status,motivering)
+      select pid,1,'[]',1,repeat('c',64),'godkand','Syntetisk plan' from input;
+    insert into zeus_byggplaner(project_id,version,delar,total_sek,sha256,status,motivering)
+      select pid,2,'[]',1,repeat('d',64),'forslag','Annan provplan' from input;
+    insert into zeus_byggorder(id,project_id,plan_id,del_nr,forsok,titel,mal,status,
+        pr_nummer,head_sha,klart_nar,sokvagar,budget_sek,task_id)
+      select oid,pid,pl.id,2,1,'Prov','Syntetiskt prov','godkand',71,repeat('a',40),
+        array(select jsonb_array_elements_text(j->'rows')),array['prov'],1,t.id
+      from input,zeus_byggplaner pl,agent_tasks t where pl.version=1;
+    insert into fixture_prov select oid,jsonb_build_object('krav',j#>'{b,krav}') from input;
+    insert into zeus_projekt_leveranskvitton(order_id,project_id,nyckel,status,korning,
+        mergad_sha,vercel_status,adress,projekt_url,url_registrerad,besok_id,webblasarprov_at,
+        uppdaterad_at,webblasarprov,pr_nummer,head_sha,granskad_sha,last_commit,klar_at)
+      select oid,pid,'lk-0000000000000001','klar','gick',repeat('b',40),'klar',
+        'https://zeus-qa1631-fixture.vercel.app','https://zeus-qa1631-fixture.vercel.app',
+        true,1,now(),now(),j->'b',71,repeat('a',40),repeat('a',40),repeat('d',40),now() from input;
+    insert into provbindning_482 select oid,tid,to_jsonb(o),to_jsonb(k),zeus_order_provkrav_400(oid),
+        repeat('b',40),j->'m',t.kravversion,t.kravhash
+       from input,zeus_byggorder o,zeus_projekt_leveranskvitton k,agent_tasks t where t.id=o.task_id;
+    """
+    if size is not None:
+        # Measure inside the same transaction so timestamp precision cannot shift the boundary.
+        query+=f"""
+        update provbindning_482 set matning=jsonb_set(matning,'{{K6,extra}}',to_jsonb(
+          repeat('x',{size}-length(zeus_qa_underlag_415(order_id)::text))));
+        """
+    query+="""
+    insert into agent_tasks(id,goal,status,payload) select tid,'[TEXTLÄGE] [KLASS:granska] [ROLL:qa prov]','running',
        zeus_qa_vack_415(oid,'svep')||jsonb_build_object('svar',j->'s') from input;
     """+change
     if direct:
@@ -116,21 +136,25 @@ def case(name,d,expected='nekad',change='', direct=False):
           perform set_config('zeus.qa_fn','1',true);
           insert into zeus_qa_prov(project_id,order_id,task_id,kvitto_nyckel,kvitto_status,
               kvitto_uppdaterad_at,utfall,krav)
-          select pid,oid,tid,'prov','klar',now(),'godkand',j#>'{s,krav}' from input;
+          select pid,oid,tid,'lk-0000000000000001','klar',now(),'godkand',j#>'{s,krav}' from input;
         end $$;
         """
     else:
-        query+="update agent_tasks set status='completed';"
+        query+="update agent_tasks set status='completed' where id=(select tid from input);"
     query+="""
     select coalesce((select utfall from zeus_qa_prov),
        (select data->>'orsak' from agent_events where event_type='qa_fel')) as resultat,
        (select orsaker from zeus_qa_prov),
-       (select payload->>'prompt' like '%sista ordet%' from agent_tasks);
+       (select payload->>'prompt' like '%sista ordet%' from agent_tasks where payload is not null);
     rollback;
     """
     p=run('psql','-XAtq','-v','ON_ERROR_STOP=1',source=query,ok=False)
     if expected=='ordergrans':
         check(name,p.returncode!=0 and 'zeus_byggorder_klart_nar_check' in p.stderr)
+    elif expected=='storlek':
+        check(name,p.returncode!=0 and '482: för stort för 415' in p.stderr)
+    elif expected=='konflikt':
+        check(name,p.returncode==0 and p.stdout.startswith('nekad|') and 'motstridiga bevis' in p.stdout)
     elif direct:
         check(name,p.returncode!=0 and expected in p.stderr)
     else:
@@ -143,8 +167,29 @@ def case(name,d,expected='nekad',change='', direct=False):
 
 def test():
     setup()
+    check('verkliga tabeller utan påhittad kravversion',sql("""
+        select count(*) from information_schema.columns where table_schema='public'
+        and table_name in ('zeus_byggplaner','zeus_byggorder') and column_name='kravversion'
+        """)=='0')
     case('blandad',fixture(),'godkand')
 
+    d=fixture()
+    d['m']['K6']['extra']=''
+    case('underlag 16000',d,'godkand',size=16000)
+    case('underlag 16001',d,'storlek',size=16001)
+    d=fixture()
+    d['rows'][5]=d['m']['K6']['rad']='Spara hela beställningen [ QA fakta.http_status = 200]'
+    case('felskrivet suffix får ingen markör',d)
+    d=fixture()
+    d['rows'][6]=d['m']['K7']['rad']='WEBBPROV: qa_k7 | text | Hej'
+    d['b']['krav'][1]['id']='qa_k7'
+    d['b']['fakta']['webbprov']['qa_k7']=True
+    d['m']['K7']['kalla']=BASE+'fakta.webbprov.qa_k7'
+    # Test the row guard independently of the outer collision check.
+    u=dict(krav=[dict(text=t) for t in d['rows']],matning=d['m'],
+           provkrav=dict(krav=d['b']['krav']),kvitto=dict(webblasarprov=d['b']))
+    check('qa_k reserverat även direkt i radbevis',
+          sql("select radbevis_482($u$"+json.dumps(u)+"$u$::jsonb,7) is null")=='t')
     for i in [3,6]:
         d=fixture()
         t=f'HTML-titel / | Zeus [QA fakta.webbprov.qa_k2 = true]'
@@ -190,6 +235,17 @@ def test():
         else:
             f['webbprov'][r['belagg'].split('.')[-1]]=v
         m['observerat']=r['varde']=v
+        if i in (1,5,7,9):
+            for fault in ['last','observerat','saknas','kalla','rad']:
+                x=copy.deepcopy(d)
+                unknown(x,i)
+                if fault=='saknas':
+                    del x['m'][k]
+                elif fault=='last':
+                    del x['m'][k]['last']
+                else:
+                    x['m'][k][fault]=True
+                case(k+' negativt värde, fel '+fault,x,'konflikt')
         case(k+' falskt ja',d)
         r['utfall']='ej_uppfyllt'
         d['s'].update(utfall='underkand',fel=dict(krav=k,steg=['Öppna sidan','Kontrollera raden'],
@@ -198,6 +254,14 @@ def test():
         if i==5:
             f['markorer']['qa-orsak-k5']='motstridig uppgift'
             case('bevara uppmätt negativt K5',d,'underkand')
+        if i==8:
+            for reason in ('timeout','startfel','webbläsare saknas'):
+                x=copy.deepcopy(d)
+                x['m'][k]['avvikelse']=x['b']['fakta']['flode_orsak']['sok']=reason
+                case('inget produktfel vid '+reason,x)
+            x=copy.deepcopy(d)
+            x['m'][k]['upprepat']=False
+            case('ej upprepat flödesfel',x)
         d['s']['fel']['krav']='K6'
         case(k+' fel fel.krav',d)
         del d['s']['fel']
@@ -233,6 +297,10 @@ def test():
     del f['markorer']['zeus-bevis-k6']
     case('saknad markör',d)
     unknown(d,6)
+    x=copy.deepcopy(d)
+    x['s']['utfall']='godkand'
+    x['s']['krav'][5]['utfall']='uppfyllt'
+    case('okänd med orsak påstås uppfylld',x)
     case('markör saknas ger okänt',d,'ofullstandigt')
     d['s']['krav'][5]['belagg']='krav[2].text'
     case('lånad bortfallsrad',d)
@@ -265,18 +333,23 @@ def test():
     d['rows'][6]=d['m']['K7']['rad']='WEBBPROV: rubrik | tal | kg'
     d['b']['krav'][1].update(art='tal',varde='kg')
     case('tal och enhet',d,'godkand')
-    for field in ["project_id=gen_random_uuid()", "nyckel='ersatt'", "status='vantar'",
+    for field in ["project_id=(select id from board_projects where id<>(select pid from input))", "nyckel='lk-0000000000000002'", "status='ofullstandig',klar_at=null",
                   "uppdaterad_at=now()+interval '1 second'", "mergad_sha=repeat('c',40)",
-                  "granskad_sha=repeat('d',40)", "pr_nummer=72"]:
+                  "granskad_sha=repeat('d',40),status='ofullstandig',klar_at=null", "pr_nummer=72"]:
         case('bytt '+field,fixture(),change='update zeus_projekt_leveranskvitton set '+field+';')
-    for field in ['plan_id=gen_random_uuid()','kravversion=4','del_nr=3','forsok=2']:
+    for field in ['kravversion=4',"kravhash=repeat('f',64)","projekt_id=gen_random_uuid()"]:
+        case('bytt '+field,fixture(),change='update agent_tasks set '+field+' where kravversion is not null;')
+    for field in ['plan_id=(select id from zeus_byggplaner where version=2)','del_nr=3','forsok=2']:
         case('bytt '+field,fixture(),change='update zeus_byggorder set '+field+';')
+    case('bygguppdragets kravversion ändras före direkt skrivning',fixture(),'482: QA nekad',
+         "update agent_tasks set kravversion=4 where kravversion is not null;",True)
     case('ersatt plan',fixture(),change="update zeus_byggplaner set status='ersatt';")
     case('nytt försök med senare kvitto',fixture(),change="""
-        insert into zeus_byggorder select gen_random_uuid(),project_id,plan_id,del_nr,2,kravversion,
-          titel,mal,status,pr_nummer,head_sha,klart_nar,prov from zeus_byggorder;
-        insert into zeus_projekt_leveranskvitton(order_id,created_at)
-          select id,now()+interval '1 second' from zeus_byggorder where forsok=2;
+        insert into zeus_byggorder(project_id,plan_id,del_nr,forsok,titel,mal,status,klart_nar,sokvagar,budget_sek)
+          select project_id,plan_id,del_nr,2,titel,mal,status,klart_nar,sokvagar,budget_sek from zeus_byggorder;
+        insert into zeus_projekt_leveranskvitton(order_id,project_id,nyckel,mergad_sha,adress,created_at)
+          select id,project_id,'lk-0000000000000002',repeat('c',40),'https://zeus-qa1631-fixture.vercel.app',
+          now()+interval '1 second' from zeus_byggorder where forsok=2;
         """)
     d=fixture()
     d['rows'][8]=d['m']['K9']['rad']='Priser / 3 [QA priser >= 3]'
@@ -293,7 +366,7 @@ def test():
     case('markören saknar negativt läge',d)
     case('fel publicerad version',fixture(),change="update provbindning_482 set publicerad=repeat('f',40);")
     case('inaktuell skrivning',fixture(),'482: inaktuellt QA-kvitto',
-         "update zeus_projekt_leveranskvitton set nyckel='ny';",True)
+         "update zeus_projekt_leveranskvitton set nyckel='lk-0000000000000002';",True)
     case('fel uppdrag',fixture(),'482: inaktuellt QA-kvitto',
          "update provbindning_482 set task_id=gen_random_uuid();",True)
     d=fixture()

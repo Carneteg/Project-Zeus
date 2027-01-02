@@ -8,7 +8,8 @@ end $$;
 create table public.provbindning_482(
   order_id uuid primary key, task_id uuid unique not null,
   bestallning jsonb not null, kvitto jsonb not null, provkrav jsonb not null,
-  publicerad text not null, matning jsonb not null
+  publicerad text not null, matning jsonb not null,
+  kravversion int not null, kravhash text
 );
 alter table public.provbindning_482 enable row level security;
 revoke all on public.provbindning_482 from public, anon, authenticated, service_role;
@@ -23,10 +24,12 @@ declare
   p jsonb := u#>'{provkrav,krav}';
   a text[]; path text; kr jsonb; id text; v jsonb; target jsonb := 'true';
   op text := '='; ok boolean; kind text;
+  konflikt constant jsonb := '{"konflikt":true}';
   page boolean := m->>'sida'='/' and m->'last'='true';
 begin
-  if t is null or t='' or m->>'rad' is distinct from t or jsonb_typeof(p) is distinct from 'array'
-     or m->'konflikt' is distinct from 'false' then return null; end if;
+  if t ~* '\[[[:space:]]+QA' then return konflikt; end if;
+  if t is null or t='' or jsonb_typeof(p) is distinct from 'array' then return null; end if;
+  -- Läs kvittot först. En brist i radbindningen får inte radera en observation.
   if t ~ '^(FLÖDE|WEBBPROV):' then
     if t ~ '\[QA' then return null; end if;
     kr := case when t like 'FLÖDE:%' then zeus_flodesprov_regler_437(array[t])
@@ -38,9 +41,11 @@ begin
        or not exists(select from jsonb_array_elements(p) x where x=kr)
        or (select count(*) from jsonb_array_elements(u->'krav') x
            where btrim(x->>'text') ~ ('^(WEBBPROV|FLÖDE): '||id||' [|]'))<>1
-       or m->'bestallning' is distinct from kr then return null; end if;
+       then return null; end if;
     path := 'fakta.'||kind||'.'||id;
     v := f#>array[kind,id];
+    if v is not null and (m->'bestallning' is distinct from kr
+        or m->'observerat' is distinct from v) then return konflikt; end if;
     if kind='flode' then
       if v='true' then
         if m->'utforda' is distinct from kr->'steg' or (f->'flode_orsak') ? id then return null; end if;
@@ -52,10 +57,10 @@ begin
            or f#>array['flode_orsak',id] is distinct from m->'avvikelse'
            or (m->>'avvikelse') ~* '(timeout|startfel|webbläsare|avstängd)' then return null; end if;
       end if;
-    elsif page is not true then return null; end if;
+    elsif v is not null and page is not true then return konflikt; end if;
   elsif t ~* '\[QA' then
     a := regexp_match(t,'^(.+) \[QA ([a-z0-9_.]+) (>=|<=|=|<|>) (true|false|-?(?:0|[1-9][0-9]{0,8}))\]$');
-    if a is null or a[1] ~* '\[QA' or page is not true then return null; end if;
+    if a is null or a[1] ~* '\[QA' then return null; end if;
     path := a[2]; op := a[3]; target := a[4]::jsonb;
     v := u#>(array['kvitto','webblasarprov']||string_to_array(path,'.'));
     if jsonb_typeof(target)='boolean' then
@@ -64,12 +69,20 @@ begin
          or exists(select from jsonb_array_elements(p) x where x->>'id' ~ '^qa_k')
          then return null; end if;
     elsif path='fakta.http_status' then
-      if a[1] !~ '^HTTP-status /( status)?$' or m->>'status_sida' is distinct from '/'
+      if a[1] !~ '^HTTP-status /( status)?$'
          or v::text !~ '^[1-5][0-9]{2}$' then return null; end if;
     elsif path in ('priser','fakta.priser') then
       if (a[1] !~ '^Priser /( antal)?$' and a[1]<>'Priser / '||target::text) or v::text !~ '^[0-9]+$'
-         or m->'antal' is distinct from v or f->'priser' is distinct from v then return null; end if;
+         then return null; end if;
+      -- Noll kan vara producentens standardvärde utan en räkning.
+      if v='0' and m->'observerat'=v and m->>'rad'=t and not (m ? 'antal') then return null; end if;
+      if v is not null and (m->'antal' is distinct from v or f->'priser' is distinct from v)
+        then return konflikt; end if;
     else return null; end if;
+    if v is not null and (page is not true or
+         (path='fakta.http_status' and m->>'status_sida' is distinct from '/')) then
+      return konflikt;
+    end if;
   else
     if t ~* '^(flöde|webbprov)\s*:' then return null; end if;
     path := 'fakta.markorer.zeus-bevis-k'||n;
@@ -80,12 +93,14 @@ begin
        or coalesce(m->>'head_trad','') !~ '^[a-f0-9]{40}$'
        or m->'head_trad' is distinct from m->'merge_trad' then return null; end if;
   end if;
+  if v is null then return null; end if;
   if jsonb_typeof(v) is distinct from jsonb_typeof(target) or m->'observerat' is distinct from v
-     or m->>'kalla' is distinct from 'kvitto.webblasarprov.'||path then return null; end if;
+     or m->>'rad' is distinct from t or m->'konflikt' is distinct from 'false'
+     or m->>'kalla' is distinct from 'kvitto.webblasarprov.'||path then return konflikt; end if;
   ok := case op when '=' then v=target when '>' then v>target when '<' then v<target
         when '>=' then v>=target when '<=' then v<=target end;
   if ok and position('[QA ' in t)>0 and (f->'markorer') ? ('qa-orsak-k'||n) then
-    return '{"konflikt":true}';
+    return konflikt;
   end if;
   return jsonb_build_object('belagg','kvitto.webblasarprov.'||path,'varde',v,
          'utfall',case when ok then 'uppfyllt' else 'ej_uppfyllt' end);
@@ -105,8 +120,10 @@ begin
     k := 'K'||i;
     select value into r from jsonb_array_elements(s->'krav') where value->>'id'=k;
     e := radbevis_482(u,i);
-    if r is null or u->'krav'->(i-1)->>'id' is distinct from k or e ? 'konflikt' then
-      fel := array_append(fel,k||' saknas eller har motstridiga bevis');
+    if r is null or u->'krav'->(i-1)->>'id' is distinct from k then
+      fel := array_append(fel,k||' saknas');
+    elsif e ? 'konflikt' then
+      fel := array_append(fel,k||' har motstridiga bevis');
     elsif e is null then
       if r->>'utfall' is distinct from 'kan_ej_provas' or r ? 'varde'
          or r->>'belagg' is distinct from 'krav['||(i-1)||'].text'
@@ -166,13 +183,16 @@ begin
   select * into k from zeus_projekt_leveranskvitton where order_id=p_order;
   select * into b from provbindning_482 where order_id=p_order;
   if zeus_leveranskvitto_ersatt_400(p_order) or not exists(select from zeus_byggplaner pl
-      where pl.id=o.plan_id and pl.project_id=o.project_id and pl.kravversion=o.kravversion
+      where pl.id=o.plan_id and pl.project_id=o.project_id
       and pl.status in ('godkand','klar')) then return u; end if;
   if (b.bestallning=to_jsonb(o) and b.kvitto=to_jsonb(k) and b.provkrav=u->'provkrav'
-      and k.project_id=o.project_id and o.kravversion>=0 and o.plan_id is not null
+      and k.project_id=o.project_id and o.plan_id is not null
+      and exists(select from agent_tasks t where t.id=o.task_id and t.projekt_id=o.project_id
+        and t.kravversion=b.kravversion and (t.kravversion=0)=(t.kravhash is null)
+        and t.kravhash is not distinct from b.kravhash)
       and o.del_nr>0 and o.forsok>=0 and o.pr_nummer=k.pr_nummer and o.pr_nummer>0
       and o.status='godkand' and o.head_sha ~ '^[0-9a-f]{40}$'
-      and o.head_sha=k.granskad_sha and k.head_sha=o.head_sha and k.last_commit=o.head_sha
+      and o.head_sha=k.granskad_sha and k.head_sha=o.head_sha and k.last_commit is not null
       and b.publicerad=k.mergad_sha and b.publicerad ~ '^[0-9a-f]{40}$'
       and k.status in ('klar','ofullstandig') and (k.status<>'klar' or k.webblasarprov->'gick'='true')
       and k.vercel_status='klar' and k.adress=k.projekt_url and length(k.adress)>0
@@ -198,10 +218,11 @@ begin
   if new.utfall='nekad' then return new; end if;
   perform 1 from zeus_byggorder o join zeus_projekt_leveranskvitton k on k.order_id=o.id
     join zeus_byggplaner pl on pl.id=o.plan_id
+    join agent_tasks t on t.id=o.task_id
     join provbindning_482 b on b.order_id=o.id
     where o.id=new.order_id and o.project_id=new.project_id and b.task_id=new.task_id
       and k.nyckel=new.kvitto_nyckel and k.status=new.kvitto_status
-      and k.uppdaterad_at=new.kvitto_uppdaterad_at for share of o,k,b,pl;
+      and k.uppdaterad_at=new.kvitto_uppdaterad_at for share of o,k,b,pl,t;
   if not found then raise exception '482: inaktuellt QA-kvitto'; end if;
   u:=zeus_qa_underlag_415(new.order_id);
   kontroll:=zeus_qa_kontroll_415(u,jsonb_build_object('utfall',new.utfall,'krav',new.krav,'fel',new.fel));
