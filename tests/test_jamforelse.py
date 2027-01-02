@@ -187,6 +187,27 @@ class Jamforelsen(unittest.TestCase):
         del bara_journal[0][0]
         self.assertEqual(self.kor(bara_journal)['orsak'], 'byggaren ändrade inga filer')
 
+    def test_en_fil_som_inte_ar_utf8_ger_ett_svar(self):
+        def skriv(mapp, kommando, **kw):
+            (Path(mapp) / 'src').mkdir(exist_ok=True)
+            (Path(mapp) / 'src/a.js').write_bytes('// pris på öl\n'.encode('latin-1'))
+            return 0, 'ok'
+        r = self.kor(bygge(order(), [tool('run', 5, kommando='x')]), sandbox=skriv)
+        self.assertFalse(r['klar'])
+        self.assertGreater(r['kostnad_sek'], 0)
+
+    def test_forsta_orsaken_star_kvar(self):
+        def skriv_utanfor(mapp, kommando, **kw):
+            (Path(mapp) / 'README.md').write_text('ändrad')
+            return 0, 'ok'
+        r = self.kor([[tool('run', 5, kommando='x')]] + bygge(order()), sandbox=skriv_utanfor, tak={**TAK, 'sek': 0.05})
+        self.assertIn('Stoppad vid kostnadstak', r['orsak'])
+
+    def test_en_kort_rad_i_lardomen_stoppar_inte(self):
+        lardom = LARDOM + '\n}'
+        o = order(mal='Visa priset.\n' + lardom, klart_nar=['svaret är {"pris": 1}'])
+        self.assertNotIn('Sakfel', jamforelse.utan_lardom(o, lardom)['mal'])
+
     def test_provkontrollen_far_kopian(self):
         mappar = []
         r = self.kor(bygge(order()), provkontroll=lambda m: mappar.append(Path(m)))

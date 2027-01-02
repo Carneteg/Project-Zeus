@@ -24,9 +24,9 @@ import tempfile
 from cloud import projektbygge as pb, projektpr as pp, skydd as sk
 from scripts.larprov import kor
 
-# Byggaren i vanliga kedjan ser inte heller .git, och installerar beroendena själv.
 LANK = 'betallänk: https://buy.stripe.com/test_00000000000000\nLänka köpknappen till den. Skriv den inte någon annanstans.'
 MAX_LAS = 5_000_000
+# Byggaren i vanliga kedjan ser inte heller .git, och installerar beroendena själv.
 UTELAMNA = shutil.ignore_patterns('.git', 'node_modules')
 
 
@@ -40,7 +40,8 @@ def utan_lardom(order, lardom, tidigare=None):
     ut = copy.deepcopy(order)
     ut['mal'] = order['mal'].replace(lardom, kor.neutral(len(lardom)))
     laser = pb.order_md(ut) + pb.brief_md(ut.get('brief')) + str(tidigare or '')
-    if any(rad.strip() and rad.strip() in laser for rad in lardom.split('\n')):
+    # En kort rad, till exempel en ensam klammer ur en felutskrift, säger inget om lärdomen.
+    if any(len(rad.strip()) >= 10 and rad.strip() in laser for rad in lardom.split('\n')):
         raise pb.ByggFel('lärdomen står även på ett annat ställe i uppdraget')
     return ut
 
@@ -114,9 +115,9 @@ def jamforelsebygg(order, lardom, underlag, klient, *, tak, skyddsregler, tidiga
             r = skydd.kontrollera('output', diff + '\n' + (utfall['sammanfattning'] or ''), 'leveransen')
             if r is not None:
                 raise pb.ByggFel(f'Skyddsregeln {r.namn} blockerade leveransen')
-        except pb.ByggFel as e:
+        except (pb.ByggFel, OSError, UnicodeDecodeError) as e:
             # Samma dom som i vanliga kedjan: en ändring utanför ordern fäller bygget. Kostnaden ska ändå redovisas.
-            return svar | {'klar': False, 'orsak': str(e)[:500]}
+            return svar | {'klar': False, 'orsak': utfall['orsak'] or str(e)[:500]}
         if svar['klar'] and not set(svar['filer']) - {journal}:
             return svar | {'klar': False, 'orsak': 'byggaren ändrade inga filer'}
         return svar
