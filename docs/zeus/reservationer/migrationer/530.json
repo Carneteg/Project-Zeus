@@ -3,6 +3,6 @@
   "agare": "codex",
   "gren": "codex/qa-1229",
   "syfte": "Återställ saknad QA-rad från verifierad merge",
-  "status": "reserverad",
+  "status": "i_drift",
   "pr": 1868
 }
