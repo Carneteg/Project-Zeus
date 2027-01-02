@@ -1901,3 +1901,6 @@ inte. PR-kontrollen hoppas över lokalt, så 539 blev röd först på GitHub. K�
 
 2027-01-02, drift-post: `datum` i `DRIFT_JA.json` är dagen då citatet sades, inte dagen då posten skrivs. Skriv bara krav i `vantar/<nr>.json`
 som SQL:en verkligen har. 539 angav 535 utan att använda den, och driftflödet hade stoppat.
+
+2027-01-02, råd från granskaren: be bara om ett råd när ordern är en rättning, och släng ett råd som är för långt i stället för att klippa
+det, för ett avklippt råd kan säga motsatsen. Spara det sist i körningen, annars kan en del som faller efter mergen lära ut fel sak.

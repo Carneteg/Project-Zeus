@@ -228,6 +228,65 @@ class Flodet(unittest.TestCase):
         self.assertNotIn('Journalen', args['p_motivering'])  # rättningen gäller felet
         self.assertIn('stoppar mergen', self.kommentarer(gh)[0])
 
+    # 539: granskaren lämnar det arbetssätt som löste felet, bara i en godkänd rättning.
+    RATTMAL = order()['mal'] + '\n\nRättning 1 av 2. Granskningen underkände förra försöket: Granskaren: Sakfel: elpris.js räknar fel.'
+    RAD = 'Räkna dygnets timmar ur tidsstämpeln i elpris.js, aldrig ur listans ordning.'
+
+    def rattning(self, rad=RAD, *, mal=RATTMAL, db=None, run_id=123, **kw):
+        svar = utlatande(**kw)
+        svar[0]['input']['arbetssatt'] = rad
+        gh = FakeGitHub()
+        res, db, granskare = self.typat(gh, [svar], mal=mal, db=db, run_id=run_id)
+        return res, [a for n, a in db.rpcs if n == 'zeus_projektlardom_spara_539'], db, granskare
+
+    def test_godkand_rattning_sparar_granskarens_arbetssatt_sist(self):
+        res, sparade, db, granskare = self.rattning('  ' + self.RAD.replace(' ', '\n', 1))
+        self.assertTrue(res['ok'])
+        self.assertEqual(sparade, [{'p_order': order()['order_id'], 'p_arbetssatt': self.RAD}])
+        self.assertEqual(db.namn()[-1], 'zeus_projektlardom_spara_539')
+        req = granskare.anrop[0]
+        self.assertIn(pp.GRANSKA_ARBETSSATT, req['system'])
+        self.assertIn('arbetssatt', req['tools'][0]['input_schema']['properties'])
+        self.assertNotIn('arbetssatt', req['tools'][0]['input_schema']['required'])
+        self.assertNotIn('arbetssatt', pp.GRANSKA_TOOL_TYPAD['input_schema']['properties'])
+
+    def test_forsta_forsoket_fragar_inte_och_sparar_inte(self):
+        res, sparade, _, granskare = self.rattning(mal=order()['mal'])
+        self.assertTrue(res['ok'])
+        self.assertEqual(sparade, [])
+        self.assertNotIn(pp.GRANSKA_ARBETSSATT, granskare.anrop[0]['system'])
+        self.assertNotIn('arbetssatt', granskare.anrop[0]['tools'][0]['input_schema']['properties'])
+
+    def test_underkand_rattning_sparar_inget(self):
+        res, sparade, _, _ = self.rattning(godkand=False, fynd=[('sakfel', 'elpris.js räknar fortfarande fel i oktober.')])
+        self.assertEqual((res['ok'], sparade), (False, []))
+
+    def test_oanvandbart_arbetssatt_sparas_inte_och_stoppar_inget(self):
+        for nr, rad in enumerate(('', 'För kort.', 'x' * 251, None, 7, ['lista'], self.RAD + ' sk-ant-' + 'a1' * 20)):
+            with self.subTest(rad=str(rad)[:20]):
+                self.work = self.work.parent / f'rad{nr}'
+                self.work.mkdir()
+                res, sparade, _, _ = self.rattning(rad, run_id=400 + nr)
+                self.assertEqual((res['ok'], sparade), (True, []))
+
+    def test_databasens_nej_till_arbetssattet_andrar_inte_utfallet(self):
+        class Nej(FakeDb):
+            fel = RuntimeError('zeus_spärr: 539')
+
+            def rpc(self, name, args):
+                svar = super().rpc(name, args)
+                if name == 'zeus_projektlardom_spara_539':
+                    raise self.fel
+                return svar
+        res, sparade, _, _ = self.rattning(db=Nej())
+        self.assertEqual((res['ok'], len(sparade)), (True, 1))
+        avbrott = Nej()
+        avbrott.fel = pp.Avbruten()
+        self.work = self.work.parent / 'avbrott'
+        self.work.mkdir()
+        with self.assertRaises(pp.Avbruten):  # GitHubs avbrott sväljs aldrig
+            self.rattning(db=avbrott, run_id=401)
+
     def test_godkand_med_ett_sakfel_stoppar_anda(self):
         gh = FakeGitHub()
         res, _, _ = self.typat(gh, [utlatande(True, fynd=[('sakfel', 'Priset visas i öre men märks som kronor.')])])
