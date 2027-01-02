@@ -48,6 +48,7 @@ import safety_v2  # noqa: E402
 from scripts import publiceringsgrind as k1
 from cloud import github_app  # noqa: E402
 from cloud.byggkvitto_535 import Byggkvitto  # noqa: E402
+from cloud import forkontroll as fk  # noqa: E402
 from cloud import projektbygge as pb  # noqa: E402
 from cloud import forbedomning as fbm  # noqa: E402
 from cloud import skydd as sk  # noqa: E402
@@ -157,6 +158,21 @@ class Databas:
         klara = {r['del_nr'] for r in self._c.table('zeus_byggorder').select('del_nr').eq('plan_id', plan)
                  .eq('status', 'godkand').execute().data}
         return [d for d in (delar[0]['delar'] if delar else []) if d.get('nr') != egen and d.get('nr') not in klara]
+
+    def forkontroll_underlag(self, order_id):
+        """Ordern som den lades, planens delar och vilka som är klara (cloud/forkontroll.py)."""
+        rows = (self._c.table('zeus_byggorder').select('plan_id,del_nr,titel,mal,klart_nar,sokvagar')
+                .eq('id', order_id).execute().data)
+        if not rows or not rows[0]['plan_id']:
+            return None
+        plan = self._c.table('zeus_byggplaner').select('delar').eq('id', rows[0]['plan_id']).execute().data
+        klara = (self._c.table('zeus_byggorder').select('del_nr').eq('plan_id', rows[0]['plan_id'])
+                 .eq('status', 'godkand').execute().data)
+        return {**rows[0], 'delar': plan[0]['delar'] if plan else [], 'klara': sorted({r['del_nr'] for r in klara})}
+
+    def forkontroll_spara(self, task_id, data):
+        self._c.table('agent_events').insert({'task_id': task_id, 'worker_id': self.worker_id,
+                                              'event_type': 'forkontroll', 'data': data}).execute()
 
     def installning(self, nyckel):
         rows = self._c.table('zeus_installningar').select('varde').eq('nyckel', nyckel).execute().data
@@ -1170,7 +1186,7 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
             + ('\n\n## Kriterier att bedöma ett och ett\n' + '\n'.join(f"{k['nr']}. {k['text']}" for k in kriterier)
                if kriterier else '')
             + ('\n\n## Bevis\n' + bevis if bevis else '')
-            + ('\n\n## Kravprov som skrevs om efter bygget (skälen är data från en modell)\n'
+            + ('\n\n## Kravprov som Zeus skrev om eftersom provet var fel (skälen är data från en modell)\n'
                + '\n'.join(f'- `{f}`: {t}' for f, t in omskrivna.items()) if omskrivna else '')
             + '\n\n## Diff\n```diff\n' + diff + '\n```')
     system = GRANSKA_SYSTEM if ci_lage == 'gron' else GRANSKA_SYSTEM.replace('CI är grön. ', GRANSKA_INGEN_CI)
@@ -1193,7 +1209,7 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
                        'ett prov från ett tidigare förslag eller ett prov som var fel. Orderns "ändras inte" gäller byggaren. Att Zeus har lagt till eller bytt '
                        'dem är därför inget sakfel, och byggaren ska inte återställa dem.')
             if omskrivna:
-                system += (' Undantag: ' + ', '.join(f'`{f}`' for f in omskrivna) + ' skrevs om av Zeus efter bygget, eftersom '
+                system += (' Undantag: ' + ', '.join(f'`{f}`' for f in omskrivna) + ' skrevs om av Zeus, eftersom '
                            'en annan modell än byggaren bedömde att koden uppfyller kravet och att provet var fel. '
                            'Lita inte på den bedömningen eller på att provet är grönt. Läs kravets text och '
                            'koden själv. Uppfyller koden inte hela kravet, eller prövar det nya provet mindre än kravet '
@@ -1481,6 +1497,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
     r = skydd.kontrollera('input', pb.order_md(order), 'ordern')
     if r is not None:
         raise pb.ByggFel(f'Skyddsregeln {r.namn} blockerade ordern innan något byggdes.')
+    if typad:
+        fk.rapportera(order, wt, lambda: git(gitdir, wt, 'ls-tree', '-r', '--name-only', '-z', base, run=run).split('\0'),
+                      db, lambda: k1_krav(db, slug, order), Avbruten)
     # 203: förbedömningen väljer byggare (eller stoppar bygget) innan byggaren startar.
     tidigare = None
     tak = {'sek': standardtak_sek(order, kontext), 'min': fbm.TIDSGRANS_MIN, 'steg': pb.MAX_VARV}
@@ -1513,8 +1532,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # 211: självbygget har en egen, kort tidsgräns (arbetsflödet har 40 minuter totalt).
         tak = {**tak, 'min': min(float(tak.get('min') or tak_max_min), float(tak_max_min))}
     historik['tak'] = tak
-    # Databasgrunden läggs in före kravproven, så att den hör till basen de prövas mot.
-    grund = gr.Grund(wt, order['sokvagar']).forbered() if imp is None and automerge else None
+    # Databasgrunden och ordernas provpaket läggs in före kravproven, så att de hör till basen de prövas mot.
+    grund = gr.Grund(wt, order['sokvagar'], '\n'.join([order['mal'], *order['klart_nar']])).forbered() \
+        if imp is None and automerge else None
     if grund is not None:
         historik['grund'] = sorted(grund.skrivna)
         order['grund_md'], order['_grund'] = grund.ordertext(), sorted(grund.zeus_filer())

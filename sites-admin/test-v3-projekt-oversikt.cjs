@@ -122,6 +122,12 @@ const nu = new Date().toISOString();
   assert.match(fh, /<li data-lage="vantar" aria-current="step">.*?<b>Plan<\/b><small>Väntar på dig<\/small>/);
   assert.match(fh, new RegExp('href="#projekt/' + P + '/forslag">Läs och svara'));
   assert.doesNotMatch(fh, /Inga beslut väntar/);
+  // 540: medan panelen läser väntar det inte på ägaren; när tiden gått ut gör det det.
+  svar.zeus_forslagspanel_vantan_540 = [{ forslag_id: 'f2', project_id: P, lage: 'pm', startad_at: nu, senast_at: new Date(Date.now() + 6e5).toISOString() }];
+  assert.strictEqual((await ctx.lasForslag(P)).vantar, null);
+  svar.zeus_forslagspanel_vantan_540[0].senast_at = new Date(Date.now() - 16 * 6e4).toISOString();
+  assert.strictEqual((await ctx.lasForslag(P)).vantar.id, 'f2');
+  delete svar.zeus_forslagspanel_vantan_540;
   svar.zeus_produktforslag.push({ id: 'f4', project_id: P, version: 3, status: 'godkand', skapad_at: nu });
   assert.strictEqual((await ctx.lasForslag(P)).vantar, null, 'bara den senaste versionen väntar');
   svar = { zeus_produktforslag: 'fel' };

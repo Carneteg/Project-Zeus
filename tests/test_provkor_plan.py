@@ -150,6 +150,12 @@ class ProvkorPlan(unittest.TestCase):
         for rad, stopp in ((lank, 1), (lank + ': https://buy.stripe.com/test_abc12345', 0),
                            ('Filen anger en 40 teckens commit-SHA', 1),
                            ('Filen anger en 40-teckens commit-SHA', 1),
+                           ('README behöver inte ange exakt commit-SHA', 0),
+                           ('Ingen 40-teckens commit-SHA skrivs in', 0),
+                           ('Sidan visar exakt commit-SHA ur miljövariabeln VERCEL_GIT_COMMIT_SHA', 0),
+                           ('Inga nya sidor, och filen anger exakt commit-SHA', 1),
+                           ('Filen anger exakt commit-SHA utan förkortning och inga hemligheter', 1),
+                           ('README finns inte ännu och ska ange exakt commit-SHA', 1),
                            ('Filen anger en 40 teckens commit-SHA: ' + 'a1' * 20, 0),
                            ('README anger exakt commit-meddelande', 0), ('Betallänken är inte ordagrant i ordern', 0),
                            ('Länken som verktyget betallank ger', 0)):

@@ -56,6 +56,11 @@ async function prOvLasForslag(pid){
   if(error)return {vantar:null,fel:!(typeof pfoSaknas==='function'&&pfoSaknas(error))};
   if(!Array.isArray(data))return {vantar:null,fel:true};
   const f=data[0];
+  // 540: medan panelen läser väntar förslaget inte på ägaren. Kan läget inte läsas räknas förslaget, så att inget göms.
+  if(f&&f.status==='forslag'&&typeof pfoPanelLaser==='function'){
+   const v=await sb.from('zeus_forslagspanel_vantan_540').select('*').eq('project_id',pid).order('startad_at',{ascending:false}).limit(1);
+   if(!v.error&&Array.isArray(v.data)&&v.data[0]?.forslag_id===f.id&&pfoPanelLaser(v.data[0]))return {vantar:null,fel:false};
+  }
   return {vantar:f&&f.project_id===pid&&f.status==='forslag'&&Number.isInteger(f.version)?f:null,fel:false};
  }catch{return {vantar:null,fel:true};}
 }
