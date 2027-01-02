@@ -137,8 +137,9 @@ därför nå båda. Filer som nästan alla ordrar listar (`.vercelignore`, `pack
 
 - **Ett arbetssätt som fungerat** sparas bara ur en rättning som granskaren godkände utan sakfel. Att texten är granskarens egen
   ansvarar molnkoden för (`spara_arbetssatt` i `cloud/projektpr.py`). Granskaren får frågan bara när ordern är en rättning och
-  svarar tomt om diffen inte visar att felet är löst. Rådet sparas sist, så en del som faller efter mergen ger inget. Det gäller
-  bara projektvägen, och inte en utredningsorder (251), vars mål har en annan text.
+  svarar tomt om diffen inte visar att felet är löst. Rådet sparas sist, så en del som faller efter mergen ger inget. Inget
+  sparas heller när ett kriterium inte är uppfyllt. Det gäller bara projektvägen och bara granskningens egna rättningar. Ett nytt
+  försök från en utredningsorder (251), ägarens omstart (513) eller Zeus självstart (521) ger inget råd.
 - **Motbevis:** startade ett bygge när arbetssättet fanns och fick ändå ett sakfel som nämner en av dess filer, eller
   samma sorts fil, visas arbetssättet inte mer. Databasen vet inte om just det bygget fick se det, så ett arbetssätt kan stängas av i onödan.
 - **Jämförelse mot 105 gamla ordrar i tre projekt, utan modell:** det gamla urvalet gav 73 ordrar en lärdom, och i 53 av dem stod

@@ -1133,12 +1133,23 @@ GRANSKA_TOOL_TYPAD = {
         'required': ['godkand', 'motivering', 'kriterier', 'fynd']}}
 # 539: databasen (zeus_byggorder_granskad) skriver felet i förra försöket efter de här orden i rättningens mål.
 RATTNING = 'Granskningen underkände förra försöket: '
+# Nya försök på andra vägar (251, 513, 521) behåller det gamla målet och skriver sitt fel under en egen rubrik. Då hör felet
+# efter RATTNING till ett äldre försök än det som databasen prövar, så ingen fråga ställs.
+ANDRA_FORSOK = ('\n\nUtredningsorder (251): ', '\n\nNytt försök efter ägarens ja.', '\n\nNytt försök som Zeus startar själv.')
 GRANSKA_ARBETSSATT = (
-    ' Ordern är en rättning. Felet i förra försöket står i ordern efter "' + RATTNING.strip() + '" Visar diffen vad som '
-    'löste det felet, skriv det i arbetssatt: en instruktion till nästa byggare i samma projekt, med filen och det '
+    ' Ordern är en rättning. Felet i förra försöket står i ordern efter "' + RATTNING.strip() + '" Står orden flera gånger '
+    'gäller bara den sista. Visar diffen vad som löste det felet, skriv det i arbetssatt: en instruktion till nästa byggare i samma projekt, med filen och det '
     'konkreta greppet. Lämna arbetssatt tomt om du inte ser i diffen att felet är löst, om ett av dina fynd gäller samma '
     'sak eller om rådet bara är allmänt. Att CI är grön räcker inte. Arbetssatt påverkar inte ditt utlåtande.')
 ARBETSSATT_FALT = {'type': 'string', 'description': 'Vad som löste felet i förra försöket, 20–250 tecken på en rad. Annars tom.'}
+
+
+def ar_rattning(order):
+    """539: sant när målets senaste försöksrubrik är granskningens rättning och felet står kvar efter den."""
+    _, rubrik, fel = str(order.get('mal') or '').rpartition(RATTNING)
+    return bool(rubrik) and len(fel.split('\n\nKlart när:')[0].strip()) >= 10 and not any(r in fel for r in ANDRA_FORSOK)
+
+
 LASFILER = ('package-lock.json', 'npm-shrinkwrap.json')
 BILDFILER = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico', '.woff', '.woff2', '.ttf', '.otf')
 MAX_FYND = 20  # zeus_granskning_uppfoljning_508 tar högst så många
@@ -1241,7 +1252,7 @@ def granska(order, client, diff, ci_rader, sammanfattning, kriterier=None, bevis
         text += kbm.fraga(order)
         schema = verktyg['input_schema']
         verktyg = {**verktyg, 'input_schema': {**schema, 'properties': {**schema['properties'], 'krav_bevis': kbm.FALT}}}
-    fragar_arbetssatt = typade is not None and arbetssatt is not None and RATTNING in str(order.get('mal') or '')
+    fragar_arbetssatt = typade is not None and arbetssatt is not None and ar_rattning(order)
     if fragar_arbetssatt:
         system += GRANSKA_ARBETSSATT
         schema = verktyg['input_schema']
@@ -2080,7 +2091,8 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         text += ' Publicering: ' + publicerad['text'] + '.'
         if '_k1_byggd' in order and not publicerad.get('klar') and not k1_bara_kvar(order, publicerad):
             ok, mot = False, publicerad['text']
-    if ok and typad and svar.get('arbetssatt'):  # sist, så att ett råd aldrig sparas för en del som föll efter mergen
+    # Sist, så att ett råd aldrig sparas för en del som föll efter mergen. Ett ouppfyllt kriterium: orsaken är inte bekräftad.
+    if ok and typad and svar.get('arbetssatt') and all(k['uppfyllt'] for k in svar['kriterier']):
         spara_arbetssatt(db, order, svar['arbetssatt'], skydd.dolj)
     utfall_rad = {'granskning': granskning, 'granskningsfynd': granskningsfynd} if granskning else {}
     return {'ok': ok, 'pr': pr, 'url': url, 'branch': branch, 'head': head, 'kostnad_sek': kostnad,
