@@ -567,6 +567,9 @@ def main():
             if number == 537:
                 # Requires 536. Covered in X7 by tests/db/supportprov_svarstext_537.sql.
                 continue
+            if number == 539:
+                # Requires 456 and 534. Covered in X7 by tests/db/projektminne_539.sql.
+                continue
             if number == 540:
                 # Requires 450, 485 and 499. Covered in X7 by tests/db/forslagspanel_pm_540.sql.
                 continue

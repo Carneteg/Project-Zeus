@@ -2,6 +2,7 @@ import {
   CONTRACT_VERSION, type CellInput, cellContext, cellPaths, cellSystemPrompt, contextPath, extractAnswer,
   historyLines, promptText, systemPrompt, tradPaths, type Context, type DialogRequest, validateDialogRequest,
 } from "./core.ts";
+import { intervjuPrompt, intervjuSystem, type IntervjuSvar, tolkaIntervju } from "./intervju.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -63,7 +64,7 @@ Deno.serve(async (req: Request) => {
         : await rest(contextPath(context, input.project_slug)!, auth);
     } catch { missing.push(context); }
   }
-  if (missing.length === input.contexts.length) {
+  if (!input.intervju && missing.length === input.contexts.length) {
     return problem(origin, 503, "context_unavailable", "vald Zeus-kontext kunde inte hämtas", traceId);
   }
 
@@ -95,7 +96,8 @@ Deno.serve(async (req: Request) => {
     extra = { cell, cellMissing: cell === null, history };
   }
 
-  const prompt = promptText(found, input.question, extra);
+  const intervju = input.intervju;
+  const prompt = intervju ? intervjuPrompt(input.question, intervju) : promptText(found, input.question, extra);
   let response: Response;
   try {
     response = await fetch(SUPABASE_URL + "/functions/v1/vaxel", {
@@ -107,13 +109,13 @@ Deno.serve(async (req: Request) => {
         workspace: "zeus",
         klass: "sammanfatta",
         trace_id: traceId,
-        prompt_version: extra ? "zeus-dialog-v2-cell" : "zeus-dialog-v1",
+        prompt_version: intervju ? "zeus-dialog-v3-intervju" : extra ? "zeus-dialog-v2-cell" : "zeus-dialog-v1",
         idempotency_key: "dialog." + input.idempotency_key,
         exekverare: "zeus-dialog",
         request: {
-          system: cellSystemPrompt(systemPrompt(input.contexts, missing), extra),
+          system: intervju ? intervjuSystem(intervju) : cellSystemPrompt(systemPrompt(input.contexts, missing), extra),
           messages: [{ role: "user", content: prompt }],
-          max_tokens: 900,
+          max_tokens: intervju ? 2500 : 900,
         },
       }),
     });
@@ -127,6 +129,11 @@ Deno.serve(async (req: Request) => {
   }
   const answer = extractAnswer(data.content);
   if (!answer) return problem(origin, 502, "model_unavailable", "modellen lämnade inget textsvar", traceId);
+  let intervjuSvar: IntervjuSvar | null = null;
+  if (intervju) {
+    intervjuSvar = tolkaIntervju(answer, intervju);
+    if (!intervjuSvar) return problem(origin, 502, "model_unavailable", "modellens svar gick inte att läsa, försök igen", traceId);
+  }
   // Svaret läggs in i tråden med servernyckeln: bara Zeus får skriva svar (zeus_trad_svara, 196). Går det
   // inte returneras svaret ändå, med trad_svar_id null, så att sidan säger att det inte sparades.
   let tradSvarId: string | null = null;
@@ -139,7 +146,7 @@ Deno.serve(async (req: Request) => {
   }
   return json(origin, 200, {
     contract_version: CONTRACT_VERSION,
-    answer,
+    answer: intervjuSvar ? intervjuSvar.fraga ?? "Sammanfattningen är klar." : answer,
     provider: data.provider,
     model: data.model,
     cost_sek: data.kostnad_sek,
@@ -147,6 +154,7 @@ Deno.serve(async (req: Request) => {
     missing_contexts: missing,
     hoppade: Array.isArray(data.hoppade) ? data.hoppade : [],
     trace_id: traceId,
+    ...(intervjuSvar ? { intervju: intervjuSvar } : {}),
     ...(input.trad_id ? { trad_svar_id: tradSvarId } : {}),
   });
 });

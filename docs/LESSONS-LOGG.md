@@ -1886,5 +1886,11 @@ postgres-användaren. Utan PGHOST stannar det i panel_470.sh, och det är inget 
 molnbyggets befintliga nyckel. Det kräver ingen databaskedja. Spara aldrig fynden i jobbloggen, som är publik. Läs ordern ur
 `zeus_byggorder`, inte ur `order['mal']`: där ligger också tidigare försök, och de ger falska stopp.
 
+2027-01-02, urval av lärdomar (539): kör ett nytt urval mot de gamla ordrarna, en i taget med bara det som fanns då, innan
+granskningen. Det visade att tre nästan lika K1-fel tog alla platser, vilket de påhittade fallen inte hade visat. X7:s bas går att
+bygga lokalt med PG16 på cirka två och en halv minut: pröva en ny migration där innan den går till databaskedjan. Mät båda mottagarna: jämförelsen gällde bara byggaren och missade att gamla
+beställningsfel trängde ut alla sakfel för planeraren. Byggarens text räknas ut på nytt när bygget startar, så uppdragets sparade
+mål (`agent_tasks.goal`) visar inte säkert vad byggaren fick.
+
 2027-01-02, provaren (514): ett serverfel i driften är inte alltid ett fel i koden. Pants ägarsida svarade 503 för att ägarens kod med
 avsikt inte var satt, och delen skulle byggas om. Skilj på produkten och driftens inställningar innan ett nej kostar ett nytt bygge.

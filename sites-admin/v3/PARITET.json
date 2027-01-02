@@ -202,6 +202,15 @@
    "status": "byggd"
   },
   {
+   "id": "ideer.intervju",
+   "funktion": "Zeus frågar ut en ny idé, en fråga i taget, och sammanfattar (zeus-dialog med intervju)",
+   "idag": null,
+   "ny": "#ideer",
+   "niva": "projekt",
+   "skiva": 1,
+   "status": "byggd"
+  },
+  {
    "id": "ideer.manuellt",
    "funktion": "Fyll i själv: manuellt idékort (zeus_ide_skapa)",
    "idag": "#ideas",
