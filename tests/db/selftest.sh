@@ -870,6 +870,8 @@ for f in "$REPO"/supabase/migrations/[0-9][0-9][0-9]_*.sql; do
   if [ "$(basename "$f")" = "537_supportprov_svarstext.sql" ]; then continue; fi  # X7
   # 540 kräver 450, 485 och 499 och provas i X7 (tests/db/forslagspanel_pm_540.sql).
   if [ "$(basename "$f")" = "540_forslagspanel_pm.sql" ]; then continue; fi  # X7
+  # 539 kräver 456 och 534 och provas i X7 (tests/db/projektminne_539.sql).
+  if [ "$(basename "$f")" = "539_projektminne.sql" ]; then continue; fi  # X7
   # 541 kräver 452 och provas i X7 (tests/db/qa_kravbevis_541.sql).
   if [ "$(basename "$f")" = "541_qa_kravbevis.sql" ]; then continue; fi  # X7
   # 538 (leadregistret) kräver 476:s notiser och provas i X7 (tests/db/leadregister_538.sql).

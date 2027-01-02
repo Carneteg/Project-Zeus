@@ -74,6 +74,9 @@ START = {'gor': 'ga_till', 'mal': '/', 'start': True}  # loggens rad när en ny 
 EPOST = re.compile(r'[^\s@]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)', re.I)
 CITAT = r'["\u201c\u201d\xbb\xab](.+?)["\u201c\u201d\xbb\xab]'  # citattecken som koder, så att filen går att läsa som cp1252
 TAL = re.compile(r'\D{0,3}\d[\d\s.,:]*[^\W\d]{0,3}[.%]?')  # ett uträknat resultat: 300, 1 500 kr, 12,5 %
+# Sidans egen text när en inställning inte är ifylld i driften, till exempel "Ägarens kod är inte satt".
+INSTALLNING = re.compile(r'[^.!?\n]{0,120}\b(?:är (?:inte|ej) (?:satt|konfigurerad|inställd|ifylld)|'
+                         r'(?:is|are) not (?:set|configured))\b', re.I)
 SOKVAG = re.compile(r'^/(?!/)[^\s\\]{0,500}$')
 
 SYSTEM = (
@@ -522,9 +525,12 @@ def aterskapa(w, fel, unik, slut=float('inf'), now=time.monotonic):
         return False, ('texten i beviset syns redan på startsidan, innan stegen har gjorts. Visa sparat som försvunnit med '
                        f'syns_inte och {UNIK}, eller en knapp som inte gör något med grund krav')
     server, skript = list(svar.get('serverfel') or []), list(svar.get('skriptfel') or [])
+    fore = ''  # sidans text innan det första serverfelet
     for n, s in enumerate(fel['steg'], 1):
         if now() >= slut:
             raise TidenSlut
+        if not server:
+            fore = svar.get('text') or ''
         svar = w.gor(s)
         server += svar.get('serverfel') or []
         skript += svar.get('skriptfel') or []
@@ -537,7 +543,23 @@ def aterskapa(w, fel, unik, slut=float('inf'), now=time.monotonic):
         svar = w.gor({'gor': 'vanta'})
         server += svar.get('serverfel') or []
         skript += svar.get('skriptfel') or []
+    if syns:
+        fel['installning'] = saknad_installning(fel, server, fore, svar.get('text'))
     return (True, None) if syns else (False, 'felet syntes inte när stegen gjordes om')
+
+
+def saknad_installning(fel, server, fore, text):
+    """Sidans ord om inställningen som saknas i driften, eller None. Då hjälper inget nytt bygge, och provet är inte gjort.
+
+    Bara när alla serverfel i de omgjorda stegen är 503 (tjänsten är inte tillgänglig), orden kom med felet och beviset är just
+    det svaret. fore är sidans text före felet: ord som redan stod där handlar om något annat."""
+    if not server or not all(str(s).startswith('503 ') for s in server):
+        return None
+    traff = next((m for m in INSTALLNING.finditer(text or '') if _platt(m.group()) not in _platt(fore)), None)
+    b = fel['bevis']
+    if not traff or b['typ'] != 'serverfel' and not (b['typ'] == 'syns' and INSTALLNING.search(b['text'])):
+        return None
+    return ' '.join(traff.group().split())
 
 
 # ---------------------------------------------------------------- provet
@@ -690,12 +712,16 @@ def motivering(fel):
 
 def rapport(order, u, modell, kostnad, sekunder):
     """PR-kommentaren: vad som kördes och vad det visade."""
+    saknas = [f for f in u['fel'] if f.get('installning')]
+    fel = [f for f in u['fel'] if not f.get('installning')]
     namn = {'gick': 'gick', 'fel': '**fel**', 'ej_tillampligt': 'ej tillämpligt'}
-    ut = ['## Provaren ' + ('stoppar delen' if u['fel'] else 'godkänner delen'), '',
+    ut = ['## Provaren ' + ('stoppar delen' if fel else 'kunde inte prova hela delen' if saknas else 'godkänner delen'), '',
           f"Del {order['del_nr']}, försök {order['forsok']}. {len(u['logg'])} handlingar i webbläsaren, {modell}, "
           f'{kostnad:.2f} kr, {round(sekunder)} s.', '']
     ut += [f"- {PROVDELAR[p['del']]}: {namn[p['resultat']]}. {p['gjort']} Resultat: {p['visade']}" for p in u['prov']]
-    for rubrik, lista in (('Fel som Zeus återskapade', u['fel']), ('Kunde inte bevisas, stoppar inte', u['obekraftade'])):
+    for rubrik, lista in (('Fel som Zeus återskapade', fel),
+                          ('En inställning saknas i driften', saknas),
+                          ('Kunde inte bevisas, stoppar inte', u['obekraftade'])):
         if lista:
             ut += ['', f'### {rubrik}']
             for f in lista:
@@ -767,8 +793,13 @@ def prova(order, underlag, client, familjer, url, *, binar, ua='', tak_sek=MAX_S
             continue
         fynd = [{'typ': 'bevis_saknas', 'text': ('Provaren såg ett fel som inte kunde bevisas: '
                                                 f"{o['rubrik']} {o['hande']}")[:600]} for o in u['obekraftade']]
-        return ut('underkand' if u['fel'] else 'godkand',
-                  motivering(u['fel']) if u['fel'] else 'provaren använde den publicerade produkten utan att hitta fel',
+        saknas = list(dict.fromkeys(f['installning'] for f in u['fel'] if f.get('installning')))
+        fel = [f for f in u['fel'] if not f.get('installning')]
+        utfall, mot = (('underkand', motivering(fel)) if fel else
+                       ('hinder', 'Provaren kunde inte genomföra provet: en inställning saknas i driften. Sidan säger: '
+                        + '; '.join(saknas)[:600] + '. Ett nytt bygge hjälper inte förrän inställningen är ifylld.')
+                       if saknas else ('godkand', 'provaren använde den publicerade produkten utan att hitta fel'))
+        return ut(utfall, mot,
                   rapport=rapport(order, u, modeller[0], client.total_sek - fore, now() - borjan), fynd=fynd,
                   modell=modeller[0], varv=u['varv'])
     return ut('hinder', ('Provaren kunde inte genomföra provet: ' + ('; '.join(skal) or 'ingen modell i en annan familj'))[:1500])

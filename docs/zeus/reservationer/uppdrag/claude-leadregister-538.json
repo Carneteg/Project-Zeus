@@ -8,9 +8,9 @@
   "status": "pågår",
   "skrivomrade": "supabase/migrations/538_leadregister.sql, supabase/rollback/538_leadregister.sql, supabase/migrations/vantar/538.json, tests/db/leadregister_538.sql, tests/test_migration_538.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och självtestet grönt i drift.",
-  "beroenden": "077, 431 och 476 i drift. Mergas först när det privata supportprovet är klart.",
+  "beroenden": "077, 431 och 476 i drift. Det privata supportprovet är klart sedan 2027-01-02.",
   "kraver_tobias": "Ja till gallringsregeln och till drift.",
   "gren": "claude/project-thread-puqq72",
-  "lage": "Byggd och provad lokalt 2027-01-01. Utkast. Väntar på det privata supportprovet och på sin tur i testkön.",
+  "lage": "Byggd och provad lokalt. Supportprovet är klart. Slutgranskning och databaskedja 2027-01-02, därefter väntar driften på ägarens ja.",
   "pr": 1921
 }
