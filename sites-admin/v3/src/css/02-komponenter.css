@@ -153,6 +153,7 @@ label.ide-kryss,.ide-falt label.ide-kryss{flex-direction:row;align-items:center;
 .ide-ny{border-top:1px solid var(--kant);margin-top:8px}.ide-ny>.formular,.ide-ny form{max-width:720px}
 .ide-ny>summary.primar{display:inline-flex;align-items:center;margin-top:12px;list-style:none}
 .ide-ny>summary.primar::-webkit-details-marker{display:none}
+.ide-intervju{max-width:720px;margin:12px 0 20px}.ide-intervju textarea{width:100%;box-sizing:border-box}.ide-intervju p{margin:4px 0}.ide-intervju label strong{font-size:17px;line-height:1.35}.ide-intervju textarea{font-size:16px}
 .ide-karta-rull{overflow-x:auto;max-width:100%;border:1px solid var(--kant);border-radius:var(--radie-s);background:var(--bg);padding:6px;margin:8px 0}
 .ide-karta-svg text{font:12px var(--font);fill:var(--text)}
 .ide-karta-svg .sk-lager{font-weight:600;fill:var(--dampad)}.ide-karta-svg .sk-status{font-size:11px;fill:var(--dampad)}
