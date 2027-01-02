@@ -1,0 +1,16 @@
+{
+  "id": "claude-larande-steg3-20270101",
+  "vad": "Zeus lärande steg 3 (#1243, krav 5): molnbygget prövar ordern mot kända krav före bygget och sparar fynden. Bara rapport: inget stoppas och ordern ändras inte. Ingen migration.",
+  "kedjesteg": "K4 (bygge)",
+  "byggare": "claude",
+  "granskare": "fristående underagent",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "cloud/forkontroll.py, cloud/test_forkontroll.py, cloud/projektpr.py (ett anrop i run_order, två metoder i Databas), scripts/provkor_plan.py, tests/test_provkor_plan.py, .github/workflows/kontrakt.yml bara om provet inte körs annars, docs/zeus/PROVKORNING.md, docs/zeus/LARPROV.md, docs/LESSONS-LOGG.md, egen uppdragsrad",
+  "klart": "GODKÄNN på exakt head, grön CI och merge. Ett fel i kontrollen ändrar aldrig bygget.",
+  "beroenden": "#1926 (mergad). Returen till planeraren och förslag vid upprepat fel kräver en migration och kommer senare.",
+  "kraver_tobias": "Ja till att rapporten börjar verka vid merge (kort 2027-01-01). Att låta kontrollen stoppa en order kräver ett eget beslut.",
+  "lage": "Byggd. Tobias sa ja på kortet 2027-01-02. Väntar på andra granskningen och merge.",
+  "gren": "claude/project-thread-0h7gih",
+  "pr": 1933
+}

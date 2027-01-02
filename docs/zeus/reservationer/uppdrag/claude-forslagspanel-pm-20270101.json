@@ -1,0 +1,16 @@
+{
+  "id": "claude-forslagspanel-pm-20270101",
+  "vad": "540: projektledaren svarar på förslagspanelens fynd innan produktförslaget når ägaren (idékö 48 steg 4). Avstängt från början.",
+  "kedjesteg": "Produktförslag",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/FORSLAGSPANEL.md",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI och databaskedja, i drift efter Tobias summabundna ja, och påslagen av Tobias.",
+  "beroenden": "450, 485 och 499 i drift.",
+  "kraver_tobias": "Påslag av forslagspanel.aktiv.",
+  "gren": "claude/project-thread-2m8csd",
+  "lage": "Mergad #1928 och i drift 2027-01-02 (kvitto #1939), avstängd. Övriga filer är släppta. Återstår: Tobias beslut om påslag av forslagspanel.aktiv.",
+  "pr": 1928
+}

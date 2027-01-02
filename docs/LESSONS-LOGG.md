@@ -1843,3 +1843,51 @@ skapas i fasen Validering: 481 nekar Bygge utan startunderlag. Upprepning i ett 
 Molnet ger ett enda verifieringsförsök, så ett läsfel fäller hela uppdraget. Kod avgör det som kod kan avgöra: är formatet fel
 faller svaret utan modellanrop, och är det rätt får modellen uppdraget och svaret utan formatkravet. Ett kvitto till modellen
 räcker inte, eftersom den då fortfarande har sista ordet. Lägg aldrig text ur svaret i det betrodda underlaget.
+
+2027-01-01, Pants privata supportprov (531, 536, 537): ett godkännande som bara står i uppdragstexten godtas aldrig pålitligt av
+en granskande modell, och ska inte göra det. Starkare text (536) ändrade inget. Skilj på vad koden kan pröva själv (åtgärden) och
+vad modellen ska bedöma (svarstexten). Även därefter föll två av fem likadana ärenden på en AI-flagga, medan tre gick igenom. Är
+fallet förutsägbart och frågan alltid densamma ska produktens egen kod lösa det, och AI bara ta avvikelserna. Starta inte fler
+likadana prov förrän det första har klarat alla steg. Ett avbrutet uppdrag är inte en avslutad granskning: räkna bara `completed`
+och `failed`.
+
+2027-01-01, prov av om lärdomar hjälper (#1926): första provet kunde inte visa något, eftersom modellen klarade alla uppgifter
+utan lärdom. Kör ett litet förprov utan lärdom innan uppgifterna låses, med andra uppgifter än provets. Förproven visade
+också var minnet gör nytta: `gpt-6.1-sol` gjorde sällan allmänna fel i små uppgifter (4 av 36), men nästan alltid fel som beror på en
+egenhet i projektets data som ordern inte nämner (20 av 20). Spara därför projektets egenheter före allmänna råd.
+Ett prov som kör byggarens kod måste prövas även som vanlig användare: GitHubs maskiner nekade isoleringen som gick lokalt.
+En ny `.sql`-fil var som helst i repot kräver databaskedjan, även om den bara används i ett prov.
+2027-01-01, ett nytt steg före ägaren (540): lägg väntan i en egen tabell i stället för en ny status. En ny status i
+zeus_produktforslag hade rört varje ställe som läser status forslag. Med en egen tabell räckte det att byta notisen och vyn,
+och ett steg som står still kan inte dölja förslaget, eftersom vyn själv slutar dölja det när tiden gått ut. En sida som läser
+en tabell med namngivna kolumner slutar fungera mellan deploy och migration när kolumnerna är nya: läs alla kolumner där.
+
+2027-01-01, låst kravprov som delen inte kan göra grönt (Pants plan 15 del 2): provet kom från en tidigare del och krävde ordet
+"godkänt" i ett dokument utanför delens filer. Delen byggdes klart för 35 kr innan byggaren stoppade ordern för det. Omprövningen
+efter bygget fanns redan, men nås aldrig om byggaren stoppar i stället för att anropa klar. Pröva därför före bygget det som bygget
+inte kan påverka. Provkörningen av planen sa "K1 inte kört", och det lästes som en upplysning: kör repots låsta prov mot main innan
+en plan får ja, ett rött prov som bara läser filer utanför delen är ett stopp i väntan. En domare som får flytta provet fritt citerar
+gärna kodrader som delen sedan skriver om; säg vilka filer den inte får citera. Pröva instruktionen med den riktiga modellen på det
+verkliga fallet, flera gånger, innan den enda omstarten används.
+
+2027-01-01, ett krav på bevis som delen inte kunde ta fram (Pants plan 15 del 2, försök 2): ordern krävde prov mot ett riktigt
+DOM-träd, men paketlistan låg utanför delens filer. Byggaren skrev en egen DOM-modell och granskaren underkände den med rätta.
+Sänk då inte kravet och mjuka inte upp granskaren. Låt Zeus lägga in verktyget före bygget, som databasgrunden. Visa att beviset går
+att ta fram innan nästa betalda försök: samma sju prov kördes med jsdom mot den underkända koden och var gröna. Kontrollera också
+alltid i planen att varje klart-när går att bevisa med filerna som delen får ändra.
+
+2027-01-01, kvalitetskontrollen (415) kunde pröva 1 av 31 krav, eftersom testresultaten aldrig nådde den (Z019). Med bevis per
+orderrad blev det 4, 7, 10 och 11 av 31 vid fyra omkörningar av samma leveranser (tre olika markörtexter), eftersom kontrollens instruktion inte säger vad
+bevisen betyder; med en sådan mening blev det 14 av 31 två gånger. Målet 20 nåddes inte. Kör alltid en AI-bedömning mer än en gång
+innan en siffra redovisas. Den fristående granskningen hittade att ett rådgivande bevis ändå kunde ändra utfallet: markörens text
+innehöll en siffra (400 räknar den som ett värde på sidan) och provet kördes i byggytan före K1. Prova en rådgivande kontroll genom
+den riktiga kedjan, med och utan den, och kräv samma utfall. Resten beror mest på hur raderna är skrivna:
+flera saker i samma rad, "filen är orörd", "journalen anger" och sådant som kräver riktig databas eller en annan enhet. En rad i
+Klart när ska vara en sak som ett prov kan visa. Prova bevisvägen på verkliga gamla leveranser innan den mergas, och hämta underlaget
+ur G0 med kontrollsummor: en avskrift för hand saknade två fält. En provfils namn som börjar med streck blir en flagga till node.
+Databasprovet X7 går att köra lokalt på några minuter: `PGHOST=/var/run/postgresql sh tests/db/incidentprov_907.sh zeus_selftest` som
+postgres-användaren. Utan PGHOST stannar det i panel_470.sh, och det är inget fel i migrationen.
+
+2027-01-01, fynd ur molnbygget utan migration: en rapport som bara ska läsas kan sparas som en rad i `agent_events` med
+molnbyggets befintliga nyckel. Det kräver ingen databaskedja. Spara aldrig fynden i jobbloggen, som är publik. Läs ordern ur
+`zeus_byggorder`, inte ur `order['mal']`: där ligger också tidigare försök, och de ger falska stopp.

@@ -85,7 +85,7 @@ while read -r f; do
       echo 'X7 OK: 466 utan 456, 10/10 efter 464 och efter 472–474, rollback och mutation'
       ;;
   esac
-  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/514_*|*/515_*|*/517_*|*/520_*|*/521_*|*/523_*|*/524_*|*/527_*|*/533_*|*/531_*|*/532_*|*/534_*|*/536_*|*/537_*|*/535_*|*/538_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
+  case "$f" in */504_*|*/506_*|*/507_*|*/508_*|*/511_*|*/512_*|*/513_*|*/514_*|*/515_*|*/517_*|*/520_*|*/521_*|*/523_*|*/524_*|*/527_*|*/533_*|*/531_*|*/532_*|*/534_*|*/536_*|*/537_*|*/535_*|*/540_*|*/538_*|*/516_*) continue ;; esac  # installeras och provas sist, efter 476:s och 497:s prov
   if [ "$f" = - ]; then
     $Q -d "$DB" -c "update zeus_installningar set varde = '5000' where nyckel = 'budget.manadstak_totalt_sek'"
     continue
@@ -101,6 +101,8 @@ PGDATABASE="$DB" sh "$DIR/panel_470.sh" || fel "P1 469–470"
 $Q -d "$DB" -f "$DIR/krav_sokvagar_474.sql" || fel "V2 474"
 $Q -d "$DB" -f "$DIR/cell_ekonomi_479.sql" || fel "Ekonomi 479"
 $Q -d "$DB" -f "$DIR/qa_matning_482.sql" || fel "G-Q 482"
+# 541 byter samma källa som 482 (ej i drift). Provet lyfter bort 482 i sin egen transaktion, och 541 läggs inte i basen.
+$Q -d "$DB" -f "$DIR/qa_kravbevis_541.sql" || fel "QA:s instruktion 541"
 $Q -d "$DB" -f "$DIR/grundstabilitet_472.sql" || fel "G1 472"
 echo "X7 OK: driftlik bas ($(grep -vc '^-$' "$TMP/ordning") migrationer, sist $(tail -1 "$TMP/ordning"))"
 $Q -d "$DB" -f "$DIR/inget_fastnar_476.sql" || fel "L1.0 476"
@@ -181,6 +183,8 @@ mig "$DB" "$REPO"/supabase/migrations/537_*.sql || { tail -5 "$TMP/mig.err" >&2;
 mig "$DB" "$REPO"/supabase/migrations/535_*.sql || fel "Byggkvitto 535"
 $Q -1 -d "$DB" -f "$REPO/supabase/rollback/535_byggkvitto.sql" || fel "Återställning 535"
 mig "$DB" "$REPO"/supabase/migrations/535_*.sql || fel "Ominstallation 535"
+$Q -d "$DB" -f "$DIR/forslagspanel_pm_540.sql" || fel "Projektledaren svarar på panelen 540"
+mig "$DB" "$REPO"/supabase/migrations/540_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '540 gick inte att köra i basen'; }
 $Q -d "$DB" -f "$DIR/leadregister_538.sql" || fel "Leadregistret 538"
 mig "$DB" "$REPO"/supabase/migrations/538_*.sql || { tail -5 "$TMP/mig.err" >&2; fel '538 gick inte att köra i basen'; }
 LAGE=$(python3 -I "$DIR/x7_lage.py" lage "$REPO")

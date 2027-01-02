@@ -7,6 +7,7 @@ före bygget, i samma PR. Byggaren skriver bara tabeller, funktioner och sidor.
 Bara ett repo från Zeus egen mall utan egen databaskod får grunden. Annars byggs ordern som förut.
 """
 import json
+import re
 from pathlib import Path
 
 from cloud import projektbygge as pb
@@ -24,6 +25,11 @@ SLAPPS_UT = (API_UT, '!/db', '!/package.json', '!/package-lock.json')
 REGION = 'arn1'  # Stockholm, som databasen
 DATABASPAKET = {'pg', 'postgres', 'mysql2', 'mongodb', 'drizzle-orm', 'prisma', '@prisma/client', '@supabase/supabase-js',
                 '@neondatabase/serverless', '@vercel/postgres', 'better-sqlite3'}
+
+# Kräver ordern prov mot ett riktigt DOM-träd behövs ett paket, och paketlistan ligger utanför delens sökvägar.
+DOMKALLA = Path(__file__).resolve().parents[1] / 'projektmallar' / 'dom-prov' / 'paket.json'
+DOMKRAV = re.compile(r'\b[Rr]iktig(?:t|a)?\s+DOM\b|\bDOM-implementation|\bjsdom\b')
+DOMPAKET = {'jsdom', 'happy-dom', 'linkedom', 'domino'}
 
 
 # Finns någon av dem inte ger filer() None, och då ska planeraren inte räkna med grunden.
@@ -110,6 +116,36 @@ def filer(wt):
     return ut
 
 
+def dom_filer(wt):
+    """Paketlistan och låsfilen med jsdom för proven. None när repot inte är från Zeus mall eller redan har ett DOM-paket."""
+    wt = Path(wt)
+    if not (wt / 'ZEUS-PROJECT.json').is_file():
+        return None
+    try:
+        paket, las = (_json(wt, f) for f in ('package.json', 'package-lock.json'))
+        nytt = json.loads(DOMKALLA.read_text(encoding='utf-8'))
+        rot = las['packages']['']
+        if {**paket.get('dependencies', {}), **paket.get('devDependencies', {})}.keys() & DOMPAKET \
+                or any(las['packages'].get(k, v) != v for k, v in nytt['packages'].items()):
+            return None
+        paket['devDependencies'] = dict(sorted({**paket.get('devDependencies', {}), **nytt['devDependencies']}.items()))
+        rot['devDependencies'] = paket['devDependencies']
+        las['packages'] = dict(sorted({**las['packages'], **nytt['packages']}.items()))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return {'package.json': _text(paket), 'package-lock.json': _text(las)}
+
+
+DOMTEXT = """## Riktigt DOM-träd i proven, redan inlagt av Zeus i den här ordern
+
+- Ordern kräver prov mot ett riktigt DOM-träd. Zeus har lagt in `jsdom` som utvecklingspaket i `package.json` och
+  `package-lock.json`. Ändra dem inte. Kör `install` innan du kör proven.
+- Läs sidans egen HTML-fil: `import { JSDOM } from 'jsdom'`, sedan `new JSDOM(html, { url })`. Ge sidans skript
+  `dom.window.document`. Klicka med `element.click()` och skicka formulär med en riktig händelse (`dispatchEvent`).
+- Skriv ingen egen DOM-modell i de proven. jsdom räknar ingen layout: prova målytor mot stilmallen.
+"""
+
+
 ORDERTEXT = f"""## Databasgrund, redan skriven av Zeus i den här ordern
 
 - Bygg vidare på den. Skriv ingen egen anslutning, ingen egen migreringskörning och inget eget byggskript.
@@ -126,9 +162,10 @@ ORDERTEXT = f"""## Databasgrund, redan skriven av Zeus i den här ordern
 class Grund:
     """Grunden i en order. Filer utanför orderns sökvägar är Zeus: byggaren ändrar dem inte."""
 
-    def __init__(self, wt, sokvagar):
-        self.wt, self.sokvagar = Path(wt), sokvagar
+    def __init__(self, wt, sokvagar, text=''):
+        self.wt, self.sokvagar, self.text = Path(wt), sokvagar, text
         self.skrivna = {}
+        self.dom = False
 
     def forbered(self):
         if ror_databas(self.sokvagar):
@@ -136,12 +173,16 @@ class Grund:
         elif any(v.lstrip('/').startswith('api/') for v in self.sokvagar):
             nya = bara_api(self.wt)
         else:
-            return None
-        if nya is None:
-            return None
-        self.skrivna = nya
-        self._spara(nya)
-        return self
+            nya = None
+        self.skrivna = dict(nya or {})
+        self._spara(self.skrivna)
+        # Efter databasgrunden, som också ändrar paketlistan.
+        dom = dom_filer(self.wt) if DOMKRAV.search(self.text) else None
+        if dom:
+            self.dom = True
+            self.skrivna.update(dom)
+            self._spara(dom)
+        return self if self.skrivna else None
 
     def _spara(self, vilka):
         for path in vilka:
@@ -163,7 +204,12 @@ class Grund:
         self._spara(self.zeus_filer())
 
     def ordertext(self):
+        return '\n'.join(t for t in (self._grundtext(), DOMTEXT if self.dom else '') if t)
+
+    def _grundtext(self):
         if NYCKELFIL not in self.skrivna:
+            if '.vercelignore' not in self.skrivna:
+                return ''
             return ('## Funktioner i api/\n\n- Zeus har släppt ut mappen `api` i `.vercelignore` i den här ordern, så att Vercel '
                     'bygger funktionerna.\n')
         return ORDERTEXT + ', '.join(f'`{f}`' for f in sorted(self.skrivna)) + '.\n'

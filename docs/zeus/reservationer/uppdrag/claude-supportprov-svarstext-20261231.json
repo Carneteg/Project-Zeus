@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "supabase/migrations/537_supportprov_svarstext.sql, supabase/rollback/537_supportprov_svarstext.sql, supabase/migrations/vantar/537.json, tests/db/supportprov_svarstext_537.sql, tests/test_migration_537.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py, scripts/driftpaket/supportprov_537.sql, scripts/driftpaket/699.json, tests/test_drift_package_699.py",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och supportprovet genomfört till kvitterad hämtning.",
   "beroenden": "531 och 536 i drift.",
   "kraver_tobias": "Ja till att koden avgör släppet i provet oavsett supportchefens utlåtande, och till drift.",
   "gren": "claude/project-thread-kuy9b9",
-  "lage": "Tobias valde 2027-01-01 07:42 att koden avgör släppet. Protokoll: Zeus-private #65 (Tobias mergar). Därefter granskningsrunda 3/3 och full databaskedja.",
+  "lage": "Klar: 537 i drift 2027-01-01 (#1917). Provet genomfört från missad hämtning till ny kvittens 2027-01-01 (kvitto på #1243).",
   "pr": 1917
 }
