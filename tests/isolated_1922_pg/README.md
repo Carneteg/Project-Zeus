@@ -1,6 +1,41 @@
-# Målbevis #1922 · isolerat integrationsprov
+# Målbevis #1922 · isolerad koppling till projektledaren
 
-[Ägarbeslut](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8308750435) och [godkänd bas a7698d10](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8308594301). Efter [underkänt prov](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8309470721) måste Codex först köra exakt rättningsversion lokalt med exit 0. Claude granskar sedan oberoende på PostgreSQL 16.16. Använd en ren utcheckning av exakt överlämnad SHA med LF, utan lokala ändringar. Kör endast run.py enligt nedan, aldrig bridge.sql separat.
+[Mandat](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8309749052) · [Godkänd bas 89211ace](https://github.com/Carneteg/Project-Zeus/issues/1243#issuecomment-8309715937) · [Källversion för tillägget](https://github.com/Carneteg/Project-Zeus/tree/6a0de3bbf3360f5aa80079c88ab35dd57f51c03c/supabase/migrations)
+
+Kör från ren utcheckning av exakt kandidat som vanlig Linux-användare med befintlig PostgreSQL 16 och Python 3. Kör aldrig SQL-filerna separat.
+
+```sh
+python3 -I -B tests/isolated_1922_pg/run.py
+```
+
+Codex kör först lokalt. Claude granskar och kör samma SHA oberoende efter godkänt förprov. Logga SHA, ren arbetskatalog, serverversion, exitkod och första avvikelse eller alla fyra PASS. Inget i provet aktiverar en skarp funktion.
+
+## Fjärde provet
+
+Efter basens tre PASS återanvänder provet det tillfälliga klustret. Det byter ut de syntetiska indata som hör till bryggan, behåller tidigare målbeslut och effekter och lägger till cell 7. run.py låser källfilerna med Git-blobbar innan initdb. chain.sql laddar exakt följande delar ur källorna.
+
+| Källa | Rader | Funktion |
+|---|---|---|
+| 390 | 40–69, 359–671 | Arbetsrad med integritetsvillkor och hela zeus_projektledare_steg_390 |
+| 410 | 255–269, 328–370, 699–741 | Kortklassning, ägargrind och ändringar i steget |
+| 425, 440 | 465–495 respektive 123–144 | Ändringar i steget med respektive funktionskontroll |
+| 400, 437 | 106–109 respektive 77–130 | Filtrering av styrtext och tolkning av flöden |
+| 509 | 32–45, 48–76, 79–124 | Urval av delar, sidor och orderkrav |
+
+Slutlig md5 för pg_get_functiondef på steg_390 måste vara `781ee3613e8cffcb56ab0a475722cd63`. Provets ingång lab.accept1922 tar bara ett kvitto-id. Sessionens fiktiva databasroll måste motsvara granskare och projekt i ett fryst kvitto av version 1. Den verkliga projektledarfunktionen ska ändra arbetsraden från redo till klar och skriva sin ordinarie händelse. Först därefter kontrolleras orderurvalet och den tidigare provade målrevisionen. Vid fel återställs hela övergången. Vid ny effekt länkar lab.step_link samma transaktions kvitto, cell, mål, revision och målhändelse till projektledarens händelse. Fixturen har precis en sådan händelse för planen. Saknad eller tvetydig träff gör att övergången misslyckas.
+
+Klarkrav utöver basen
+
+- Fem direkta behörighetsavslag med 42501. Ändring av fryst kvitto och länk ska ge P1922. Fel projekt nekas både före och efter omstart.
+- Sju kvittoavslag för saknat kvitto, fel kontraktsversion, fel granskare, annan källa, fel tid, annan bindning och underkänt utfall.
+- Elva motprov för mandat, nödstopp, paus, väntande ägarbeslut, beroende granskning, saknade kriterier, fel kravhash, repo, orderurval, webbläsarkvitto och revisionsbyte. Kontrollera arbetsrad, händelser och effekter före rollback.
+- Giltigt kvitto ger new med en länkad projektledarhändelse. Efter nytt beslut och omstart ska samma kvitto ge replay, annan observation conflict och revision 2 no_effect. Totalt fyra par i hela provet.
+
+## Vad provet lämnar öppet
+
+Behörigheterna är databasroller i provklustret. Konton, sessioner från Zeus, mätkälla, fasta klockslag, kravtexter, release och granskning är syntetiska. Nödstopp, paus, repo, hinderlogg och åtgärd vid saknat slutbevis har lokala ersättningar. 509 väljer verkligt orderunderlag men jämförelsen av två förväntade texter är fixturspecifik. 517 använder fortfarande bryggans förenklade zeus_order_provkrav_400. Övriga tabeller utanför de angivna definitionerna är projektioner. Endast slutvägen i steg_390 körs. Ingen start från Kommandobryggan, schemaläggning, livebehörighet, faktisk publicering, extern mätning eller kundeffekt verifieras.
+
+## Tidigare basprov 89211ace
 
 ## Källor och ordning
 

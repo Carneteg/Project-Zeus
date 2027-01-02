@@ -82,8 +82,38 @@ def bridge():
             .replace("@CELL@", uid(6)).replace("@ORDER1@", uid(71)).replace("@ORDER2@", uid(72)))
 
 
+CHAIN = (
+    ("390_projektledare_verkstall.sql", "98cd1bd0a478a4fe400320069c86c575c2b800b0", [[40,69],[359,671]]),
+    ("410_projektledare_fore_plan.sql", "73d3d798b5b0abc997e187bd219f35ff66d806a4", [[255,269],[328,370],[699,741]]),
+    ("425_projektledare_agerar.sql", "307e7d73a6dd03a58e02d3cecf47c8f039483521", [[465,495]]),
+    ("440_beslut_utfall.sql", "c4056e2ac80ce4eb1baf0380438dae79a9b463b5", [[123,144]]),
+    ("400_g0_kedja.sql", "5b4a358a75ec0d60b6346400fa951642d42a1551", [[106,109]]),
+    ("437_flodesprov.sql", "8506099e3620b7334b51abdfd1d4f79531d01a02", [[77,130]]),
+    ("509_provkrav_per_del.sql", "99823abe34743259a0b75cb29c3ec5be73fdc3b8", [[32,45],[48,76],[79,124]]),
+)
+
+
+def chain():
+    here = Path(__file__).resolve().parent
+    blocks = []
+    for name, blob, ranges in CHAIN:
+        data = (here.parents[1] / "supabase" / "migrations" / name).read_bytes()
+        if hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() != blob:
+            raise RuntimeError("wrong chain source: " + name)
+        lines = data.decode("utf-8").split("\n")
+        for start, end in ranges:
+            blocks.append("\n".join(lines[start-1:end]))
+    seed = (here / "bridge.sql").read_text(encoding="utf-8")
+    seed = seed[seed.index("INSERT INTO board_projects"):seed.index("-- Test adapter only")]
+    script = (here / "chain.sql").read_text(encoding="utf-8")
+    return (script.replace("-- CELL7 SEED", seed).replace("-- CHAIN SOURCES", "\n".join(blocks))
+            .replace("@CELL@", uid(7)).replace("@ORDER1@", uid(73)).replace("@ORDER2@", uid(74))
+            .replace("@REPO@", uid(81)).replace("@REVIEWER@", uid(42)).replace("@OTHER@", uid(6)))
+
+
 def test(root):
     definitions = bridge()
+    chain_sql = chain()
     data = root / "data"
     env = dict(PATH=os.environ["PATH"], LC_ALL="C", HOME=str(root), TZ="UTC")
     # pg_ctl interprets server options through a shell. Only use mkdtemp in /tmp.
@@ -312,6 +342,100 @@ def test(root):
             f"WHERE cell={uid(6)} AND rev=1", "1")
         count(3)
         print("PASS 390/143/229/400/466: busy, reject, new, restart, replay, conflict, one pair")
+
+        sql(fixture(7))
+        sql(chain_sql)
+        sql("SELECT md5(pg_get_functiondef('public.zeus_projektledare_steg_390(uuid)'::regprocedure))",
+            "781ee3613e8cffcb56ab0a475722cd63")
+
+        def register(ticket, version=1, **params):
+            proof = finish(7, obs=ticket, **params).split("lab.finish(", 1)[1].split("::lab.evidence", 1)[0]
+            sql(f"INSERT INTO lab.receipts1922 VALUES ({uid(ticket)},{version},{proof}::lab.evidence)")
+
+        register(91)
+        register(92, version=2)
+        register(93, reviewer=41)
+        register(94, source="Y")
+        register(95, measured=stamp(3))
+        register(96, binding=6)
+        register(97, passed=False)
+        register(98)
+        sql("DELETE FROM lab.receipts1922", error="P1922")
+        identity = "SET SESSION AUTHORIZATION reviewer1922; "
+        accept = f"SELECT lab.accept1922({uid(91)})"
+        for command in [
+            "SET SESSION AUTHORIZATION observer1922; " + accept,
+            identity + f"SELECT public.zeus_projektledare_steg_390({uid(7)})",
+            identity + "UPDATE lab.receipts1922 SET version=1",
+            identity + finish(7),
+            identity + finish(7).replace("lab.finish", "lab.integrated"),
+        ]:
+            sql(command, error="42501")
+        print("verified 5 permission refusals and frozen contract")
+
+        def untouched():
+            count(3)
+            sql("SELECT lage,(SELECT count(*) FROM agent_events),"
+                "(SELECT verified390 FROM lab.work390) FROM zeus_projektledare_arbete_390", "redo|0|f")
+
+        sql("SET SESSION AUTHORIZATION other1922; " + accept, "denied")
+        untouched()
+        for ticket, outcome in [(90, "denied"), (92, "denied"), (93, "denied"), (94, "stale"),
+                                (95, "time"), (96, "delivery"), (97, "unverified")]:
+            sql(identity + f"SELECT lab.accept1922({uid(ticket)})", outcome)
+            untouched()
+            print("receipt refusal", ticket, outcome)
+
+        for change, outcome in [
+            ("DELETE FROM zeus_projektmandat", "paused"),
+            ("UPDATE lab.controls SET stopped=true", "paused"),
+            ("UPDATE lab.controls SET paused=true", "paused"),
+            (f"INSERT INTO zeus_agarbeslut(id,project_id,status,beslutsklass) VALUES "
+             f"({uid(82)},{uid(7)},'vantar','affar')", "owner"),
+            ("UPDATE zeus_granskningar SET oberoende=false", "no_delivery"),
+            ("UPDATE zeus_granskningar SET kriterier='[]'", "no_delivery"),
+            ("UPDATE agent_tasks SET kravhash=repeat('a',64)", "no_delivery"),
+            ("UPDATE zeus_repo_lasningar SET status='fel'", "no_delivery"),
+            ("UPDATE zeus_byggplaner SET delar=jsonb_set(delar,'{0,mal}','\"Fel\"')", "order_scope"),
+            ("UPDATE zeus_projekt_leveranskvitton SET webblasarprov=NULL WHERE pr_nummer=12", "content400"),
+            (decision(7, 2, "Y"), "stale"),
+        ]:
+            sql("BEGIN; " + change + "; " + identity + accept +
+                "; RESET SESSION AUTHORIZATION; SELECT lage,(SELECT count(*) FROM agent_events),"
+                "(SELECT count(*) FROM lab.effect),(SELECT count(*) FROM lab.event)"
+                " FROM zeus_projektledare_arbete_390; ROLLBACK", outcome + "\nredo|0|3|3")
+            print("step refusal", outcome, change)
+        untouched()
+        sql(identity + accept, "new")
+        sql("SELECT lage,orsak FROM zeus_projektledare_arbete_390",
+            "klar|aktuell_kravbindning_verifierad")
+        count(4)
+
+        def linked():
+            sql(f"""SELECT count(*) FROM agent_events e
+                JOIN lab.step_link l ON l.step_id=e.id AND l.cell=(e.data->>'project_id')::uuid
+                JOIN lab.effect x USING(cell,goal,rev)
+                JOIN lab.event h USING(cell,goal,rev)
+                JOIN lab.receipts1922 r ON r.id=l.ticket AND r.proof IS NOT DISTINCT FROM x.proof
+                WHERE e.event_type='projektledare_steg_390' AND e.data->>'lage'='klar'
+                  AND e.data->>'orsak'='aktuell_kravbindning_verifierad'
+                  AND e.data->>'plan_id'=({uid(17)}::uuid)::text AND e.data->>'plan_sha'=repeat('c',64)
+                  AND e.data->>'kravversion'='1' AND e.data->>'kravhash'=repeat('b',64)
+                  AND r.id={uid(91)} AND x.cell={uid(7)} AND x.rev=1""", "1")
+            sql("SELECT count(*) FROM agent_events", "1")
+
+        linked()
+        sql("DELETE FROM lab.step_link", error="P1922")
+        sql(decision(7, 2, "Y"))
+        run(ctl + ["-m", "fast", "stop"])
+        start()
+        sql(identity + accept, "replay")
+        sql(identity + f"SELECT lab.accept1922({uid(98)})", "conflict")
+        sql("SET SESSION AUTHORIZATION other1922; " + accept, "denied")
+        sql(f"SELECT rev,state FROM lab.current_status WHERE cell={uid(7)}", "2|no_effect")
+        count(4)
+        linked()
+        print("PASS step 390/410/425/440 + 509: rights, refusals, linked event, restart, replay")
     finally:
         if (data / "postmaster.pid").exists():
             run(ctl + ["-m", "fast", "stop"])
