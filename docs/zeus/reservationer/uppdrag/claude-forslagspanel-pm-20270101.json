@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "docs/zeus/FORSLAGSPANEL.md",
   "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI och databaskedja, i drift efter Tobias summabundna ja, och påslagen av Tobias.",
   "beroenden": "450, 485 och 499 i drift.",
-  "kraver_tobias": "Påslag av forslagspanel.aktiv.",
+  "kraver_tobias": "Inget.",
   "gren": "claude/project-thread-2m8csd",
-  "lage": "Mergad #1928 och i drift 2027-01-02 (kvitto #1939), avstängd. Övriga filer är släppta. Återstår: Tobias beslut om påslag av forslagspanel.aktiv.",
+  "lage": "Mergad #1928, i drift 2027-01-02 (kvitto #1939) och påslagen samma dag, bekräftad av Tobias på beslutskort 07:09 svensk tid. Första riktiga produktförslaget följs upp under idékö 48.",
   "pr": 1928
 }
