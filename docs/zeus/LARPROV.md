@@ -137,8 +137,8 @@ därför nå båda. Filer som nästan alla ordrar listar (`.vercelignore`, `pack
 
 - **Ett arbetssätt som fungerat** sparas bara ur en rättning som granskaren godkände utan sakfel. Att texten är granskarens egen
   ansvarar molnkoden för. Inget sparas ännu: det kräver en ändring i molnets granskning när 539 är i drift.
-- **Motbevis:** startade ett bygge när arbetssättet fanns och fick ändå ett sakfel som nämner en av dess filer visas
-  arbetssättet inte mer. Databasen vet inte om just det bygget fick se det, så ett arbetssätt kan stängas av i onödan.
+- **Motbevis:** startade ett bygge när arbetssättet fanns och fick ändå ett sakfel som nämner en av dess filer, eller
+  samma sorts fil, visas arbetssättet inte mer. Databasen vet inte om just det bygget fick se det, så ett arbetssätt kan stängas av i onödan.
 - **Jämförelse mot 105 gamla ordrar i tre projekt, utan modell:** det gamla urvalet gav 73 ordrar en lärdom, och i 53 av dem stod
   ett fel som byggaren inte kunde rätta. Det nya gav 41 ordrar en lärdom och inget sådant fel. Det visar att lärdomen når rätt
   mottagare, inte att fler byggen lyckas.

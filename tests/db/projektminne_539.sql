@@ -88,6 +88,7 @@ begin
 
   -- Filträff: mönster räknas, och gemensamma filer bara när felet nämner dem.
   if zeus_filtraff_539(array['api/*'], array['api/pris.js'], null) <> 3 or zeus_filtraff_539(array['api/pris.js'], array['api/*'], null) <> 3
+     or zeus_filtraff_539(array['api/'], array['api/pris.js'], null) <> 3 or zeus_filtraff_539(array['api/'], array['apix/pris.js'], null) <> 0
      or zeus_filtraff_539(array['a_b.js'], array['axb.js'], null) <> 0 or zeus_filtraff_539(array['*'], array['api/pris.js'], null) <> 0
      or zeus_filtraff_539(array['.vercelignore', 'a.js'], array['.vercelignore', 'b.js'], 'Granskaren: Sakfel: b.js: fel') <> 0
      or zeus_filtraff_539(array['.vercelignore', 'a.js'], array['.vercelignore'], 'Granskaren: Sakfel: .vercelignore: fel') <> 3 then
@@ -142,6 +143,16 @@ begin
       raise exception '539: räknades som motbevis: %', v;
     exception when others then if sqlerrm <> 'visas' then raise; end if; end;
   end loop;
+  -- Nya databasändringar har alltid nya nummer, och en order kan ha mönster. Motbeviset ska gälla även där.
+  for v, l in values ('db/12_upp.sql', 'db/601_upp.sql'), ('api/*', 'api/x.js') loop
+    update zeus_byggorder set sokvagar = array[v] where id = rattad;
+    update zeus_byggorder set sokvagar = array[l], utfall = 'Granskningshinder (365): ingen modell' where id = m;
+    update zeus_byggorder set sokvagar = array[l] where id = ny;
+    if zeus_byggarens_lardomar_539(ny) !~ 'Fungerade' then raise exception '539: arbetssättet saknas för %', l; end if;
+    update zeus_byggorder set utfall = 'Granskaren: Sakfel: ' || l || ': blev fel' where id = m;
+    if zeus_byggarens_lardomar_539(ny) ~ 'Fungerade' then raise exception '539: motbeviset missar %', l; end if;
+  end loop;
+  update zeus_byggorder set sokvagar = array['api/pris.js', '.vercelignore'] where id in (rattad, ny);
   delete from zeus_moln_korningar where byggorder_id = m;
   delete from zeus_byggorder where id = m;
   if not zeus_projektlardom_aterkalla_539(rattad, 'Gäller inte längre efter bytet.') or zeus_projektlardom_aterkalla_539(rattad, 'Gäller inte längre.') then

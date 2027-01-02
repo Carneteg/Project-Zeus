@@ -50,12 +50,13 @@ set search_path = pg_catalog, pg_temp as $$
     else 'okand' end
 $$;
 
--- Hur nära två ordrars filer ligger: 3 samma fil (eller mönster, som i molnets fnmatch), 2 samma sorts fil (601_upp.sql och
+-- Hur nära två ordrars filer ligger: 3 samma fil (eller mönster och mapp, som i molnet), 2 samma sorts fil (601_upp.sql och
 -- 12_upp.sql), 0 ingen träff. Filer som nästan alla ordrar listar räknas bara när felet själv nämner dem.
 create function public.zeus_filtraff_539(p_order text[], p_lardom text[], p_utfall text) returns int language sql immutable
 set search_path = pg_catalog, pg_temp as $$
   with f as (
-    select x, lower(x) as l, replace(replace(replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_'), '*', '%'), '?', '_') as m, sida
+    select x, lower(x) as l, replace(replace(replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_'), '*', '%'), '?', '_')
+             || case when right(x, 1) = '/' then '%' else '' end as m, sida
       from (select unnest(p_order) as x, 1 as sida union all select unnest(p_lardom), 2) a
      where x !~ '^[*/]*$'
        and (x !~ '(^|/)(\.vercelignore|vercel\.json|package\.json|package-lock\.json|README\.md|ZEUS-PROJECT\.json)$'
@@ -84,7 +85,8 @@ set search_path = pg_catalog, public, pg_temp as $$
                                   and (k.plan_id, k.del_nr) is distinct from (o.plan_id, o.del_nr)
       left join public.zeus_projektlardom l on l.order_id = k.id
      where case when k.status = 'godkand' then l.order_id is not null and l.aterkallad_at is null
-                  -- Motbevis: ett bygge som startade när arbetssättet fanns fick ändå ett sakfel som nämner en av dess filer.
+                  -- Motbevis: ett bygge som startade när arbetssättet fanns fick ändå ett sakfel som nämner en av
+                  -- dess filer eller samma sorts fil.
                   -- Starten räknas, eftersom byggarens text tas fram då. Uppdragets sparade mål kan vara äldre.
                   and not exists (
                     select from public.zeus_byggorder m
@@ -92,7 +94,8 @@ set search_path = pg_catalog, public, pg_temp as $$
                        and public.zeus_lardom_orsak_539(m.utfall) = 'sakfel'
                        and exists (select from public.zeus_moln_korningar s where s.byggorder_id = m.id and s.startad_at >= l.bekraftad_at)
                        and public.zeus_filtraff_539(m.sokvagar, k.sokvagar, null) > 0
-                       and exists (select from unnest(k.sokvagar) f where strpos(m.utfall, f) > 0))
+                       and exists (select from unnest(m.sokvagar || k.sokvagar) f where strpos(m.utfall, f) > 0
+                                     and public.zeus_filtraff_539(array[f], k.sokvagar, m.utfall) > 0))
                 else k.status in ('underkand', 'stoppad')
                      and public.zeus_lardom_orsak_539(k.utfall) not in ('avslutad', 'drift', 'bestallning') end),
   unik as (select distinct on (nyckel) * from kandidat where narhet > 0
