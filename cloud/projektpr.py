@@ -2015,8 +2015,9 @@ def run_order(order, *, db, tokens, vaxel_factory, workroot, run_id, request=htt
         # #1134, 376: leveranskvittot efter merge; inget här får ändra orderns utfall eller stoppa körningen.
         if pekat:
             try:
-                tid = provning.bevistid() if hasattr(provning, 'bevistid') else kbm.MAX_TID_S
                 if kbm.samma_innehall(gh, head, merge_sha):
+                    # Läses efter GitHub-anropen, så att de räknas av och kvittots reserv står kvar.
+                    tid = provning.bevistid() if hasattr(provning, 'bevistid') else kbm.MAX_TID_S
                     order['_kravbevis'] = kbm.bevisa(pekat, head, lambda rot, *a: git(gitdir, rot, *a, run=run), sandbox,
                                                      pb.INSTALL, tid)
             except Avbruten:

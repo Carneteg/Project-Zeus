@@ -330,6 +330,23 @@ class Kedjan(tp.Flodet):
         self.assertLess(p.bevistid(), 0)
         self.assertEqual(kb.bevisa({1: PROV}, 'x', None, None, (), p.bevistid()), {})
 
+    def test_tiden_lases_efter_github_anropen(self):
+        """Långsamma svar från GitHub tar av bevisens tid, aldrig av kvittots."""
+        klocka = [0]
+
+        class Trog(GitHubMedTrad):
+            def __call__(self, method, path, *a):
+                if '/git/commits/' in path:
+                    klocka[0] += 30 * 60
+                return super().__call__(method, path, *a)
+        p = pp.Provning(None, {'ZEUS_TIMEOUT_MIN': '30'}, now=lambda: klocka[0])
+        with mock.patch.object(pp, 'provarunderlag', lambda *a, **k: None):
+            self.assertEqual(self.kedja(provning=p), {1: PROV})
+            self.tearDown()
+            self.setUp()
+            self.assertIsNone(self.kedja(provning=p, gh=Trog()))
+        self.assertTrue(self.res['ok'], self.res)
+
     def test_underkand_del_ger_inget_bevis(self):
         self.assertIsNone(self.kedja(fynd=[('sakfel', 'index.html: fel rubrik')]))
         self.assertFalse(self.res['ok'])

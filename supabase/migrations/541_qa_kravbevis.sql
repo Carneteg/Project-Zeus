@@ -6,7 +6,9 @@
 --
 -- 541 byter en källa och lägger till ett självtest, och inget annat:
 --   zeus_qa_rollpaket_415() (v0.3): 452:s text ordagrant, och sist tre meningar om markören.
--- Saknas markören gäller reglerna som förut, så 541 ändrar inget för kvitton utan bevis och kan gå i drift före eller efter koden.
+-- Saknas markören gäller reglerna som förut, så 541 ändrar inget för kvitton utan bevis.
+-- Ordning: koden i #1937 först, sedan 541. Koden tar bort markörer med samma namn som sidan själv skriver; utan den kan en sida
+-- ge sig själv ett bevis. Backas koden ska 541 återställas samtidigt.
 -- Signatur, språk, volatilitet, search_path, ägare och rättigheter är oförändrade. Inga tabeller, rader, triggrar, cron-jobb
 -- eller inställningar. 482 (ej i drift) byter samma källa med md5-kontroll och stannar därför när 541 är installerad; 482 måste
 -- då skrivas om, eftersom dess regel om mätvärden annars inte räknar markören.
