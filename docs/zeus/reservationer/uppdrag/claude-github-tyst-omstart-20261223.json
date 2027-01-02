@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "cloud/github_app.py, cloud/projektpr.py, cloud/test_github_app.py, cloud/test_projektpr.py, tests/db/g0_orderkvitto_appfel.py, tests/db/g0_orderkvitto_floede.py, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-github-tyst-omstart-20261223.json (ny), docs/zeus/overlamning/claude-github-tyst-omstart-20261223.md (ny)",
   "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI, grön G0-simulering och Tobias ja.",
   "beroenden": "Bygger på #1740.",
   "kraver_tobias": "Ja: cloud/github_app.py och cloud/projektpr.py står på C-listan, och Tobias har bett om frågan före merge.",
   "gren": "claude/project-thread-8njj7w",
-  "lage": "Byggd och provad 2026-12-23; väntar på granskning, CI och Tobias ja.",
-  "pr": null
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1750 är mergad. Tidigare: Byggd och provad 2026-12-23; väntar på granskning, CI och Tobias ja.",
+  "pr": 1750
 }

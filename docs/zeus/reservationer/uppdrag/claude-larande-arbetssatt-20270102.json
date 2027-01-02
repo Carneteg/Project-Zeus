@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "cloud/projektpr.py (granskningen och slutet av run_order), cloud/test_projektpr.py, cloud/test_kravprov.py (RPC-listan), docs/zeus/LARPROV.md, docs/LESSONS-LOGG.md, egna uppdragsrader",
   "klart": "GODKÄNN på exakt head, grön CI, ja från Tobias och merge.",
   "beroenden": "539 i drift (klart 2027-01-02).",
   "kraver_tobias": "Ja före merge, eftersom ändringen börjar verka vid merge.",
-  "lage": "Påbörjad 2027-01-02.",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1954 är mergad. Tidigare: Påbörjad 2027-01-02.",
   "gren": "claude/project-thread-0h7gih",
   "pr": 1954
 }

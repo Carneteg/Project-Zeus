@@ -1,0 +1,16 @@
+{
+  "id": "claude-stadning-uppdrag-20270102",
+  "vad": "Stänga Claudes uppdragsrader som är klara på main och i drift, och avskriva de väntande migrationerna 482 och 486.",
+  "kedjesteg": "Styrning (slutföra det påbörjade)",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/ (Claudes egna rader), supabase/migrations/STATUS.json, supabase/migrations/vantar/482.json, supabase/migrations/vantar/486.json, tests/test_driftordning_482.py",
+  "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, och 482 och 486 syns inte längre som väntande i Kommandobryggan.",
+  "beroenden": "AGARBESLUT i Zeus-private mergad av Tobias. Merge efter #1956.",
+  "kraver_tobias": "Ja till avskrivningen, givet på beslutskort 2027-01-02.",
+  "gren": "claude/project-thread-h5lv6c",
+  "pr": 1957,
+  "lage": "Påbörjad 2027-01-02."
+}

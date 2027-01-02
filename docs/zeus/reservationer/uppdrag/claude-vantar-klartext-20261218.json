@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "sites-admin/v3/src/js/41c-vantar.js, sites-admin/v3/src/js/66-idag.js, sites-admin/v3/src/css/08-vantar.css, sites-admin/v3/index.html, sites-admin/test-v3-vantar.cjs, docs/zeus/reservationer/uppdrag/claude-vantar-klartext-20261218.json",
   "klart": "PR mergad och Kommandobryggan visar klartexten i produktion.",
   "beroenden": [],
   "kraver_tobias": "Nej (teknisk klientändring, ingen styrfil, ingen migration).",
-  "lage": "PR öppnad 2026-12-18.",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1646 är mergad. Publicerad från main. Tidigare: PR öppnad 2026-12-18.",
   "gren": "claude/vantar-klartext",
-  "pr": null
+  "pr": 1646
 }
