@@ -269,6 +269,41 @@ class Provet(unittest.TestCase):
         self.assertEqual(u['utfall'], 'godkand')
         self.assertEqual([f['typ'] for f in u['fynd']], ['bevis_saknas'])
 
+    def test_saknad_installning_i_driften_ar_ett_hinder(self):
+        """Pant 2 januari 2027: ägarsidan svarade 503 för att koden inte var satt, och delen skulle byggas om i onödan."""
+        class Oinstalld(Sida):
+            status, ord, alltid = ['503 POST /api/inbjudan'], 'Ägarens kod är inte satt', ''
+
+            def ny(self, unik):
+                return {**super().ny(unik), 'text': 'Boka tid\n' + self.alltid}
+
+            def gor(self, s):
+                svar = super().gor(s)
+                text = svar['text'] + '\n' + self.alltid
+                return {**svar, **({'text': text + '\n' + self.ord, 'serverfel': self.status} if s['gor'] == 'klicka' else {'text': text})}
+        f = {**FEL, 'del': 'krav', 'grund': 'krasch', 'steg': [FYLL, BOKA], 'bevis': {'typ': 'serverfel', 'text': ''}}
+        u = prova(Klient(gor(*ALLT), dom([f])), Oinstalld())
+        self.assertEqual(u['utfall'], 'hinder')
+        self.assertIn('Sidan säger: Ägarens kod är inte satt. Ett nytt bygge hjälper inte förrän', u['motivering'])
+        self.assertIn('kunde inte prova hela delen', u['rapport'])
+        # Ett annat serverfel, en annan förklaring och ett riktigt fel vid sidan av underkänner som förut.
+        for status, ord, alltid in ((['500 POST /api/inbjudan'], Oinstalld.ord, ''), (Oinstalld.status, 'Databasen svarar inte', ''),
+                                    ([*Oinstalld.status, '500 GET /api/x'], Oinstalld.ord, ''),
+                                    (Oinstalld.status, 'Databasen svarar inte', 'Adressen är inte ifylld')):
+            sida = Oinstalld()
+            sida.status, sida.ord, sida.alltid = status, ord, alltid
+            self.assertEqual(prova(Klient(gor(*ALLT), dom([f])), sida)['utfall'], 'underkand', (status, ord, alltid))
+        # Beviset får vara sidans ord om inställningen, men inte någon annan text.
+        for text, utfall in (('Ägarens kod är inte satt', 'hinder'), ('Något gick fel', 'underkand')):
+            sida = Oinstalld()
+            sida.ord = 'Ägarens kod är inte satt. Något gick fel'
+            g = {**f, 'grund': 'fel_indata', 'bevis': {'typ': 'syns', 'text': text}}
+            self.assertEqual(prova(Klient(gor(*ALLT), dom([g])), sida)['utfall'], utfall, text)
+        u = prova(Klient(gor(*ALLT), dom([f, FEL])), Oinstalld(dubbel=True))
+        self.assertEqual(u['utfall'], 'underkand')
+        self.assertIn('Ett dubbelklick på Boka', u['motivering'])
+        self.assertNotIn('inte satt', u['motivering'])
+
     def test_pahittade_fel_ersatter_inte_handlingarna(self):
         fel = [{**FEL, 'del': d, 'grund': 'fel_indata', 'bevis': {'typ': 'syns', 'text': 'Finns inte'}}
                for d in ('konstiga_varden', 'avbrott', 'tva_ganger')]
