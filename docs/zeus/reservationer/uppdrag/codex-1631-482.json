@@ -1,0 +1,15 @@
+{
+  "id": "codex-1631-482",
+  "vad": "#1631 isolerad 482 ovanpå 541",
+  "kedjesteg": "K4",
+  "byggare": "codex",
+  "granskare": "Claude på exakt version",
+  "reserv": "claude",
+  "lage": "Isolerad kandidat enligt #1243/8309749052. Ingen inkoppling.",
+  "skrivomrade": "tests/isolated_1631/482.sql, tests/isolated_1631/run.py, tests/isolated_1631/README.md, docs/zeus/reservationer/uppdrag/codex-1631-482.json",
+  "klart": "Fyra radtyper och fem fynd provade på exakt version i lokal PG16.",
+  "beroenden": "541 och bevisreglerna #1631/8309483152",
+  "kraver_tobias": "Separat beslut före vidare steg.",
+  "gren": "codex/1631-482-pa-541",
+  "status": "pågår"
+}
