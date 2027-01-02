@@ -10,7 +10,7 @@
   "klart": "GODKÄNN på exakt head, grön CI och merge. Ett fel i kontrollen ändrar aldrig bygget.",
   "beroenden": "#1926 (mergad). Returen till planeraren och förslag vid upprepat fel kräver en migration och kommer senare.",
   "kraver_tobias": "Ja till att rapporten börjar verka vid merge (kort 2027-01-01). Att låta kontrollen stoppa en order kräver ett eget beslut.",
-  "lage": "Påbörjad 2027-01-01.",
+  "lage": "Byggd. Tobias sa ja på kortet 2027-01-02. Väntar på andra granskningen och merge.",
   "gren": "claude/project-thread-0h7gih",
   "pr": 1933
 }

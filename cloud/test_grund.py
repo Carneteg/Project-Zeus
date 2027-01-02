@@ -73,6 +73,49 @@ class Grund(unittest.TestCase):
         self.assertNotIn('!/api/', self.las('.vercelignore'))
         self.assertEqual(self.las('.vercelignore').count('!/api\n'), 1)
 
+    DOM = 'Varje svar provas som knapp mot ett riktigt DOM-träd.'
+
+    def test_kravs_ett_riktigt_dom_trad_lagger_zeus_in_provpaketet(self):
+        # Pant plan 15 del 2, 2027-01-01: ordern krävde provet, men paketlistan låg utanför delens filer och granskaren
+        # underkände den egna DOM-modellen.
+        vagar = ['app/*', 'tests/*']
+        fore = json.loads(self.las('package.json'))
+        for text in ('', 'Sidan läser DOM:en.', 'Prova knapparna.', 'En riktig domare väljer lag.'):
+            self.assertIsNone(gr.Grund(self.wt, vagar, text).forbered(), text)
+        self.assertEqual(json.loads(self.las('package.json')), fore)
+        g = gr.Grund(self.wt, vagar, self.DOM).forbered()
+        self.assertEqual(sorted(g.zeus_filer()), ['package-lock.json', 'package.json'])
+        paket, las = (json.loads(self.las(f)) for f in ('package.json', 'package-lock.json'))
+        self.assertEqual(paket['devDependencies'], las['packages']['']['devDependencies'])
+        self.assertRegex(paket['devDependencies']['jsdom'], r'^\d+\.\d+\.\d+$')
+        self.assertEqual({k: v for k, v in paket.items() if k != 'devDependencies'},
+                         {k: v for k, v in fore.items() if k != 'devDependencies'})
+        for namn, post in las['packages'].items():
+            if namn and namn in json.loads(gr.DOMKALLA.read_text())['packages']:
+                self.assertTrue(post['dev'] and post['integrity'].startswith('sha512-'), namn)
+                self.assertTrue(post['resolved'].startswith('https://registry.npmjs.org/'), namn)
+                self.assertNotIn('hasInstallScript', post)
+        self.assertIn('jsdom', g.ordertext())
+        self.assertNotIn('Databasgrund', g.ordertext())
+        # Byggaren kan inte byta ut paketet, och nästa order ser det på plats.
+        (self.wt / 'package.json').write_text('{}', encoding='utf-8')
+        g.aterstall()
+        self.assertEqual(json.loads(self.las('package.json')), paket)
+        self.assertIsNone(gr.Grund(self.wt, vagar, self.DOM).forbered())
+
+    def test_provpaketet_och_databasgrunden_i_samma_order(self):
+        g = gr.Grund(self.wt, VAGAR, self.DOM).forbered()
+        paket = json.loads(self.las('package.json'))
+        self.assertIn('pg', paket['dependencies'])
+        self.assertIn('jsdom', paket['devDependencies'])
+        self.assertEqual(json.loads(g.zeus_filer()['package.json']), paket)
+        self.assertIn('Databasgrund', g.ordertext())
+        self.assertIn('Riktigt DOM-träd', g.ordertext())
+
+    def test_provpaketet_ror_inte_andra_repon(self):
+        (self.wt / 'ZEUS-PROJECT.json').unlink()
+        self.assertIsNone(gr.Grund(self.wt, ['app/*'], self.DOM).forbered())
+
     def test_ett_repo_med_egen_databaskod_eller_annat_bygge_rors_inte(self):
         def paket(**nytt):
             p = self.wt / 'package.json'

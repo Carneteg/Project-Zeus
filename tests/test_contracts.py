@@ -121,7 +121,7 @@ CHECKSUMS = {
     "fordelning/agenter/fordelaren.json": "3466c7c3ed8d928c98d4676cad23195e4292b5e9abd45b24955db536fe33733e",
     "drift/driftstatus.schema.json": "23f2c4f18455f7a41a8486f87fbba8ba25083b24782b20932f8202fb19e765da",
     "insikter/insikter.schema.json": "a5a8ffbd5d612a2be513f8cf201247a3c31a8a2c762fdbdc3db84dd99054d207",
-    "installningar.json": "57b93f3427dd5809739291ddb8bf7966caf3836669067a38a0ca97f9d4f2e113",
+    "installningar.json": "8b9d5314eba7f9c408c4056ce56b12ec7534bd881d661a32113340d63161d278",
     "larande/urvalspolicy.v1.json": "19927023fc99d1f0db9c4f0842da75829e0bce71827199240731fbae18bcd388",
     "moduler/affiliate.json": "f01733c4bf0bd2eb8759d494fe11072f52ee7ee401b1030ebad4122c699d9966",
     "moduler/analys.json": "a6ac728b3c8798e5e15fc44536c05ea82287343ae7416677874f404f693b3dcc",
@@ -284,7 +284,7 @@ CHECKSUMS = {
     "rpc/zeus_modell_budget_satt.args.schema.json": "d3a8c08c4664d0478bd9e942e36b62cab618d10fd385f5e5b3403e325943fe71",
     "rpc/zeus_modell_budget_satt.response.schema.json": "9192c093c7eb1e4bb82e174c8b813bd7d265406d584b63faf0e8ded006774285",
     "views/zeus_modell_budget_status.row.schema.json": "0679c3141a2203a8c7613eb6b2494db54545d88c12796beca9b8a881d27ff5ad",
-    "sites-access.json": "238284c944434abdeb7a9cd9da7b5ed8d1f164e32d6522e248372e72326f1e39",
+    "sites-access.json": "3995a21cc382e1d5d060b2bf8e0b9c45c5b2293c77b2fd3baa81c38bb064bcf7",
     "rpc/zeus_byggplan_sparra.args.schema.json": "bd4fa245b110689724cc957b713affe289e55569284334aa5f322d2c0c89bdb2",
     "rpc/zeus_byggplan_sparra.response.schema.json": "0edc13466cfa244d5119467c05f7a41341b2def72bb3cfc5a9dac1e03555f4bb",
     "storage/zeus-ideunderlag.json": "f9ad474f37712f9323aad883724aeac30b5ecb8bfac5dc76e6658fadf9d9da4c",
@@ -1753,7 +1753,7 @@ class Installningar(unittest.TestCase):
                 "migration 252", "migration 240", "migration 261", "migration 262", "migration 286", "migration 306",
                 "migration 335", "migration 341", "migration 343", "migration 363", "migration 364", "migration 377",
                 "migration 403", "migration 415", "migration 416", "migration 417", "migration 428", "migration 431", "migration 436",
-                "migration 434", "migration 435", "migration 437", "migration 443", "migration 444", "migration 450", "migration 514",
+                "migration 434", "migration 435", "migration 437", "migration 443", "migration 444", "migration 450", "migration 514", "migration 540",
             ))
             self.assertIn(i["sites"], ("byggd", "att_bygga"))
             k = i["kalla"]

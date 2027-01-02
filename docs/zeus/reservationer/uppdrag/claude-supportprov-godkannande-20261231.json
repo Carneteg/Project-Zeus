@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klart",
   "skrivomrade": "supabase/migrations/536_supportprov_godkannande.sql, supabase/rollback/536_supportprov_godkannande.sql, supabase/migrations/vantar/536.json, tests/db/supportprov_godkannande_536.sql, tests/test_migration_536.py, tests/db/incidentprov_907.sh, tests/db/selftest.sh, tests/db/x7_lage.py, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py, docs/reviews/nightly-isolation-2026-11-15/legacy_pass_probe.py",
   "klart": "Mergad efter fristående GODKÄNN på exakt head och grön CI, i drift efter Tobias ja, och supportprovet genomfört till kvitterad hämtning.",
   "beroenden": "531 i drift.",
   "kraver_tobias": "Ja till att provtillståndet är ägarens godkännande, och till drift.",
   "gren": "claude/project-thread-kuy9b9",
-  "lage": "Byggd och provad lokalt 2026-12-31. Väntar på Tobias svar och på sin tur i testkön.",
+  "lage": "Klar: 536 i drift 2026-12-31 (#1914). Texten räckte inte: supportchefen godtar inte ett godkännande i uppdragstexten, se 537. Provet nådde kvittens 2027-01-01 först med 537.",
   "pr": 1914
 }
