@@ -1885,3 +1885,6 @@ postgres-användaren. Utan PGHOST stannar det i panel_470.sh, och det är inget 
 2027-01-01, fynd ur molnbygget utan migration: en rapport som bara ska läsas kan sparas som en rad i `agent_events` med
 molnbyggets befintliga nyckel. Det kräver ingen databaskedja. Spara aldrig fynden i jobbloggen, som är publik. Läs ordern ur
 `zeus_byggorder`, inte ur `order['mal']`: där ligger också tidigare försök, och de ger falska stopp.
+
+2027-01-02, provaren (514): ett serverfel i driften är inte alltid ett fel i koden. Pants ägarsida svarade 503 för att ägarens kod med
+avsikt inte var satt, och delen skulle byggas om. Skilj på produkten och driftens inställningar innan ett nej kostar ett nytt bygge.
