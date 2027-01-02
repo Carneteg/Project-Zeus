@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "supabase/migrations/435_kravprov.sql, supabase/rollback/435_kravprov.sql, supabase/migrations/vantar/435.json, cloud/kravprov.py (ny), cloud/test_kravprov.py (ny), cloud/projektpr.py (RPC-listan, förberedelsen före byggaren och kontrollen efter check_changes), tests/test_migration_435.py (ny), contracts/installningar.json, tests/test_contracts.py, sites-admin/v3/index.html (byggd), docs/zeus/KRAVPROV.md",
   "klart": "435 i drift med kravprov.aktiv = false och självtest 7/7; molnets prov visar att saknade prov skrivs av en annan familj, att en byggare som ändrar tests/krav/ stoppas och att ett rött krav i ordern stoppar ordern.",
   "beroenden": [],
   "kraver_tobias": "Nej: inga nya tabeller eller RLS-policyer, inte destruktiv (stående drift-ja efter fristående GODKÄNN, grön CI och G0-simulering). Att slå på kravprov.aktiv efter 11/12 är en inställning.",
-  "lage": "Byggd 2026-12-09: databasdelen lokalt PG16 7/7 med installera–återställ–installera; molndelen med 12 prov (node --test på riktiga filer).",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1462 är mergad. 435 i drift. Tidigare: Byggd 2026-12-09: databasdelen lokalt PG16 7/7 med installera–återställ–installera; molndelen med 12 prov (node --test på riktiga filer).",
   "gren": "claude/kravprov-435",
-  "pr": null
+  "pr": 1462
 }

@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "scripts/arbetslage_synk.py, tests/test_arbetslage_synk.py, tests/test_cockpit_atgarder.py (två mockrader), docs/zeus/reservationer/uppdrag/claude-p2-mergevakt-kort-20261201.json (egen rad)",
   "klart": "Mergad PR; efter merge visar drift inga väntande Skyddad merge-kort för mergade PR:er eller för en äldre head (SELECT på zeus_agarbeslut).",
   "beroenden": [
     "341 (svepet zeus_fraga_stada med zeus_fraga_giltig_cockpit272_341) och 183 (zeus_agarbeslut_verkstall) i drift"
   ],
   "kraver_tobias": "Nej enligt kanon 2026-12-01 punkt 4 (teknisk rättning; varken styrfil eller Claudes egen grind). Ingen migration och inget drift-ja.",
-  "lage": "Byggd lokalt på claude/p2-mergevakt-kort från origin/main d33e820c. Inte pushad.",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1224 är mergad. Inga väntande Skyddad merge-frågor i kön vid kontrollen. Tidigare: Byggd lokalt på claude/p2-mergevakt-kort från origin/main d33e820c. Inte pushad.",
   "gren": "claude/p2-mergevakt-kort",
-  "pr": null
+  "pr": 1224
 }

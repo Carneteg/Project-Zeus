@@ -5,12 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "oppen",
+  "status": "klar",
   "skrivomrade": "cloud/projektbygge.py, cloud/projektpr.py, cloud/test_projektbygge.py, cloud/test_kravprov.py (en rad), docs/zeus/reservationer/uppdrag/claude-betallank-molnbygge-20261213.json",
   "klart": "PR mergad av Tobias (cloud/ är C-listad).",
-  "beroenden": ["#1546 för intervall manad (utan den ignorerar Edge Function intervall och gör engångspris)"],
+  "beroenden": [
+    "#1546 för intervall manad (utan den ignorerar Edge Function intervall och gör engångspris)"
+  ],
   "kraver_tobias": "Ja: merge, eftersom cloud/ är C-listad.",
-  "lage": "Öppen 2026-12-13.",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1550 är mergad. Tidigare: Öppen 2026-12-13.",
   "gren": "claude/betallank-molnbygge",
-  "pr": null
+  "pr": 1550
 }

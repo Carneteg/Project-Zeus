@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "sites-admin/v3/src/js/41a-beslut-klartext.js, sites-admin/v3/src/js/41-beslut.js, sites-admin/v3/index.html, sites-admin/test-v3-beslut-klartext.cjs, docs/LESSONS.md, docs/zeus/reservationer/uppdrag/claude-overlamning-klartext-20261219.json",
   "klart": "PR mergad och Kommandobryggan visar klartexten i produktion.",
   "beroenden": [],
   "kraver_tobias": "Nej (teknisk klientändring, ingen styrfil, ingen migration).",
-  "lage": "PR öppnad 2026-12-19.",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1665 är mergad. Publicerad från main. Tidigare: PR öppnad 2026-12-19.",
   "gren": "claude/overlamning-klartext",
   "pr": 1665
 }

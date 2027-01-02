@@ -5,14 +5,14 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "supabase/migrations/494_forslag_underlag.sql, supabase/rollback/494_forslag_underlag.sql, supabase/migrations/vantar/494.json, tests/db/forslag_underlag_494.py, tests/fixtures/underlag_494.json, tests/test_migration_494.py, raderna för 494 i tests/db/rolltexter_452.sh, tests/db/selftest.sh, tests/db/x7_lage.py, tests/db/k1_overifierad_485.sql, scripts/g0_repokvitto.sh, tests/test_g0_migrationsordning.py och legacy_pass_probe.py, denna fil.",
   "klart": "494 i drift och nästa förslagsuppdrag för ett projekt med Ändra har förra förslaget i sin helhet i målet.",
   "beroenden": [
     "493 (PR 1700)"
   ],
   "kraver_tobias": "Drift-ja bundet till SQL-summan (migration som ändrar rollpaket och lägger ett pg_cron-jobb).",
-  "lage": "Byggd på 493:s gren; väntar på granskning och CI.",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1702 är mergad. 494 i drift. Förslag som ägaren svarat Ändra på har kommit i nya versioner som behåller resten. Tidigare: Byggd på 493:s gren; väntar på granskning och CI.",
   "gren": "claude/project-thread-8i9akm",
   "pr": 1702
 }

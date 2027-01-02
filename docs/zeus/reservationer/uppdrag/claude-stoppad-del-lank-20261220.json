@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent (Anthropic) på exakt head",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "sites-admin/v3/src/js/59g-projekt-lage.js (lageStoppadDel, lageVantarHref), 59-puls.js, 54b-arbetsrum-vy.js, 41c-vantar.js, 49-portfolj.js, 56-karta.js (länktext), sites-admin/test-v3-stoppad-del.cjs (ny), sites-admin/test-v3-meny-trad.cjs (en require-rad), sites-admin/v3/index.html (byggd), denna fil och claude-skal-20261219.json (status klar).",
   "klart": "PR mergad och Öppna leder till Styrning för en stoppad del.",
   "beroenden": [],
   "kraver_tobias": "Nej: ingen migration, ingen styrfil.",
-  "lage": "byggs 2026-12-20",
+  "lage": "Klar, kontrollerad mot main och driften 2027-01-02: #1683 är mergad. Publicerad från main. Tidigare: byggs 2026-12-20",
   "gren": "claude/project-thread-4ph3w6",
   "pr": 1683
 }
