@@ -127,14 +127,18 @@ Provversionen `minne.sql` blir migration 539. Den gäller bara inom samma projek
 
 | Felet | Byggaren | Planeraren |
 |---|---|---|
-| Granskarens sakfel, röd CI och okända fel | Ja, om felet rör orderns filer eller samma sorts fil | Ja |
-| K1, publiceringskontrollen | Ja, om ordern rör samma filer eller en sida | Ja, först |
-| Fel i beställningen (424) | Nej, byggaren kan inte rätta det | Ja |
-| Driftfel (365, merge som inte gick, K1 som inte kunde läsas) | Nej | Nej |
+| Granskarens sakfel, röd CI och okända fel | Ja, om felet rör orderns filer eller samma sorts fil | Ja, de senaste |
+| K1, publiceringskontrollen | Ja, om ordern rör samma filer eller en sida | Ja, det senaste, först |
+| Fel i beställningen (424) | Nej, byggaren kan inte rätta det | Ja, högst två går före de andra felen |
+| Kända driftfel (till exempel 365, GitHub svarade inte, budgeten räcker inte) | Nej | Nej |
 
-- **Ett arbetssätt som fungerat** sparas bara ur en godkänd rättning, med granskarens text. Zeus sparar inga ännu: det kräver en
-  ändring i molnets granskning när 539 är i drift.
-- **Motbevis:** har en byggare fått arbetssättet och ändå levererat ett sakfel i samma sorts fil visas det inte mer.
+Byggaren får högst tre lärdomar och planeraren högst fem. En ny driftfelstext som Zeus inte känner igen heter "okänt" och kan
+därför nå båda. Filer som nästan alla ordrar listar (`.vercelignore`, `package.json` och liknande) räknas bara när felet nämner dem.
+
+- **Ett arbetssätt som fungerat** sparas bara ur en rättning som granskaren godkände utan sakfel. Att texten är granskarens egen
+  ansvarar molnkoden för. Inget sparas ännu: det kräver en ändring i molnets granskning när 539 är i drift.
+- **Motbevis:** startade ett bygge när arbetssättet fanns och fick ändå ett sakfel som nämner en av dess filer visas
+  arbetssättet inte mer. Databasen vet inte om just det bygget fick se det, så ett arbetssätt kan stängas av i onödan.
 - **Jämförelse mot 105 gamla ordrar i tre projekt, utan modell:** det gamla urvalet gav 73 ordrar en lärdom, och i 53 av dem stod
-  ett fel som byggaren inte kunde rätta. Det nya gav 37 ordrar en lärdom och inget sådant fel. Det visar att urvalet är
-  träffsäkrare, inte att fler byggen lyckas.
+  ett fel som byggaren inte kunde rätta. Det nya gav 41 ordrar en lärdom och inget sådant fel. Det visar att lärdomen når rätt
+  mottagare, inte att fler byggen lyckas.

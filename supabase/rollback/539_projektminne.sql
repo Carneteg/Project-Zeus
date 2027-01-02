@@ -38,6 +38,6 @@ drop function public.zeus_selftest_projektminne_539();
 drop function public.zeus_projektlardom_aterkalla_539(uuid, text);
 drop function public.zeus_projektlardom_spara_539(uuid, text);
 drop function public.zeus_byggarens_lardomar_539(uuid);
-drop function public.zeus_filsort_539(text);
+drop function public.zeus_filtraff_539(text[], text[], text);
 drop function public.zeus_lardom_orsak_539(text);
 drop table public.zeus_projektlardom;

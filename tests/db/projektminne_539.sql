@@ -8,7 +8,7 @@ create temp table fore539 on commit drop as
 
 do $prov$
 declare
-  v text; a uuid; b uuid; pl1 uuid; pl2 uuid; plb uuid; ny uuid; rattad uuid; t uuid; n int; l text;
+  v text; a uuid; b uuid; pl1 uuid; pl2 uuid; plb uuid; ny uuid; rattad uuid; t uuid; m uuid; l text;
 begin
   if current_database() !~ '^zeus_selftest_' then raise exception 'Kräver testdatabas'; end if;
   -- Bara de namngivna källorna är bytta, med samma rättigheter.
@@ -77,30 +77,73 @@ begin
     raise exception '539: planeraren fick %', l;
   end if;
 
-  -- Arbetssätt: bara ur en godkänd rättning, och bara när granskaren har bekräftat det.
+  -- Gamla beställningsfel tränger inte ut nya sakfel: högst två går före.
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, uppdaterad_at)
+    select pl1, a, 9 + n, 'Del', 'Prov av minnet 539.', array['klart'], array['x.js'], 10, 'stoppad',
+           'Byggaren stoppade (424): gammalt krav ' || n, now() - interval '60 days' - n * interval '1 day' from generate_series(1, 6) n;
+  l := zeus_bygg_lardomar(a, 5);
+  if (select count(*) from regexp_matches(l, 'Byggaren stoppade', 'g')) <> 2 or l !~ 'fel rubrik' or l !~ 'två gånger' then
+    raise exception '539: gamla beställningsfel trängde ut nya sakfel: %', l;
+  end if;
+
+  -- Filträff: mönster räknas, och gemensamma filer bara när felet nämner dem.
+  if zeus_filtraff_539(array['api/*'], array['api/pris.js'], null) <> 3 or zeus_filtraff_539(array['api/pris.js'], array['api/*'], null) <> 3
+     or zeus_filtraff_539(array['a_b.js'], array['axb.js'], null) <> 0 or zeus_filtraff_539(array['*'], array['api/pris.js'], null) <> 0
+     or zeus_filtraff_539(array['.vercelignore', 'a.js'], array['.vercelignore', 'b.js'], 'Granskaren: Sakfel: b.js: fel') <> 0
+     or zeus_filtraff_539(array['.vercelignore', 'a.js'], array['.vercelignore'], 'Granskaren: Sakfel: .vercelignore: fel') <> 3 then
+    raise exception '539: filträffen';
+  end if;
+  foreach v in array array['app/page.tsx', '*'] loop
+    update zeus_byggorder set sokvagar = array[v] where id = ny;
+    if zeus_byggarens_lardomar_539(ny) is distinct from '- K1 stoppar publicering. avsändare /om, målytor' then raise exception '539: K1 för %', v; end if;
+  end loop;
+
+  -- Högst tre, närmast först, även när något mindre nära är nyare.
+  insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, uppdaterad_at)
+    select pl1, a, 15 + n, 'Del', 'Prov av minnet 539.', array['klart'], array['lib/' || n || '.js'], 10, 'underkand',
+           'Granskaren: Sakfel: lib/' || n || '.js: fel nummer ' || n, now() - n * interval '1 day' from generate_series(1, 4) n;
+  update zeus_byggorder set sokvagar = array['lib/4.js'] where id = ny;
+  l := zeus_byggarens_lardomar_539(ny);
+  if (select count(*) from regexp_split_to_table(l, E'\n')) <> 3 or split_part(l, E'\n', 1) not like '%fel nummer 4' then raise exception '539: antal och ordning: %', l; end if;
+  update zeus_byggorder set sokvagar = array['api/pris.js', '.vercelignore'] where id = ny;
+
+  -- Arbetssätt: bara ur en rättning av ett byggfel som granskaren godkände utan sakfel.
   insert into zeus_byggorder (plan_id, project_id, del_nr, forsok, foregaende, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall)
-    select pl1, a, 1, 1, id, 'Del', 'Rättning av felet i prisräkningen.', klart_nar, sokvagar, 10, 'godkand', 'CI grön och granskaren fann inget sakfel.'
+    select pl1, a, 1, 1, id, 'Del', 'Rättning av felet i prisräkningen.', klart_nar, array['api/pris.js', '.vercelignore'], 10, 'godkand', 'CI grön och granskaren fann inget sakfel: bra.'
       from zeus_byggorder where plan_id = pl1 and del_nr = 1 and forsok = 0 returning id into rattad;
   if zeus_byggarens_lardomar_539(ny) ~ 'Fungerade' then raise exception '539: obekräftat arbetssätt visas'; end if;
-  begin perform zeus_projektlardom_spara_539(ny, 'Räkna i ören och dela med 100 sist.'); raise exception '539: ej godkänd order sparades';
-  exception when others then if sqlerrm not like '%ingen godkänd rättning%' then raise; end if; end;
+  foreach v in array array['status = ''granskas''', 'foregaende = null', 'utfall = ''CI grön; granskningen kunde inte genomföras''',
+      'foregaende = (select id from zeus_byggorder where utfall like ''Granskningshinder%ingen modell kunde%'' limit 1)'] loop
+    begin
+      execute 'update zeus_byggorder set ' || v || ' where id = $1' using rattad;
+      perform zeus_projektlardom_spara_539(rattad, 'Räkna i ören och dela med 100 sist.');
+      raise exception '539: sparades trots %', v;
+    exception when others then if sqlerrm not like '%ingen godkänd rättning%' then raise; end if; end;
+  end loop;
   begin perform zeus_projektlardom_spara_539(rattad, 'för kort'); raise exception '539: kort text sparades';
   exception when others then if sqlerrm not like '%20–250%' then raise; end if; end;
   if not zeus_projektlardom_spara_539(rattad, E'Räkna i ören\noch dela med 100 sist.')
      or zeus_projektlardom_spara_539(rattad, 'En annan text som inte ska ersätta.') then raise exception '539: sparas en gång'; end if;
   if strpos(zeus_byggarens_lardomar_539(ny), '- Fungerade: Räkna i ören och dela med 100 sist.') = 0 then raise exception '539: arbetssättet saknas'; end if;
 
-  -- Motbevis: någon fick arbetssättet och levererade ändå ett sakfel i samma fil. Ett driftfel är inget motbevis.
-  set local session_replication_role = origin;
-  insert into agent_tasks (goal, status, workspace_id) select zeus_byggorder_mal(ny), 'completed', id from zeus_workspaces where slug = 'zeus'
-    returning id into t;
-  set local session_replication_role = replica;
+  -- Motbevis. Varje rad ändrar en sak: bara ett sakfel som nämner filen, i ett bygge som startade efteråt, räknas.
+  t := gen_random_uuid();
   insert into zeus_byggorder (plan_id, project_id, del_nr, titel, mal, klart_nar, sokvagar, budget_sek, status, utfall, task_id)
-    values (pl2, a, 9, 'Del', 'Prov av motbevis 539.', array['klart'], array['api/pris.js'], 10, 'stoppad', 'Granskningshinder (365): ingen', t);
-  if zeus_byggarens_lardomar_539(ny) !~ 'Fungerade' then raise exception '539: driftfel räknades som motbevis'; end if;
-  update zeus_byggorder set utfall = 'Granskaren: Sakfel: api/pris.js: avrundar fel' where task_id = t;
+    values (pl2, a, 9, 'Del', 'Prov av motbevis 539.', array['klart'], array['api/pris.js', '.vercelignore', 'karta.js'], 10, 'stoppad',
+            'Granskaren: Sakfel: api/pris.js: avrundar fel', t) returning id into m;
+  insert into zeus_moln_korningar (task_id, forsok, status, startad_at, byggorder_id) values (t, 0, 'klar', now() + interval '1 second', m);
   if zeus_byggarens_lardomar_539(ny) ~ 'Fungerade' then raise exception '539: motbevisat arbetssätt visas'; end if;
-  delete from zeus_byggorder where task_id = t;
+  foreach v in array array['zeus_byggorder set utfall = ''Granskningshinder (365): api/pris.js''', 'zeus_byggorder set utfall = ''Granskaren: Sakfel: karta.js: laddar inte''',
+      'zeus_byggorder set status = ''godkand''', 'zeus_byggorder set project_id = ''' || b || '''', 'zeus_byggorder set sokvagar = array[''karta.js'', ''.vercelignore'']',
+      'zeus_moln_korningar set startad_at = now() - interval ''1 day'''] loop
+    begin
+      execute 'update ' || v || ' where ' || case when v like 'zeus_moln%' then 'byggorder_id' else 'id' end || ' = $1' using m;
+      if zeus_byggarens_lardomar_539(ny) ~ 'Fungerade' then raise exception 'visas'; end if;
+      raise exception '539: räknades som motbevis: %', v;
+    exception when others then if sqlerrm <> 'visas' then raise; end if; end;
+  end loop;
+  delete from zeus_moln_korningar where byggorder_id = m;
+  delete from zeus_byggorder where id = m;
   if not zeus_projektlardom_aterkalla_539(rattad, 'Gäller inte längre efter bytet.') or zeus_projektlardom_aterkalla_539(rattad, 'Gäller inte längre.') then
     raise exception '539: återkallas en gång'; end if;
   if zeus_byggarens_lardomar_539(ny) ~ 'Fungerade' then raise exception '539: återkallat arbetssätt visas'; end if;
@@ -118,7 +161,16 @@ begin
   set local role authenticated;
   begin perform public.zeus_projektlardom_spara_539(gen_random_uuid(), repeat('x', 30)); exception when insufficient_privilege then n := n + 1; end;
   begin perform public.zeus_byggarens_lardomar_539(gen_random_uuid()); exception when insufficient_privilege then n := n + 1; end;
+  -- Tabellen har en rad, men bara ägaren ser den. En inloggad utan roll i token får inte heller spara.
+  if (select count(*) from public.zeus_projektlardom) <> 0 then raise exception '539: en annan inloggad läser minnet'; end if;
   reset role;
+  if (select count(*) from public.zeus_projektlardom) <> 1 then raise exception '539: provraden saknas'; end if;
+  perform set_config('request.jwt.claims', '{"role":"authenticated"}', true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  begin perform public.zeus_projektlardom_spara_539(gen_random_uuid(), repeat('x', 30)); raise exception '539: fel roll sparade';
+  exception when others then if sqlerrm not like '%bara Zeus granskning%' then raise; end if; end;
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.role', '', true);
   if n <> 2 then raise exception '539: inloggad roll nekades % av 2', n; end if;
 end $nekad$;
 

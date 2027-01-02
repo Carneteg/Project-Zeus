@@ -38,20 +38,33 @@ set search_path = pg_catalog, pg_temp as $$
   select case
     when p_utfall is null then null
     when p_utfall ~ '^(Planen ersattes|Ägaren avfärdade|PR #\d+ mergades eller stängdes)' then 'avslutad'
-    when p_utfall ~ '^(Granskningshinder \(365\)|K1 kunde inte verifiera|Rökprovet: nattens|Godkänd men PR #\d+ kunde inte mergas)' then 'drift'
+    when p_utfall ~ '^(Granskningshinder \(365\)|K1 kunde inte verifiera|Rökprovet:|371: granskningen|Budgeten räcker inte|Förbedömningen|Utredningsordern \(251\)|Godkänd men (PR #\d+ kunde inte mergas|GitHub svarade inte))' then 'drift'
     when p_utfall like 'Byggaren stoppade (424)%' then 'bestallning'
     -- Punkterna utan sidans adress: "avsändare /om, målytor" blir "k1: avsändare, målytor".
     when p_utfall like 'K1 stoppar publicering. %' then 'k1: ' || (
       select string_agg(distinct regexp_replace(btrim(p), '\s+/\S*$', ''), ', ')
         from regexp_split_to_table(substr(p_utfall, length('K1 stoppar publicering. ') + 1), ',') p)
     when p_utfall like 'Granskaren: Sakfel:%' then 'sakfel'
+    when public.zeus_felsignatur(p_utfall) = 'miljo' then 'drift'
     when p_utfall like 'CI är röd%' then 'ci_rod'
     else 'okand' end
 $$;
 
--- 601_upp.sql och 12_upp.sql är samma sorts fil.
-create function public.zeus_filsort_539(p text) returns text language sql immutable
-set search_path = pg_catalog, pg_temp as $$ select regexp_replace(lower(p), '[0-9]+', '#', 'g') $$;
+-- Hur nära två ordrars filer ligger: 3 samma fil (eller mönster, som i molnets fnmatch), 2 samma sorts fil (601_upp.sql och
+-- 12_upp.sql), 0 ingen träff. Filer som nästan alla ordrar listar räknas bara när felet själv nämner dem.
+create function public.zeus_filtraff_539(p_order text[], p_lardom text[], p_utfall text) returns int language sql immutable
+set search_path = pg_catalog, pg_temp as $$
+  with f as (
+    select x, lower(x) as l, replace(replace(replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_'), '*', '%'), '?', '_') as m, sida
+      from (select unnest(p_order) as x, 1 as sida union all select unnest(p_lardom), 2) a
+     where x !~ '^[*/]*$'
+       and (x !~ '(^|/)(\.vercelignore|vercel\.json|package\.json|package-lock\.json|README\.md|ZEUS-PROJECT\.json)$'
+            or strpos(coalesce(p_utfall, ''), x) > 0))
+  select coalesce(max(case when a.x like b.m or b.x like a.m then 3
+                           when regexp_replace(a.l, '[0-9]+', '#', 'g') = regexp_replace(b.l, '[0-9]+', '#', 'g') then 2
+                           else 0 end), 0)
+    from f a join f b on a.sida = 1 and b.sida = 2
+$$;
 
 -- Byggarens lärdomar: högst tre, närmast orderns filer först.
 create function public.zeus_byggarens_lardomar_539(p_order uuid) returns text language sql stable
@@ -59,29 +72,27 @@ set search_path = pg_catalog, public, pg_temp as $$
   with o as (select * from public.zeus_byggorder where id = p_order),
   kandidat as (
     select case when k.status = 'godkand' then 'Fungerade: ' || l.arbetssatt else left(k.utfall, 300) end as rad,
-           -- Ett K1-fel nämns en gång, med det senaste felets punkter. Annars tar K1 alla tre platserna.
+           -- Ett K1-fel nämns en gång, med punkterna i det närmaste och senaste felet. Annars tar K1 alla tre platserna.
            case when k.status <> 'godkand' and public.zeus_lardom_orsak_539(k.utfall) like 'k1:%' then 'k1'
                 else left(case when k.status = 'godkand' then l.arbetssatt else k.utfall end, 80) end as nyckel,
            k.uppdaterad_at, k.id,
-           case when k.sokvagar && o.sokvagar then 3
-                when exists (select from unnest(k.sokvagar) a join unnest(o.sokvagar) b
-                               on public.zeus_filsort_539(a) = public.zeus_filsort_539(b)) then 2
-                when k.status <> 'godkand' and public.zeus_lardom_orsak_539(k.utfall) like 'k1:%'
-                     and exists (select from unnest(o.sokvagar) s where s ~* '\.(html?|css)$') then 1
-                else 0 end as narhet
+           greatest(public.zeus_filtraff_539(o.sokvagar, k.sokvagar, k.utfall),
+                    case when k.status <> 'godkand' and public.zeus_lardom_orsak_539(k.utfall) like 'k1:%'
+                              and exists (select from unnest(o.sokvagar) s where s ~* '(\.(html?|css|jsx|tsx)|\*)$') then 1 else 0 end) as narhet
       from o
       join public.zeus_byggorder k on k.project_id = o.project_id and k.id <> o.id
                                   and (k.plan_id, k.del_nr) is distinct from (o.plan_id, o.del_nr)
       left join public.zeus_projektlardom l on l.order_id = k.id
      where case when k.status = 'godkand' then l.order_id is not null and l.aterkallad_at is null
-                  -- Motbevis: en byggare som fick arbetssättet levererade ändå ett sakfel i samma sorts fil.
+                  -- Motbevis: ett bygge som startade när arbetssättet fanns fick ändå ett sakfel som nämner en av dess filer.
+                  -- Starten räknas, eftersom byggarens text tas fram då. Uppdragets sparade mål kan vara äldre.
                   and not exists (
-                    select from public.zeus_byggorder m join public.agent_tasks t on t.id = m.task_id
+                    select from public.zeus_byggorder m
                      where m.project_id = k.project_id and m.status in ('underkand', 'stoppad')
                        and public.zeus_lardom_orsak_539(m.utfall) = 'sakfel'
-                       and strpos(t.goal, 'Fungerade: ' || l.arbetssatt) > 0
-                       and exists (select from unnest(m.sokvagar) a join unnest(k.sokvagar) b
-                                     on public.zeus_filsort_539(a) = public.zeus_filsort_539(b)))
+                       and exists (select from public.zeus_moln_korningar s where s.byggorder_id = m.id and s.startad_at >= l.bekraftad_at)
+                       and public.zeus_filtraff_539(m.sokvagar, k.sokvagar, null) > 0
+                       and exists (select from unnest(k.sokvagar) f where strpos(m.utfall, f) > 0))
                 else k.status in ('underkand', 'stoppad')
                      and public.zeus_lardom_orsak_539(k.utfall) not in ('avslutad', 'drift', 'bestallning') end),
   unik as (select distinct on (nyckel) * from kandidat where narhet > 0
@@ -90,7 +101,8 @@ set search_path = pg_catalog, public, pg_temp as $$
   select string_agg('- ' || rad, E'\n' order by narhet desc, uppdaterad_at desc, id) from valda
 $$;
 
--- Spara ett arbetssätt. Anropas efter granskningen, med granskarens egen text om vad som löste felet.
+-- Spara ett arbetssätt. Databasen kräver en rättning som granskaren godkände utan sakfel. Att texten är granskarens egen
+-- ansvarar molnkoden för.
 create function public.zeus_projektlardom_spara_539(p_order uuid, p_arbetssatt text) returns boolean
 language plpgsql security definer set search_path = pg_catalog, public, pg_temp as $$
 declare
@@ -104,7 +116,7 @@ begin
   end if;
   -- Bara en godkänd rättning visar att något faktiskt löste ett fel. Ett grönt första försök räcker inte.
   perform 1 from public.zeus_byggorder o join public.zeus_byggorder f on f.id = o.foregaende
-    where o.id = p_order and o.status = 'godkand' and f.project_id = o.project_id
+    where o.id = p_order and o.status = 'godkand' and o.utfall like 'CI grön och granskaren fann inget sakfel%' and f.project_id = o.project_id
       and public.zeus_lardom_orsak_539(f.utfall) not in ('avslutad', 'drift', 'bestallning');
   if not found then
     raise exception 'zeus_spärr: 539: ordern är ingen godkänd rättning av ett byggfel';
@@ -127,12 +139,13 @@ begin
   return found;
 end $$;
 
--- Planerarens lärdomar: det senaste K1-felet, sedan fel i beställningen och sist övriga. Samma fel nämns en gång.
+-- Planerarens lärdomar: det senaste K1-felet, de två senaste felen i beställningen och sedan de
+-- senaste felen oavsett sort. Samma fel nämns en gång.
 create or replace function public.zeus_bygg_lardomar(p_projekt uuid, p_antal integer default 3, p_utom uuid default null)
 returns text language sql stable set search_path = public, pg_temp as $$
   with kandidat as (
     select left(o.utfall, 300) as rad, o.uppdaterad_at, o.id,
-           case when r.orsak like 'k1:%' then 2 when r.orsak = 'bestallning' then 1 else 0 end as vikt,
+           r.orsak,
            case when r.orsak like 'k1:%' then 'k1' else left(o.utfall, 80) end as nyckel
       from public.zeus_byggorder o
       join public.zeus_byggplaner b on b.id = o.plan_id and b.project_id = o.project_id
@@ -140,7 +153,10 @@ returns text language sql stable set search_path = public, pg_temp as $$
      where o.project_id = p_projekt and o.status in ('underkand', 'stoppad') and o.id is distinct from p_utom
        and r.orsak not in ('avslutad', 'drift')),
   unik as (select distinct on (nyckel) * from kandidat order by nyckel, uppdaterad_at desc, id desc),
-  valda as (select * from unik order by vikt desc, uppdaterad_at desc, id desc limit least(5, greatest(p_antal, 0)))
+  viktad as (select *, case when nyckel = 'k1' then 2
+                            when orsak = 'bestallning' and row_number() over (partition by orsak order by uppdaterad_at desc, id desc) <= 2 then 1
+                            else 0 end as vikt from unik),
+  valda as (select * from viktad order by vikt desc, uppdaterad_at desc, id desc limit least(5, greatest(p_antal, 0)))
   select string_agg('- ' || rad, E'\n' order by vikt desc, uppdaterad_at desc, id desc) from valda
 $$;
 
@@ -158,7 +174,7 @@ begin
 end $byt539$;
 
 revoke all on function public.zeus_lardom_orsak_539(text) from public, anon, authenticated, service_role;
-revoke all on function public.zeus_filsort_539(text) from public, anon, authenticated, service_role;
+revoke all on function public.zeus_filtraff_539(text[], text[], text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_byggarens_lardomar_539(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projektlardom_spara_539(uuid, text) from public, anon, authenticated, service_role;
 revoke all on function public.zeus_projektlardom_aterkalla_539(uuid, text) from public, anon, authenticated, service_role;
@@ -170,8 +186,8 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $prov539$
   select 'Felen får namn', array(select public.zeus_lardom_orsak_539(u) from unnest(array[
       'K1 stoppar publicering. avsändare /kontakt, avsändare /om, målytor', 'Granskaren: Sakfel: a.js räknar fel',
       'Byggaren stoppade (424): kravet går inte att klara', 'Granskningshinder (365): ingen modell', 'Planen ersattes av version 2.',
-      'CI är röd: test: failure', 'Något nytt']) with ordinality x(u, n) order by n)
-    = array['k1: avsändare, målytor', 'sakfel', 'bestallning', 'drift', 'avslutad', 'ci_rod', 'okand'], '539'
+      'CI är röd: test: failure', 'Godkänd men GitHub svarade inte', 'Något nytt']) with ordinality x(u, n) order by n)
+    = array['k1: avsändare, målytor', 'sakfel', 'bestallning', 'drift', 'avslutad', 'ci_rod', 'drift', 'okand'], '539'
   union all
   select 'Byggarens uppdrag läser det nya urvalet',
     prosrc like '%zeus_byggarens_lardomar_539(o.id)%' and prosrc not like '%u.del_nr <> o.del_nr%', '539'
@@ -181,7 +197,7 @@ language sql stable set search_path = pg_catalog, public, pg_temp as $prov539$
   union all
   select 'Ingen API-roll når minnet direkt', not exists (
     select from unnest(array['anon', 'authenticated', 'service_role']) r
-     cross join unnest(array['zeus_lardom_orsak_539(text)', 'zeus_filsort_539(text)', 'zeus_byggarens_lardomar_539(uuid)']) f
+     cross join unnest(array['zeus_lardom_orsak_539(text)', 'zeus_filtraff_539(text[],text[],text)', 'zeus_byggarens_lardomar_539(uuid)']) f
      where has_function_privilege(r, 'public.' || f, 'execute'))
     and not has_function_privilege('authenticated', 'public.zeus_projektlardom_spara_539(uuid,text)', 'execute')
     and not has_function_privilege('authenticated', 'public.zeus_projektlardom_aterkalla_539(uuid,text)', 'execute')
