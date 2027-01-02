@@ -6,10 +6,10 @@
   "byggare": "codex",
   "granskare": "claude",
   "reserv": "claude",
-  "lage": "Isolerad utveckling utan inkoppling",
-  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-malbevis-1922.json, scripts/malbevis_1922.py, tests/test_malbevis_1922.py",
+  "lage": "Isolerad rättning #1243/8302412311. På denna gren endast egen rad och tests/isolated_1922/. Ingen PR eller inkoppling.",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-malbevis-1922.json, scripts/malbevis_1922.py, tests/test_malbevis_1922.py, tests/isolated_1922/__init__.py, tests/isolated_1922/test_transaktion_1922.py, tests/isolated_1922/test_planbyte_1922.py, tests/isolated_1922/test_kontrakt_1922.py, tests/isolated_1922/README.md",
   "klart": "Lokalt syntetiskt prov och överlämning för granskning",
-  "beroenden": "Läsmodell av 390 och 143",
+  "beroenden": "Historik codex/malbevis-1922 (07d9ac41), codex/malbevis-transaktionsprov-1922 (f53d665d, 9ca91e26). 390 och 143 endast som designunderlag.",
   "kraver_tobias": "Ingen inkoppling, drift eller merge ingår.",
-  "gren": "codex/malbevis-1922"
+  "gren": "codex/malbevis-1922-rattning"
 }
