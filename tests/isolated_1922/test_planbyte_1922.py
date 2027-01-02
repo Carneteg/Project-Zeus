@@ -2,13 +2,16 @@
 python3 -B -m unittest discover -s tests/isolated_1922 -p test_planbyte_1922.py
 
 Synthetic design test. Both plans individually pass the isolated validator.
-The extra SQLite trigger is local to this test, never installed by Zeus.
+The current plan is checked inside the transaction only for a new effect.
 """
 from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 import sqlite3
-import test_transaktion_1922 as tx
+if __package__:
+    from . import test_transaktion_1922 as tx
+else:
+    import test_transaktion_1922 as tx
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import unittest
@@ -38,16 +41,12 @@ SCHEMA = """
         CREATE TABLE checked(receipt PRIMARY KEY,cell,goal,rev,plan,sha,binding,release);
 """
 
-GUARD = """
-CREATE TRIGGER current_receipt BEFORE INSERT ON effects
-WHEN NOT EXISTS (
-    SELECT 1 FROM checked JOIN live_plan USING(cell,goal,rev,plan,sha,binding,release)
-    WHERE receipt=NEW.receipt AND cell=NEW.cell AND goal=NEW.goal AND rev=NEW.rev
-)
-BEGIN
-    SELECT RAISE(ABORT,'superseded');
-END;
-"""
+def current(c, key, receipt):
+    match = c.execute("""
+        SELECT 1 FROM checked JOIN live_plan USING(cell,goal,rev,plan,sha,binding,release)
+        WHERE receipt=? AND cell=? AND goal=? AND rev=?
+    """, (receipt, *key)).fetchone()
+    return None if match else "superseded"
 
 
 class PlanChange(unittest.TestCase):
@@ -69,15 +68,10 @@ class PlanChange(unittest.TestCase):
             self.assertIsNone(ny_effekt(M, a2, l2, K, T+4*D, frozenset()))
             c.execute("INSERT INTO live_plan VALUES (?,?,?,?,?,?,?)",
                       (*key, A.plan_id, A.plan_sha, K.bindning, K.release))
-            if guarded:
-                c.executescript(GUARD)
 
             def apply(conn, receipt):
-                try:
-                    return tx.finish(conn, key, M.kallversion, receipt)
-                except sqlite3.IntegrityError as exc:
-                    self.assertEqual(str(exc), "superseded")
-                    return "superseded"
+                check = (lambda db: current(db, key, receipt)) if guarded else None
+                return tx.finish(conn, key, M.kallversion, receipt, check_new=check)
 
             locked, resume = Event(), Event()
 
@@ -117,4 +111,25 @@ class PlanChange(unittest.TestCase):
         self.assertEqual(self.race(True, True), ("superseded", "new", "new-obs"))
 
     def test_rollback_preserves_original_plan(self):
-        self.assertEqual(self.race(True, False), ("new", "superseded", "obs"))
+        self.assertEqual(self.race(True, False), ("new", "conflict", "obs"))
+
+    def test_lost_response_then_new_plan_and_revision(self):
+        key = (M.project_id, M.mal_id, M.revision)
+        with closing(tx.connect()) as c:
+            c.executescript(SCHEMA)
+            c.execute("INSERT INTO current_goal VALUES (?,?,?,?,1)", (*key, M.kallversion))
+            plan = (*key, A.plan_id, A.plan_sha, K.bindning, K.release)
+            c.execute("INSERT INTO live_plan VALUES (?,?,?,?,?,?,?)", plan)
+            c.execute("INSERT INTO checked VALUES (?,?,?,?,?,?,?,?)", (K.observation_id, *plan))
+
+            def submit():
+                return tx.finish(c, key, M.kallversion, K.observation_id,
+                                 check_new=lambda db: current(db, key, K.observation_id))
+
+            submit()  # answer lost
+            c.execute("UPDATE live_plan SET plan='replacement'")
+            self.assertEqual(current(c, key, K.observation_id), "superseded")
+            self.assertEqual(submit(), "replay")
+            c.execute("UPDATE current_goal SET rev=rev+1")
+            self.assertEqual(submit(), "replay")
+            self.assertEqual(tx.counts(c), (1, 1))

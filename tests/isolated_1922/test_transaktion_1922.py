@@ -9,6 +9,7 @@ The child process receives a serialized snapshot, not a crash recovery log.
 import sqlite3 as db
 import subprocess
 import sys
+import unittest
 from threading import Event
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -20,30 +21,33 @@ uri = "file:local1922?mode=memory&cache=shared"
 def connect():
     return db.connect(uri, uri=True, isolation_level=None, timeout=0)
 
-def finish(c, key, source, receipt, pause=None, abort=False, unsafe=False):
+def finish(c, key, source, receipt, pause=None, abort=False, unsafe=False, check_new=None):
     c.execute("BEGIN IMMEDIATE")
     try:
+        # Serialized writer. Replay is historical, not permission for new work.
+        old = c.execute("SELECT src,receipt FROM effects WHERE cell=? AND goal=? AND rev=?",
+                        key).fetchone()
+        if old is not None:
+            c.rollback()
+            return "replay" if old == (source, receipt) else "conflict"
         row = c.execute("SELECT rev,src,active FROM current_goal WHERE cell=? AND goal=?",
                         key[:2]).fetchone()
         if not unsafe and row != (key[2], source, 1):
             c.rollback()
             return "stale"
-        inserted = c.execute("INSERT INTO effects VALUES(?,?,?,?,?) "
-                             "ON CONFLICT(cell,goal,rev) DO NOTHING",
-                             (*key, source, receipt)).rowcount
-        if inserted:
-            if pause:
-                pause()
-            if abort:
-                raise ValueError("interrupt before event")
-            c.execute("INSERT INTO events VALUES(?,?,?)", key)
-            result = "new"
-        else:
-            old = c.execute("SELECT src,receipt FROM effects WHERE cell=? AND goal=? AND rev=?",
-                            key).fetchone()
-            result = "replay" if old == (source, receipt) else "conflict"
+        if check_new:
+            rejection = check_new(c)
+            if rejection is not None:
+                c.rollback()
+                return rejection
+        c.execute("INSERT INTO effects VALUES(?,?,?,?,?)", (*key, source, receipt))
+        if pause:
+            pause()
+        if abort:
+            raise ValueError("interrupt before event")
+        c.execute("INSERT INTO events VALUES(?,?,?)", key)
         c.commit()
-        return result
+        return "new"
     except BaseException:
         c.rollback()
         raise
@@ -55,17 +59,17 @@ def counts(c):
 A = ("A", "g", 1)
 B = ("B", "g", 1)
 
-def restart():
+def restart(image):
     with closing(db.connect(":memory:", isolation_level=None)) as c:
-        c.deserialize(sys.stdin.buffer.read())
+        c.deserialize(image)
         assert c.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert counts(c) == (2, 2)
         assert finish(c, B, "X", "b") == "replay"
-        assert finish(c, A, "X", "a") == "stale"
+        assert finish(c, A, "X", "a") == "replay"
         assert counts(c) == (2, 2)
-        print("fresh process: integrity ok, replay and revocation retained", counts(c))
+        print("restored image: integrity ok, replay and revocation retained", counts(c))
 
-def main():
+def main(child=True):
     print("SQLite", db.sqlite_version, flush=True)
     with closing(connect()) as c:
         c.executescript("""
@@ -105,7 +109,7 @@ def main():
             assert counts(c) == (1, 1)
             print("concurrent", one.result(), two.result(), counts(c))
         assert finish(c, A, "X", "other") == "conflict"
-        assert finish(c, A, "Y", "a") == "stale"
+        assert finish(c, A, "Y", "a") == "conflict"
         assert counts(c) == (1, 1)
         try:
             finish(c, B, "X", "b", abort=True)
@@ -121,11 +125,11 @@ def main():
         assert counts(c) == (2, 2)
         print("lost ack and independent cell", counts(c))
         c.execute("UPDATE current_goal SET rev=2,src='Y' WHERE cell='A'")
-        assert finish(c, A, "X", "a") == "stale"
+        assert finish(c, A, "X", "a") == "replay"
         old = ("A", "g", 2)
         c.execute("UPDATE current_goal SET rev=3,src='X' WHERE cell='A'")
         assert finish(c, old, "Y", "old") == "stale"
-        assert finish(c, A, "X", "a") == "stale"
+        assert finish(c, A, "X", "a") == "replay"
         assert finish(c, ("A","g",3), "Y", "wrong-source") == "stale"
         c.execute("UPDATE current_goal SET active=0 WHERE cell='A'")
         assert finish(c, ("A","g",3), "X", "revoked") == "stale"
@@ -136,8 +140,10 @@ def main():
         with closing(db.connect(":memory:")) as copy:
             c.backup(copy)
             image = copy.serialize()
-    subprocess.run([*sys.orig_argv, "restart"],
-                   input=image, check=True)
+    if child:
+        subprocess.run([*sys.orig_argv, "restart"], input=image, check=True)
+    else:
+        restart(image)
     with closing(db.connect(":memory:", isolation_level=None)) as negative:
         negative.deserialize(image)
         assert finish(negative, old, "Y", "old", unsafe=True) == "new"
@@ -145,8 +151,13 @@ def main():
         print("negative: uniqueness alone accepted stale rev 2", counts(negative))
 
 
+class Transaction(unittest.TestCase):
+    def test_transactions(self):
+        main(child=False)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["restart"]:
-        restart()
+        restart(sys.stdin.buffer.read())
     else:
         main()
