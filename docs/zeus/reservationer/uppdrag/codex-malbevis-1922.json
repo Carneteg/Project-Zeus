@@ -1,0 +1,15 @@
+{
+  "pr": null,
+  "id": "codex-malbevis-1922",
+  "vad": "Isolerad kontroll av versionsbundet målbevis #1922",
+  "kedjesteg": "K4, #1243/8301801098",
+  "byggare": "codex",
+  "granskare": "claude",
+  "reserv": "claude",
+  "lage": "Isolerad utveckling utan inkoppling",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-malbevis-1922.json, scripts/malbevis_1922.py, tests/test_malbevis_1922.py",
+  "klart": "Lokalt syntetiskt prov och överlämning för granskning",
+  "beroenden": "Läsmodell av 390 och 143",
+  "kraver_tobias": "Ingen inkoppling, drift eller merge ingår.",
+  "gren": "codex/malbevis-1922"
+}
