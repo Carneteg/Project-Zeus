@@ -311,7 +311,7 @@ vm.runInContext(fs.readFileSync(process.argv[1],'utf8')+';this.t=intText;this.l=
 const s={titel:'Tider',problem:'Problem: Ingen ser lediga tider.\n\nNotera: det är inte\nbara kvällar.',malgrupp:'Boende',mal:'Se en tid. Boka den.',
  intaktsmodell:'Avgift',ingar_inte:['Påminnelser','Betalning: kort'],klart_nar:['En tid går att boka','Tiden blir upptagen'],stoppvillkor:'En månad',antaganden:[]};
 const t=ctx.t(s,'En sida för tider',[{fraga:'Vem?',svar:'Boende'}]);
-console.log(JSON.stringify([t,ctx.l(t),ctx.l(t.replace('- Klart när 1:','\n\nEget: tillägg\n\nKlart när 1:'))]));"""
+console.log(JSON.stringify([t,ctx.l(t),ctx.l(t.replace('- Klart när 1:','\n\nEget: tillägg\n\n## Egen rubrik\n\nKlart när 1:'))]));"""
         kod = Path(worker.__file__).resolve().parent / "sites-admin/v3/src/js/50d-ideer-intervju.js"
         ut = subprocess.run(["node", "-e", js, str(kod)], capture_output=True, text=True, encoding="utf-8", check=True)
         for text in json.loads(ut.stdout):

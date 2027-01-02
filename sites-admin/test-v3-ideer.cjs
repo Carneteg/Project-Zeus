@@ -457,6 +457,7 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
   assert.deepEqual([s.ctx.intLage().steg, s.ctx.intLage().svar.length, s.ctx.intLage().utkast], ['fraga', 3, 'Fjärde svaret']);
   await s.ctx.int('tillbaka');
   assert.deepEqual([s.ctx.intLage().svar.length, s.ctx.intLage().utkast.slice(0, 8)], [2, 'Vet inte']);
+  assert(s.ctx.intLage().andrad, 'ett steg till bakåt frågar först, så att svaret inte kastas');
   s.ctx.intLage().utkast = 'Nytt tredje'; await s.ctx.int('avsluta');
   assert.deepEqual([iv(s).at(-1).intervju.avsluta, iv(s).at(-1).intervju.svar.length], [true, 3], 'påbörjat svar följer med');
   const txt = s.ctx.intLage().text;

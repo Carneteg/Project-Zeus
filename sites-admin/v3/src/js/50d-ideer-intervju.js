@@ -28,7 +28,7 @@ function intRita(){
 // _underlag_problem_belagt). Därför står mål, gränser och klart när som rader i samma stycke som problemet. En tom rad
 // eller en rad som börjar med "Ord:" delar stycket; intStycke tar bort båda, också efter ägarens egna ändringar.
 const intStycke=t=>t.split('\n').map(x=>x.trim()).filter(Boolean).map((x,n)=>n?(x.startsWith('- ')?x:'- '+x):x.replace(/^(- )?problem *: */i,'')).join('\n');
-const intLagat=t=>t.replace(/\r\n/g,'\n').replace(/^## Problem[ \t]*\n([\s\S]*?)(?=\n## |$(?![\s\S]))/m,(_,x)=>'## Problem\n\n'+intStycke(x)+'\n');
+const intLagat=t=>t.replace(/\r\n/g,'\n').replace(/\n## Målgrupp/.test(t)?/^## Problem[ \t]*\n([\s\S]*?)(?=\n## Målgrupp)/m:/^## Problem[ \t]*\n([\s\S]*?)(?=\n## |$(?![\s\S]))/m,(_,x)=>'## Problem\n\n'+intStycke(x)+'\n');
 function intText(s,ide,svar){
  const enrad=x=>x.replace(/\s+/g,' ').trim(),rader=(r,tom)=>r.length?r.map(x=>'- '+x).join('\n'):tom;
  return ['# '+s.titel,'## Problem\n\n'+intStycke([enrad(s.problem),'Mål: '+enrad(s.mal),...s.ingar_inte.map(x=>'Ingår inte: '+enrad(x)),
@@ -64,7 +64,7 @@ function intSvara(text){
 function intTillbaka(){
  const l=intLage,s=l.svar.at(-1);if(intUpptagen||!s)return false;
  if(l.andrad&&!confirm(l.steg==='klar'?'Gå tillbaka till frågan? Dina ändringar i sammanfattningen försvinner.':'Gå tillbaka? Det du skrivit på den här frågan försvinner.'))return false;
- intLage={...l,steg:'fraga',svar:l.svar.slice(0,-1),nu:{fraga:s.fraga,varfor:null,forslag:null},utkast:s.svar,text:'',titel:'',andrad:false,fel:''};intRita();return true;
+ intLage={...l,steg:'fraga',svar:l.svar.slice(0,-1),nu:{fraga:s.fraga,varfor:null,forslag:null},utkast:s.svar,text:'',titel:'',andrad:true,fel:''};intRita();return true;
 }
 function intBorjaOm(){if(!confirm('Kasta idén och svaren och börja om?'))return false;intNr++;intUpptagen=false;intLage=intTomt();intRita();return true;}
 async function intSkicka(){
@@ -75,7 +75,7 @@ async function intSkicka(){
  const forra=ideUppMeddelande;ideUppMeddelande='';l.fel='';
  const ok=await ideUppSkicka(new Blob([t+'\n'],{type:IDE_UPP_TYPER.md}),namn,INT_NOT,'Skicka idén till analys?\nZeus läser sammanfattningen, skapar ett idékort och låter expertgranskningar, Domaren och Styrelsen bedöma den. Det är debiterade modellanrop. Inget byggs innan du har godkänt idén.');
  if(ok){intLage=intTomt();intSpara();await vyIdeer();}
- else{l.fel=ideUppMeddelande;ideUppMeddelande=ideUppMeddelande||forra;intSpara();ideRita();}
+ else{l.fel=ideUppMeddelande;ideUppMeddelande=ideUppMeddelande||forra;if(l.fel){intSpara();ideRita();}else intRita();}
  return ok;
 }
 function intHtml(){
