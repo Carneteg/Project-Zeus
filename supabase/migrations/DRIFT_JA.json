@@ -1632,9 +1632,9 @@
       "rollback_sha256": "e612e5c0e80a2817ebaa3ca2c1b12b9bda065647c31f193edb4502d17888ae54"
     },
     "540": {
-      "datum": "2027-01-02",
-      "citat": "Sätt 529 och 48 i drift",
-      "kalla": "Tobias i projektchatten 2027-01-02 03:13 svensk tid. 48 är idéköns punkt 48, alltså migration 540. Meddelandet nämner inte SQL-filens sha256; bindningen till filerna ger Tobias genom att själv merga den här posten, efter prov på driftlik kopia. 540 låter projektledaren svara på förslagspanelens fynd innan produktförslaget når ägaren (docs/zeus/FORSLAGSPANEL.md steg 4). Funktionen är avstängd efter installationen (forslagspanel.aktiv=false) och påslaget är ett eget ja. C-listad: ny läspolicy för ägaren, och zeus_produktforslag_skapa_431 och vyn zeus_beslutsko byts med md5-kontroll. Inga rader ändras eller tas bort. PR #1928, head 0e0dc2d4c488da115017c269f7c33236bb20b6df, squash-merge cace3287f8f821e158a0622a240d2e35c8b5b7f3, fristående GODKÄNN 8287572725 på exakt head, grön obligatorisk CI med databaskedjan (körning 53178044496). Avgränsat till filerna med nedanstående SHA-256; ändras de gäller posten inte. Posten påstår ingen genomförd installation.",
+      "datum": "2027-01-01",
+      "citat": "nej, bygg 48 men lägg till detta i ide kön",
+      "kalla": "Tobias i projektchatten 2027-01-01 16:45 svensk tid. Meddelandet gäller bygget och är inget drift-ja. Beslutet om 540 och bindningen till filerna ger Tobias genom att själv merga den här posten. 540 låter projektledaren svara på förslagspanelens fynd innan produktförslaget når ägaren (docs/zeus/FORSLAGSPANEL.md steg 4). Funktionen är avstängd efter installationen (forslagspanel.aktiv=false) och påslaget är ett eget ja. C-listad: ny läspolicy för ägaren, och zeus_produktforslag_skapa_431 och vyn zeus_beslutsko byts med md5-kontroll. Inga rader ändras eller tas bort. PR #1928, head 0e0dc2d4c488da115017c269f7c33236bb20b6df, squash-merge cace3287f8f821e158a0622a240d2e35c8b5b7f3, fristående GODKÄNN 8287572725 på exakt head, grön obligatorisk CI med databaskedjan (körning 53178044496). Avgränsat till filerna med nedanstående SHA-256; ändras de gäller posten inte. Posten påstår ingen genomförd installation.",
       "sql_sha256": "5f94cd6b22ded5cb73c152ad1b9fc3f428600c0887d9d52ca7d6ef87b2ff7fec",
       "rollback_sha256": "21392f8e381017d1a2b894349ec75bcfb62200b53c42f46021d92cdc7b86c806"
     }
