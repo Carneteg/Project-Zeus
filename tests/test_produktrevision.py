@@ -46,6 +46,30 @@ class Produktrevision(unittest.TestCase):
         trafik = (rad("logg", "a", "besok", True), rad("prov", "b", "testtrafik", True))
         self.assertEqual(bedom(MAL, trafik).status, "kundmatning_saknas")
 
+    def test_okant_provfall_stoppar_aven_med_komplett_underlag(self):
+        for varde in (True, False):
+            prov = (rad("prov", "z", "testtrafik", varde),)
+            for rader in (prov + UTFALL, UTFALL + prov):
+                with self.subTest(varde=varde, forst=rader[0].typ):
+                    svar = bedom(MAL, rader)
+                    self.assertEqual(svar.status, "fel_urval")
+                    self.assertIsNone(svar.lyckade)
+
+    def test_nekad_testtrafik_ar_inte_ett_prov_eller_kundbevis(self):
+        nej = (rad("nej", "a", "testtrafik", False),)
+        self.assertEqual(bedom(MAL, nej).status, "kundmatning_saknas")
+        self.assertEqual(bedom(MAL, nej + UTFALL), bedom(MAL, UTFALL))
+        ja = (rad("ja", "a", "testtrafik", True),)
+        for flaggor in (nej + ja, ja + nej):
+            self.assertEqual(bedom(MAL, flaggor + UTFALL).status, "blandad_testtrafik")
+
+    def test_besoksloggar_avgor_inte_kundutfallet(self):
+        nej = (rad("logg-1", "a", "besok", False),)
+        bada = nej + (rad("logg-2", "a", "besok", True),)
+        self.assertEqual(bedom(MAL, bada).status, "kundmatning_saknas")
+        for logg in (nej, bada):
+            self.assertEqual(bedom(MAL, logg + UTFALL), bedom(MAL, UTFALL))
+
     def test_blandat_prov_och_kundfall(self):
         prov = (rad("prov", "a", "testtrafik", True),)
         for rader in (prov + UTFALL, UTFALL + prov):

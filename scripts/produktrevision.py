@@ -47,7 +47,11 @@ def bedom(mal: Mal, rader: tuple[Belagg, ...]) -> Resultat:
     """Räkna en gång per fall och mått. Endast kundutfall avgör nyttan.
 
     'utan_hjalp' är en direkt observation av hela uppgiften.
-    'avstamd_ore' avser en redan avstämd positiv betalning per fall.
+    'avstamd_ore' är den positiva summa som anroparen stämt av per fall.
+    'besok' är en fristående loggsignal. Även motstridiga besöksloggar
+    från olika källor saknar betydelse för den direkt observerade uppgiften.
+    'testtrafik' kräver ett känt fall. Ett sant värde spärrar blandning
+    med kunddata för fallet även om en annan källa anger falskt.
     Antalen anger belagda fall i materialet, inte total försäljning.
     """
     if not (isinstance(mal, Mal) and _id(mal.projekt) and _id(mal.krav)
@@ -80,15 +84,16 @@ def bedom(mal: Mal, rader: tuple[Belagg, ...]) -> Resultat:
             dubbletter += 1
             continue
         kallor[rad.kalla] = rad
-        if rad.typ in ("testtrafik", "besok", "teknik"):
-            # Ett godkänt webbprov kan inte ersätta en kundobservation.
-            if rad.typ == "testtrafik":
-                provfall.add(rad.fall)
+        if rad.typ in ("besok", "teknik"):
             if rad.typ == "teknik" and not rad.varde:
                 return Resultat("tekniskt_hinder")
             continue
         if rad.fall not in mal.fall:
             return Resultat("fel_urval")
+        if rad.typ == "testtrafik":
+            if rad.varde:
+                provfall.add(rad.fall)
+            continue
         nyckel = (rad.typ, rad.fall)
         if nyckel in matt:
             if matt[nyckel] != rad.varde:
