@@ -6,10 +6,11 @@
   "byggare": "codex",
   "granskare": "Claude läser exakt version",
   "reserv": "claude",
-  "lage": "Avgränsad till lokala syntetiska fall.",
+  "lage": "Klar. #1946 mergad 2027-01-02 på 6a0de3bb utan drift, se #1243/8309663113.",
   "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-produktrevision.json, scripts/produktrevision.py, tests/test_produktrevision.py",
   "klart": "Positiva och negativa enhetsprov samt överlämning på exakt version i #1243.",
   "beroenden": "Inga driftberoenden.",
   "kraver_tobias": "Ingen integration, kostnad, merge eller drift ingår.",
-  "gren": "codex/produktrevision"
+  "gren": "codex/produktrevision",
+  "status": "klart"
 }
