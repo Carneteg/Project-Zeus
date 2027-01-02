@@ -1891,3 +1891,6 @@ granskningen. Det visade att tre nästan lika K1-fel tog alla platser, vilket de
 bygga lokalt med PG16 på cirka två och en halv minut: pröva en ny migration där innan den går till databaskedjan. Mät båda mottagarna: jämförelsen gällde bara byggaren och missade att gamla
 beställningsfel trängde ut alla sakfel för planeraren. Byggarens text räknas ut på nytt när bygget startar, så uppdragets sparade
 mål (`agent_tasks.goal`) visar inte säkert vad byggaren fick.
+
+2027-01-02, provaren (514): ett serverfel i driften är inte alltid ett fel i koden. Pants ägarsida svarade 503 för att ägarens kod med
+avsikt inte var satt, och delen skulle byggas om. Skilj på produkten och driftens inställningar innan ett nej kostar ett nytt bygge.
