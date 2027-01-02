@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -22,6 +23,23 @@ SUMMARY = ("VÄNTA (WAIT) — Låg säkerhet. Testa efterfrågan.\n"
            "Affärspotential: Osäker — verifierad betalningsvilja saknas.")
 PREFIX = "## AGENT OPINION — preliminär slutsats\n" + "- ASSUMPTION: ett fristående antagande.\n" * 100
 TAIL = "| [QUESTION] Vad återstår att pröva? | Kapital |\nRECOMMENDATION — avvakta.\n"
+
+
+def role_structure():
+    """Every heading, metadata row and reply row the catalogued Board role asks for, read from the role text."""
+    role = ROLE["text"]
+    seats = ["PRODUCT", "CUSTOMER", "MONETIZATION", "STRATEGY", "CAPITAL", "RISK"]
+    chairman, memo = role.split("CHAIRMAN. ")[1].split("BOARD MEMO. ")
+    chairman = [p.strip(" .\n") for p in chairman[chairman.index("1 strongest"):].split("·")]
+    memo = [p.strip(" .\n") for p in memo[memo.index("1 Opportunity"):memo.index("What a good memo")].split("·")]
+    exchanges = re.findall(r"^  ([A-Z]+ → [A-Z]+):", role, re.MULTILINE)
+    assert (len(chairman), len(memo), len(exchanges)) == (8, 16, 6)
+    rows = ["ROUND 1 — INDEPENDENT ANALYSIS", *seats, "ROUND 2 — BOARD DEBATE"]
+    for exchange in exchanges:
+        asks, answers = exchange.split(" → ")
+        rows += [exchange] + [s + " svarar:" for s in (seats if answers == "EVERYONE" else [answers, asks])]
+    return (rows + ["ROUND 3 — DECISION", *seats, "CHAIRMAN", *chairman, "BOARD MEMO", "Idea: Syntetisk idé",
+                    "Date: 2030-01-01", "Decision being evaluated: Om Zeus ska bygga tjänsten.", *memo])
 
 
 class BoardMemo(unittest.TestCase):
@@ -211,8 +229,30 @@ class BoardMemo(unittest.TestCase):
             prompt = model.return_value.messages.create.call_args.kwargs["messages"][0]["content"]
             self.assertIn(structure[2], prompt)
 
+    def test_every_heading_the_role_requires_fits_with_replies_and_reaches_the_verifier(self):
+        # 2027-01-02: alla sakrader var märkta, men struktur- och svarsraderna rymdes inte i det gamla taket.
+        structure = role_structure()
+        self.assertEqual(len(structure), 66)
+        text = "".join(row + "\nAGENT OPINION: En märkt sakrad.\n" for row in structure)
+        receipt = self.write(text)
+        self.assertNotIn("ryms inte", receipt["message"])
+        with patch.object(agent, "_model_client") as model:
+            model.return_value.messages.create.return_value = SimpleNamespace(
+                stop_reason="end_turn", content=[SimpleNamespace(type="text", text="VERIFIED")])
+            self.assertTrue(agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)["verified"])
+            prompt = model.return_value.messages.create.call_args.kwargs["messages"][0]["content"]
+        proof = json.loads(prompt.split("AUTHORITATIVE EXTERNAL EVIDENCE:\n")[1])["board_memo_line_labels"]
+        self.assertEqual([row["text"] for row in proof["unprefixed_excerpts"]], structure)
+
+    def test_missing_data_label_from_the_role_counts_as_a_label_in_receipt_and_instruction(self):
+        self.assertIn("tagged ASSUMPTION or CURRENT DATA NOT VERIFIED", ROLE["text"])
+        self.write("CURRENT DATA NOT VERIFIED: kostnad per sida.\nData not verified här.\n")
+        proof = self.opts["board_memo_evidence"]()
+        self.assertEqual([row["line"] for row in proof["unprefixed_excerpts"]], [2])
+        self.assertIn("får i stället börja med CURRENT DATA NOT VERIFIED", self.goal)
+
     def test_rejects_memo_when_all_untagged_lines_do_not_fit(self):
-        receipt = self.write(("Otillräckligt märkt underlag " + "å" * 200 + "\n") * 7)
+        receipt = self.write(("Otillräckligt märkt underlag " + "å" * 200 + "\n") * 20)
         self.assertIn("ryms inte", receipt["message"])
         with patch.object(agent, "_model_client") as model:
             result = agent.verify_completion(self.goal, SUMMARY, [], {}, **self.opts)

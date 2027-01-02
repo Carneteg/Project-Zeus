@@ -1798,7 +1798,7 @@ BOARD_TAGGREGEL = (
     "\n\nTAGGREGELN (gäller både dig och verifieraren): \"Tag every line\" gäller memot och mötet i the-board.md, "
     "inte summary i finish_task. I filen ska varje rad som säger något i sak, alltså påstående, bedömning, siffra, "
     "röst, fråga eller rekommendation, börja med VERIFIED FACT, ASSUMPTION, AGENT OPINION, QUESTION eller "
-    "RECOMMENDATION. Titel, rubriker (ROUND 1–3, platsernas namn, CHAIRMAN, BOARD MEMO och memots numrerade "
+    "RECOMMENDATION. En rad om uppgifter som saknas får i stället börja med CURRENT DATA NOT VERIFIED. Titel, rubriker (ROUND 1–3, platsernas namn, CHAIRMAN, BOARD MEMO och memots numrerade "
     "avsnitt) och metadatarader (Idea, Date, Decision being evaluated) är struktur och taggas inte. En rubrikrad, "
     "även ett numrerat avsnitt, bär bara rubriken: innehållet står på egna taggade rader under den. "
     "Summary i finish_task taggas inte: beslutskoden först, säkerhet, budget per post, stoppvillkor och de tre "
