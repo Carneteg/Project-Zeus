@@ -11,5 +11,6 @@
   "beroenden": "Ingen databaskedja. Merge-ordning stäms av på #1243.",
   "kraver_tobias": "Ja, merge: contracts/ ligger på C-listan utanför Claudes undantag.",
   "gren": "claude/project-thread-g6s7jj",
+  "pr": 1944,
   "lage": "Byggd och provad lokalt 2027-01-02. Väntar på granskning och CI."
 }
