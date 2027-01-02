@@ -142,3 +142,18 @@ därför nå båda. Filer som nästan alla ordrar listar (`.vercelignore`, `pack
 - **Jämförelse mot 105 gamla ordrar i tre projekt, utan modell:** det gamla urvalet gav 73 ordrar en lärdom, och i 53 av dem stod
   ett fel som byggaren inte kunde rätta. Det nya gav 41 ordrar en lärdom och inget sådant fel. Det visar att lärdomen når rätt
   mottagare, inte att fler byggen lyckas.
+
+## Jämförelsebygget (steg 4)
+
+`scripts/larprov/jamforelse.py` bygger en del en gång till utan lärdomen. Versionen med lärdom går genom den vanliga kedjan.
+Byggaren, ordern, verktygen och filerna är desamma. Lärdomen är utbytt mot neutral text med lika många tecken.
+
+- **Inga spår:** funktionen får varken databas, GitHub-nyckel eller repots adress. Den arbetar i en tillfällig kopia utan
+  fjärrepo och lämnar bara ett svar i minnet. Det kan därför inte publiceras, räknas som ett försök eller bli en lärdom.
+- **Bevis:** `tests/test_jamforelse.py` jämför projektmappen före och efter, stänger av nätet och prövar att bara lärdomen skiljer.
+- **Inget anropar den i drift.** Fas 2 kräver ägarens ja och behöver dessutom: ordern sparad precis som byggaren fick den, och en
+  väg genom växeln som låser samma modell utan att kostnaden bokförs på det riktiga bygget.
+- **Svaret är inte slutdomen:** det säger om byggaren blev klar inom ordern och om proven var röda. CI, låsta kravprov, K1 och granskaren
+  återstår. I fas 2 måste båda versionerna dömas på samma sätt.
+- **Gränser:** betallänken är påhittad, så en del som skapar en betallänk är inte jämförbar. Importerade repon stöds inte. Nämner
+  lärdomen K1 och ordern inte rör en sida försvinner även K1-måtten ur ordern, och räknas då som en del av lärdomen.

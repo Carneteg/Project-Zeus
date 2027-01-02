@@ -1900,3 +1900,10 @@ mål (`agent_tasks.goal`) visar inte säkert vad byggaren fick.
 
 2027-01-02, provaren (514): ett serverfel i driften är inte alltid ett fel i koden. Pants ägarsida svarade 503 för att ägarens kod med
 avsikt inte var satt, och delen skulle byggas om. Skilj på produkten och driftens inställningar innan ett nej kostar ett nytt bygge.
+
+2027-01-02, migrationsnummer: lås numret med `scripts/reservera_migration.py` innan SQL-filen skrivs. Att skriva numret i en fil räcker
+inte. PR-kontrollen hoppas över lokalt, så 539 blev röd först på GitHub. Kör den på en provmerge med `GITHUB_ACTIONS=true`,
+`GITHUB_EVENT_NAME=pull_request` och `GITHUB_HEAD_REF` satt till grenen.
+
+2027-01-02, drift-post: `datum` i `DRIFT_JA.json` är dagen då citatet sades, inte dagen då posten skrivs. Skriv bara krav i `vantar/<nr>.json`
+som SQL:en verkligen har. 539 angav 535 utan att använda den, och driftflödet hade stoppat.
