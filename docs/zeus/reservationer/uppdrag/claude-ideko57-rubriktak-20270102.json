@@ -1,0 +1,16 @@
+{
+  "id": "claude-ideko57-rubriktak-20270102",
+  "vad": "Idékö 57: kontrollen av Styrelsens memo rymmer rollens obligatoriska rubriker och godtar rollens egen etikett för saknade uppgifter.",
+  "kedjesteg": "undantag (rött i drift)",
+  "byggare": "claude",
+  "granskare": "fristående underagent",
+  "reserv": "codex",
+  "status": "pågår",
+  "skrivomrade": "cloud/board_memo.py, worker_v1_2.py (BOARD_TAGGREGEL), tests/test_board_memo.py, docs/LESSONS-LOGG.md, egen reservation",
+  "klart": "GODKÄNN på exakt head, gröna obligatoriska prov, merge, och en riktig styrelsekörning som ger ett sparat utlåtande.",
+  "beroenden": "#1850 och #1906 är inne.",
+  "kraver_tobias": "Nytt försök startas av Tobias med knappen Kör Styrelsen igen",
+  "lage": "Bygge och prov klara, granskning återstår.",
+  "gren": "claude/project-thread-s3sn5w",
+  "pr": 1956
+}

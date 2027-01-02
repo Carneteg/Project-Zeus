@@ -7,11 +7,16 @@ import re
 from pathlib import Path
 
 
-MAX_UNPREFIXED_EVIDENCE_BYTES = 1800
+# Rollens obligatoriska rubriker och metadata tar ensamma cirka 2 400 byte som JSON, och Styrelsens första fullständiga
+# memo 2027-01-02 tog 3 400. Taket släpper igenom strukturen men stoppar ett memo vars sakrader saknar etikett
+# (de otaggade rapporterna före 2026-12-03 tog minst 13 000).
+MAX_UNPREFIXED_EVIDENCE_BYTES = 6000
 ROLE_RULE = "Tag every line VERIFIED FACT, ASSUMPTION, AGENT OPINION, QUESTION, or RECOMMENDATION."
 # Strip common Markdown prefixes only for locating the first words. An
 # unprefixed line may be a valid heading, title or metadata in the Board role.
-PREFIX = re.compile(r"^[\s|>#*+_\[(-]*(?:VERIFIED FACT|ASSUMPTION|AGENT OPINION|QUESTION|RECOMMENDATION)\b")
+# The role also requires CURRENT DATA NOT VERIFIED for missing data and calls it a tag.
+PREFIX = re.compile(r"^[\s|>#*+_\[(-]*(?:VERIFIED FACT|ASSUMPTION|AGENT OPINION|QUESTION|RECOMMENDATION|"
+                    r"CURRENT DATA NOT VERIFIED)\b")
 
 
 def applies(rad, skill):
