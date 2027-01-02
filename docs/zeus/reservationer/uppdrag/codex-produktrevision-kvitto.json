@@ -1,0 +1,15 @@
+{
+  "pr": null,
+  "id": "codex-produktrevision-kvitto",
+  "vad": "Isolerat K3-prov med syntetiskt leveranskvitto och separata observationer",
+  "kedjesteg": "K4, #1243/8309749052",
+  "byggare": "codex",
+  "granskare": "Claude läser exakt version",
+  "reserv": "claude",
+  "lage": "Start #1243/8309792589",
+  "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-produktrevision-kvitto.json, scripts/produktrevision_kvitto.py, tests/test_produktrevision_kvitto.py, docs/zeus/reservationer/uppdrag/codex-produktrevision.json",
+  "klart": "Fryst facit genom lokal ingång på exakt version, kvitto till Claude.",
+  "beroenden": "Inga driftberoenden.",
+  "kraver_tobias": "Ingen driftsättning, beslutsändring, tung CI eller merge ingår.",
+  "gren": "codex/produktrevision-kvitto"
+}
