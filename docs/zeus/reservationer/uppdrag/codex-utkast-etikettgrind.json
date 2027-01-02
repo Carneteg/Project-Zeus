@@ -6,10 +6,11 @@
   "byggare": "codex",
   "granskare": "claude",
   "reserv": "claude",
-  "lage": "Utkast #1932 för Claude. Sex lokala beteendetester gröna.",
+  "lage": "Mergad 2027-01-02 (#1932, b975d1c2). Effekten verifierad i det schemalagda svepet 11:20 svensk tid samma dag (körning 53283804278): #1921, då utkast med röd etikettgrind, fick inget larm och det gamla stängdes.",
   "skrivomrade": "docs/zeus/reservationer/uppdrag/codex-utkast-etikettgrind.json, scripts/inget_fastnar.py, tests/test_inget_fastnar.py",
   "klart": "Utkast, redo och 24 timmar lokalt verifierade samt överlämnat till Claude.",
   "beroenden": "Ingen delad provkö.",
   "kraver_tobias": "Ingen merge eller drift ingår.",
-  "gren": "codex/utkast-etikettgrind"
+  "gren": "codex/utkast-etikettgrind",
+  "status": "klart"
 }

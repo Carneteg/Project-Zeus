@@ -14,7 +14,7 @@ Vem som gör vad står i [`docs/zeus/ROLLER.md`](docs/zeus/ROLLER.md), och arbet
 
 ## Från idé till försäljning
 
-1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.
+1. **Idéer:** veckovis idébevakning, daglig GitHub-bevakning och Tobias egna förslag. Under Idéer → Ny idé frågar Zeus ut en egen idé, en fråga i taget och högst åtta, och sammanfattar den innan Tobias skickar den till analys. Underlaget ska beskriva problem, målgrupp, belagd efterfrågan, konkurrens, intäktsmodell, kostnad, risker och stoppvillkor.
 2. **Analys:** alla aktiva rådsskills, sedan Domaren och sist The board. En rekommendation är aldrig ett godkännande.
 3. **Beslut:** Zeus beslutar om interna starter, budget inom taken och mandat (BK-A). Tobias ja krävs första gången per projekt och kategori när något involverar andra människor (BK-B).
 4. **Genomförande:** inom godkänd budget och mandat bygger och publicerar Zeus produkten, marknadsför, säljer, tar betalt och svarar kunder. Kalla B2B-utskick kräver även granskning av första omgången enligt uppdraget.

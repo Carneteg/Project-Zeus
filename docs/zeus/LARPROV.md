@@ -120,3 +120,40 @@ Körd på `94f03ba8`, version `a21a8070`. Svaren ligger i `larprov/v1-svar.jsonl
 Motproven: 12 av 12. **Provet som helhet är inte godkänt**, eftersom A inte klarar gränsen. Modellen löste alla A-uppgifter
 utan lärdom, så A kunde inte visa någon skillnad. Det enda fallet som föll (A9 med lärdom) hade ett osynligt
 styrtecken mitt i koden. Ett nytt A-prov blir en ny version, och det här resultatet står kvar.
+
+## Minnet i Zeus (migration 539)
+
+Provversionen `minne.sql` blir migration 539. Den gäller bara inom samma projekt.
+
+| Felet | Byggaren | Planeraren |
+|---|---|---|
+| Granskarens sakfel, röd CI och okända fel | Ja, om felet rör orderns filer eller samma sorts fil | Ja, de senaste |
+| K1, publiceringskontrollen | Ja, om ordern rör samma filer eller en sida | Ja, det senaste, först |
+| Fel i beställningen (424) | Nej, byggaren kan inte rätta det | Ja, högst två går före de andra felen |
+| Kända driftfel (till exempel 365, GitHub svarade inte, budgeten räcker inte) | Nej | Nej |
+
+Byggaren får högst tre lärdomar och planeraren högst fem. En ny driftfelstext som Zeus inte känner igen heter "okänt" och kan
+därför nå båda. Filer som nästan alla ordrar listar (`.vercelignore`, `package.json` och liknande) räknas bara när felet nämner dem.
+
+- **Ett arbetssätt som fungerat** sparas bara ur en rättning som granskaren godkände utan sakfel. Att texten är granskarens egen
+  ansvarar molnkoden för. Inget sparas ännu: det kräver en ändring i molnets granskning när 539 är i drift.
+- **Motbevis:** startade ett bygge när arbetssättet fanns och fick ändå ett sakfel som nämner en av dess filer, eller
+  samma sorts fil, visas arbetssättet inte mer. Databasen vet inte om just det bygget fick se det, så ett arbetssätt kan stängas av i onödan.
+- **Jämförelse mot 105 gamla ordrar i tre projekt, utan modell:** det gamla urvalet gav 73 ordrar en lärdom, och i 53 av dem stod
+  ett fel som byggaren inte kunde rätta. Det nya gav 41 ordrar en lärdom och inget sådant fel. Det visar att lärdomen når rätt
+  mottagare, inte att fler byggen lyckas.
+
+## Jämförelsebygget (steg 4)
+
+`scripts/larprov/jamforelse.py` bygger en del en gång till utan lärdomen. Versionen med lärdom går genom den vanliga kedjan.
+Byggaren, ordern, verktygen och filerna är desamma. Lärdomen är utbytt mot neutral text med lika många tecken.
+
+- **Inga spår:** funktionen får varken databas, GitHub-nyckel eller repots adress. Den arbetar i en tillfällig kopia utan
+  fjärrepo och lämnar bara ett svar i minnet. Det kan därför inte publiceras, räknas som ett försök eller bli en lärdom.
+- **Bevis:** `tests/test_jamforelse.py` jämför projektmappen före och efter, stänger av nätet och prövar att bara lärdomen skiljer.
+- **Inget anropar den i drift.** Fas 2 kräver ägarens ja och behöver dessutom: ordern sparad precis som byggaren fick den, och en
+  väg genom växeln som låser samma modell utan att kostnaden bokförs på det riktiga bygget.
+- **Svaret är inte slutdomen:** det säger om byggaren blev klar inom ordern och om proven var röda. CI, låsta kravprov, K1 och granskaren
+  återstår. I fas 2 måste båda versionerna dömas på samma sätt.
+- **Gränser:** betallänken är påhittad, så en del som skapar en betallänk är inte jämförbar. Importerade repon stöds inte. Nämner
+  lärdomen K1 och ordern inte rör en sida försvinner även K1-måtten ur ordern, och räknas då som en del av lärdomen.
