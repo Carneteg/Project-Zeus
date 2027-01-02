@@ -99,6 +99,11 @@ spärrarna innan något byggs och ger en samlad lista. Den rapporterar bara och 
 **Provarloopen (514)** är på sedan 2026-12-29 (`provarloop.aktiv`, Tobias ja) och provar varje publicerad del innan den godkänns. `zeus-provarloop-prov.yml` startas för hand från main och provar den på rökprovets
 sandlåda utan att ändra inställningen, se [KRAVPROV.md](docs/zeus/KRAVPROV.md).
 
+**Bevis per orderrad (Z019):** granskaren pekar för varje rad i orderns Klart när ut provfilen som visar raden. Efter mergen kör
+`cloud/kravbevis.py` filen i en engångskopia av den granskade versionen, om den mergade har samma innehåll. Grönt prov blir markören
+`zeus-bevis-k<n>` i leveranskvittot, som QA-rollen (415) läser. Bevisen stoppar eller godkänner aldrig en del.
+Migration 541 (ej i drift) förklarar markören i QA-rollens instruktion.
+
 ## Doktrin och dokument
 
 - `docs/zeus/AUTONOMI.md` — överordnad styrregel: beslutsklasserna BK-A, BK-B och BK-C, vad som når beslutskön och vilka grindar som ändras i 229–233

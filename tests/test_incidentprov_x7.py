@@ -159,7 +159,10 @@ class Lagena(unittest.TestCase):
         filer = sorted(f for f in os.listdir(REPO / "supabase" / "migrations") if re.match(r"^[0-9]{3}_.*\.sql$", f))
         self.assertEqual(len([f for f in o if f != "-"]), len(set(f for f in o if f != "-")))
         self.assertTrue(set("supabase/migrations/" + f for f in filer
-                            if int(f[:3]) >= x7.SIST_FRAN and f[:3] not in x7.EFTER) <= set(o))
+                            if int(f[:3]) >= x7.SIST_FRAN and f[:3] not in x7.EFTER and f[:3] not in x7.UTAN_482) <= set(o))
+        # 541 är det enda undantaget och provas på samma bas utan 482.
+        self.assertEqual(x7.UTAN_482, {'541'})
+        self.assertIn('-f "$DIR/qa_kravbevis_541.sql" || fel', (REPO / 'tests/db/incidentprov_907.sh').read_text(encoding='utf-8'))
 
     def test_407_installeras_efter_410(self):
         # 407 md5-låser 410:s källor för 262:s och 388:s självtester; före 410 stoppar 407 med "ingenting ändrat".

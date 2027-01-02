@@ -1870,6 +1870,18 @@ Sänk då inte kravet och mjuka inte upp granskaren. Låt Zeus lägga in verktyg
 att ta fram innan nästa betalda försök: samma sju prov kördes med jsdom mot den underkända koden och var gröna. Kontrollera också
 alltid i planen att varje klart-när går att bevisa med filerna som delen får ändra.
 
+2027-01-01, kvalitetskontrollen (415) kunde pröva 1 av 31 krav, eftersom testresultaten aldrig nådde den (Z019). Med bevis per
+orderrad blev det 4, 7, 10 och 11 av 31 vid fyra omkörningar av samma leveranser (tre olika markörtexter), eftersom kontrollens instruktion inte säger vad
+bevisen betyder; med en sådan mening blev det 14 av 31 två gånger. Målet 20 nåddes inte. Kör alltid en AI-bedömning mer än en gång
+innan en siffra redovisas. Den fristående granskningen hittade att ett rådgivande bevis ändå kunde ändra utfallet: markörens text
+innehöll en siffra (400 räknar den som ett värde på sidan) och provet kördes i byggytan före K1. Prova en rådgivande kontroll genom
+den riktiga kedjan, med och utan den, och kräv samma utfall. Resten beror mest på hur raderna är skrivna:
+flera saker i samma rad, "filen är orörd", "journalen anger" och sådant som kräver riktig databas eller en annan enhet. En rad i
+Klart när ska vara en sak som ett prov kan visa. Prova bevisvägen på verkliga gamla leveranser innan den mergas, och hämta underlaget
+ur G0 med kontrollsummor: en avskrift för hand saknade två fält. En provfils namn som börjar med streck blir en flagga till node.
+Databasprovet X7 går att köra lokalt på några minuter: `PGHOST=/var/run/postgresql sh tests/db/incidentprov_907.sh zeus_selftest` som
+postgres-användaren. Utan PGHOST stannar det i panel_470.sh, och det är inget fel i migrationen.
+
 2027-01-01, fynd ur molnbygget utan migration: en rapport som bara ska läsas kan sparas som en rad i `agent_events` med
 molnbyggets befintliga nyckel. Det kräver ingen databaskedja. Spara aldrig fynden i jobbloggen, som är publik. Läs ordern ur
 `zeus_byggorder`, inte ur `order['mal']`: där ligger också tidigare försök, och de ger falska stopp.
