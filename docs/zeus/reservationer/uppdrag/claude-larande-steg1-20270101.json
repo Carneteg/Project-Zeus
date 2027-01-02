@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående underagent",
   "reserv": "codex",
-  "status": "pagar",
+  "status": "klar",
   "skrivomrade": "scripts/larprov/, scripts/provkor_plan.py, scripts/provkor_historik.py, tests/test_larprov.py, tests/test_provkor_plan.py, tests/test_provkor_historik.py, docs/zeus/LARPROV.md, docs/zeus/larprov/, docs/LESSONS-LOGG.md, docs/zeus/PROVKORNING.md, egen uppdragsrad",
   "klart": "GODKÄNN på exakt head, grön CI och merge. Facit är låst före varje modellkörning.",
   "beroenden": "Ägarbeslutet i Zeus-private #66. Slutprovet för idékö 52 hålls i #1540 och rörs inte.",
-  "kraver_tobias": "Merge av Zeus-private #66",
-  "lage": "Byggt 2027-01-01. Steg 2 (minnet, migration efter 535) är ett eget uppdrag.",
+  "kraver_tobias": "Inget. Zeus-private #66 och #67 är mergade.",
+  "lage": "Klar: mergad 2027-01-01 i #1926 (e634432d). Version 2 av simuleringen är godkänd.",
   "gren": "claude/project-thread-0h7gih",
   "pr": 1926
 }
