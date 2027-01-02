@@ -15,6 +15,23 @@
     "missing_contexts": {"type": "array", "items": {"enum": ["zeus", "projects", "costs", "drift"]}},
     "hoppade": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["provider", "model", "orsak"], "properties": {"provider": {"type": "string"}, "model": {"type": "string"}, "orsak": {"type": "string"}}}},
     "trace_id": {"type": "string"},
-    "trad_svar_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "Med trad_id: id för svaret som lades in i tråden, null om det inte kunde sparas."}
+    "trad_svar_id": {"type": ["string", "null"], "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "description": "Med trad_id: id för svaret som lades in i tråden, null om det inte kunde sparas."},
+    "intervju": {"type": "object", "additionalProperties": false, "description": "Bara med intervju i anropet: nästa fråga, eller sammanfattningen när klar är sant.", "required": ["klar", "fraga", "varfor", "forslag", "sammanfattning"], "properties": {
+      "klar": {"type": "boolean"},
+      "fraga": {"type": ["string", "null"], "maxLength": 400},
+      "varfor": {"type": ["string", "null"], "maxLength": 300},
+      "forslag": {"type": ["string", "null"], "maxLength": 400},
+      "sammanfattning": {"type": ["object", "null"], "additionalProperties": false, "required": ["titel", "problem", "malgrupp", "mal", "intaktsmodell", "ingar_inte", "klart_nar", "stoppvillkor", "antaganden"], "properties": {
+        "titel": {"type": "string", "minLength": 1, "maxLength": 100},
+        "problem": {"type": "string", "minLength": 1, "maxLength": 1500},
+        "malgrupp": {"type": "string", "minLength": 1, "maxLength": 600},
+        "mal": {"type": "string", "minLength": 1, "maxLength": 1500},
+        "intaktsmodell": {"type": "string", "minLength": 1, "maxLength": 600},
+        "ingar_inte": {"type": "array", "minItems": 0, "maxItems": 5, "items": {"type": "string", "minLength": 1, "maxLength": 400}},
+        "klart_nar": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "string", "minLength": 1, "maxLength": 400}},
+        "stoppvillkor": {"type": "string", "minLength": 1, "maxLength": 600},
+        "antaganden": {"type": "array", "minItems": 0, "maxItems": 8, "items": {"type": "string", "minLength": 1, "maxLength": 400}}
+      }}
+    }}
   }
 }

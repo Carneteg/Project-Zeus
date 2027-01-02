@@ -744,6 +744,36 @@ class ForenkladBryggaResor:
         self.assertEqual(self._rpc(p, 'zeus_bestallning_skapa'), [])
         self.assertFalse(errors, errors)
 
+    def test_zeus_fragar_ut_en_ny_ide(self):
+        for bredd in (1280, 390):
+            with self.subTest(bredd=bredd):
+                p, errors = self._sida(viewport={'width': bredd, 'height': 844})
+                p.evaluate("""()=>{const svar=intervju=>({error:null,data:{contract_version:1,answer:'x',provider:'openai',model:'gpt-a',cost_sek:0.01,contexts:[],missing_contexts:[],hoppade:[],trace_id:'t',intervju}});
+                 window.__fraga=svar({klar:false,fraga:'Ska de boende kunna boka en tid?',varfor:'Det avg\u00f6r vad sidan ska kunna.',forslag:'Ja, boka en ledig tid.',sammanfattning:null});
+                 window.__klar=svar({klar:true,fraga:null,varfor:null,forslag:null,sammanfattning:{titel:'Tv\u00e4ttider',problem:'Ingen ser lediga tider.',malgrupp:'Boende',mal:'Se och boka en tid.',intaktsmodell:'Avgift',ingar_inte:['P\u00e5minnelser'],klart_nar:['En tid g\u00e5r att boka.'],stoppvillkor:'Efter en m\u00e5nad',antaganden:['Priset']}});
+                 window.__fkSvar=window.__fraga;location.hash='#ideer'}""")
+                p.click('.ide-ny > summary')
+                p.fill('[data-int-falt="ide"]', 'En sida f\u00f6r tv\u00e4ttider i f\u00f6reningen')
+                p.click('[data-int-form="ide"] button[type=submit]')
+                p.wait_for_selector('[data-int-form="svar"]')
+                self.assertIn('Fr\u00e5ga 1 av h\u00f6gst 8', p.locator('.ide-intervju').inner_text())
+                # En omritning medan \u00e4garen skriver tappar inte svaret, och sidan f\u00e5r inte bli bredare \u00e4n sk\u00e4rmen.
+                p.fill('[data-int-falt="utkast"]', 'Ja, men bara boende')
+                p.evaluate(LAS_NU)
+                self.assertEqual(p.input_value('[data-int-falt="utkast"]'), 'Ja, men bara boende')
+                self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd)
+                p.click('[data-int-form="svar"] button[type=submit]')
+                p.wait_for_function("document.querySelector('.ide-intervju').textContent.includes('Fr\u00e5ga 2')")
+                p.evaluate('window.__fkSvar=window.__klar')
+                p.click('[data-int="forslag"]')
+                p.wait_for_selector('[data-int-form="skicka"]')
+                self.assertIn('Svar: Ja, men bara boende', p.input_value('[data-int-falt="text"]'))
+                namn, body = p.evaluate('window.__fkFragor.at(-1)')
+                self.assertEqual((namn, body['contexts'], len(body['intervju']['svar'])), ('zeus-dialog', [], 2))
+                self.assertEqual(self._rpc(p, 'zeus_ide_underlag_skicka'), [])
+                self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), bredd)
+                self.assertFalse(errors, errors)
+
     def test_settings_shortcuts_search_and_no_write(self):
         p, errors = self._sida()
         p.click('#underHuven')

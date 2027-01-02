@@ -1,0 +1,15 @@
+{
+  "id": "claude-ideintervju-20270102",
+  "vad": "Under Idéer → Ny idé frågar Zeus ut ägaren om en ny idé, en fråga i taget och högst åtta, och sammanfattar mål, gränser och klart när. Ägaren rättar och skickar sammanfattningen genom den befintliga uppladdningen. zeus-dialog får fältet intervju. Ingen migration, ingen ny spärr.",
+  "kedjesteg": "Steg 1, idé: tydligare underlag före analysen",
+  "byggare": "claude",
+  "granskare": "fristående granskare utan byggarens kontext",
+  "reserv": "codex",
+  "status": "pagar",
+  "skrivomrade": "contracts/zeus-dialog/request.schema.json, contracts/zeus-dialog/response.schema.json, supabase/functions/zeus-dialog/, sites-admin/v3/src/js/50d-ideer-intervju.js (ny), sites-admin/v3/src/js/50b-ideer-vy.js, sites-admin/v3/src/css/02-komponenter.css, sites-admin/v3/index.html, sites-admin/v3/PARITET.json, sites-admin/test-v3-ideer.cjs, tests/test_contracts.py, tests/test_forenklad_brygga.py, README.md, docs/zeus/reservationer/uppdrag/claude-ideintervju-20270102.json (ny)",
+  "klart": "Mergad efter fristående GODKÄNN och grön CI, zeus-dialog driftsatt från main och en riktig fråga besvarad i zeus_vaxel_log med prompt_version zeus-dialog-v3-intervju.",
+  "beroenden": "Ingen databaskedja. Merge-ordning stäms av på #1243.",
+  "kraver_tobias": "Ja, merge: contracts/ ligger på C-listan utanför Claudes undantag.",
+  "gren": "claude/project-thread-g6s7jj",
+  "lage": "Byggd och provad lokalt 2027-01-02. Väntar på granskning och CI."
+}

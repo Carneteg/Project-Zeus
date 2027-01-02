@@ -1,3 +1,5 @@
+import { type Intervju, validateIntervju } from "./intervju.ts";
+
 export const CONTRACT_VERSION = 1;
 export const CONTEXTS = ["zeus", "projects", "costs", "drift"] as const;
 export type Context = typeof CONTEXTS[number];
@@ -16,17 +18,24 @@ export type DialogRequest = {
   idempotency_key: string;
   project_id?: string | null;
   trad_id?: string | null;
+  intervju?: Intervju;
 };
 
 export function validateDialogRequest(value: unknown): string[] {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return ["anropet ska vara ett objekt"];
   const b = value as Record<string, unknown>;
-  const allowed = new Set(["contract_version", "question", "contexts", "project_slug", "idempotency_key", "project_id", "trad_id"]);
+  const allowed = new Set(["contract_version", "question", "contexts", "project_slug", "idempotency_key", "project_id", "trad_id", "intervju"]);
   const errors: string[] = [];
   for (const key of Object.keys(b)) if (!allowed.has(key)) errors.push("okänt fält: " + key);
   if (b.contract_version !== CONTRACT_VERSION) errors.push("fel contract_version");
   if (typeof b.question !== "string" || b.question.trim().length < 10 || b.question.length > 4000) errors.push("question ska vara 10–4000 tecken");
-  if (!Array.isArray(b.contexts) || b.contexts.length < 1 || b.contexts.length > 4 ||
+  // En intervju läser ingen Zeus-data: den ska gälla idén och inte blanda in andra projekt.
+  const intervju = b.intervju !== undefined;
+  if (intervju) {
+    errors.push(...validateIntervju(b.intervju));
+    if (b.project_id != null || b.trad_id != null || b.project_slug != null) errors.push("intervju gäller ingen projektcell");
+  }
+  if (!Array.isArray(b.contexts) || (intervju ? b.contexts.length !== 0 : b.contexts.length < 1) || b.contexts.length > 4 ||
       new Set(b.contexts).size !== b.contexts.length ||
       b.contexts.some((x) => !CONTEXTS.includes(x as Context))) errors.push("ogiltiga contexts");
   if (b.project_slug != null && (typeof b.project_slug !== "string" || !SLUG.test(b.project_slug))) errors.push("ogiltig project_slug");

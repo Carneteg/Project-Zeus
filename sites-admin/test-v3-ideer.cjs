@@ -44,7 +44,7 @@ const bas = () => ({
   zeus_systemkarta_status: [{ project_id: U(50), projekt: 'Projekt', version: 2, ritad_at: T, uppdrag_status: 'running', karta: null }],
 });
 
-function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, rpcFel = {}, uppFel = null } = {}) {
+function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, rpcFel = {}, uppFel = null, dialog = null, lager = {} } = {}) {
   const noder = new Map(), anrop = [], fragor = [];
   const nod = (id) => { if (!noder.has(id)) noder.set(id, { id, innerHTML: '', textContent: '', hidden: false, value: '', className: '', disabled: false, addEventListener() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], classList: { add() {}, remove() {}, toggle() {} } }); return noder.get(id); };
   const fraga = (tabell) => {
@@ -84,6 +84,7 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, rpcFe
   const sb = {
     auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange() {}, signOut: async () => ({}) },
     from: fraga,
+    functions: { invoke: async (n, o) => { anrop.push(['invoke', n, JSON.parse(JSON.stringify(o.body))]); return dialog ? dialog(o.body) : { data: null, error: { message: 'av' } }; } },
     storage: { from: (hink) => ({
       upload: async (p, fil, o) => { anrop.push(['upload', hink, p, o]); return { data: uppFel ? null : { path: p }, error: uppFel }; },
       remove: async (p) => { anrop.push(['remove', hink, p]); return { data: [], error: null }; },
@@ -96,9 +97,9 @@ function setup(data, { confirmSvar = true, felTabell = null, rpcSvar = {}, rpcFe
     },
   };
   let uuid = 0;
-  const ctx = { createClient: () => sb, crypto: { randomUUID: () => U(200 + uuid++) }, Blob, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
+  const ctx = { createClient: () => sb, sessionStorage: { getItem: (k) => lager[k] ?? null, setItem: (k, v) => { lager[k] = String(v); }, removeItem: (k) => { delete lager[k]; } }, crypto: { randomUUID: () => U(200 + uuid++) }, Blob, document: { getElementById: nod, addEventListener() {}, hidden: false, title: '', activeElement: null }, window: { addEventListener() {} }, location: { hash: '', href: 'https://kb.test/v3/' }, setInterval() {}, setTimeout() {}, confirm: (t) => { fragor.push(t); return confirmSvar; }, fetch: async () => ({ ok: false }), URL, Intl, Date, Math, Number, String, JSON, Promise, Object, Array, Set, Map, RegExp, Infinity, console };
   vm.createContext(ctx);
-  vm.runInContext(kod + ';this.vy=vyIdeer;this.BYGGDA=BYGGDA;this.S=IDE_V3;this.atg=ideAtgard;this.formular=ideFormular;this.valj=ideValj;this.flik=ideByFlik;this.omkor=ideOmkor;this.kompOppna=ideKompOppna;this.korAnda=ideKorAnda;this.karta=ideRitaOmKarta;this.uppdatera=ideUppdatera;'
+  vm.runInContext(kod + ';this.int=intAtgard;this.intForm=intFormular;this.intLage=()=>intLage;this.vy=vyIdeer;this.BYGGDA=BYGGDA;this.S=IDE_V3;this.atg=ideAtgard;this.formular=ideFormular;this.valj=ideValj;this.flik=ideByFlik;this.omkor=ideOmkor;this.kompOppna=ideKompOppna;this.korAnda=ideKorAnda;this.karta=ideRitaOmKarta;this.uppdatera=ideUppdatera;'
     + 'this.auto=ideAutoKriterier;this.kostnadHtml=ideKostnadHtml;this.kostnadSaknas=ideKostnadSaknas;this.kartaHtml=ideKartaHtml;this.kartaLayout=ideKartaLayout;this.valText=ideValText;this.filnamn=ideUppFilnamn;this.ekonomi=ideStyrelseEkonomi;this.bedomning=ideBedomning;this.process=ideProcess;'
     + 'this.tillstand=()=>({valdId:ideValdId,flik:ideFlik,osaker:ideOsaker,uppOsaker:ideUppOsaker,meddelande:ideMeddelande,uppMeddelande:ideUppMeddelande,komp:ideKomp});this.satt=(o)=>{if("valdId" in o)ideValdId=o.valdId;if("flik" in o){ideFlik=o.flik;ideFlikVald=true;}if("kompVal" in o)ideKompVal=o.kompVal;if("kompLage" in o)ideKompLage=o.kompLage;if("kalla" in o)ideUppKalla=o.kalla;};', ctx);
   const rpc = (n) => anrop.filter((a) => a[0] === 'rpc' && a[1] === n).map((a) => a[2]);
@@ -424,5 +425,56 @@ const godkannForm = (o = {}, x = {}) => form('godkann', { ideId: U(1), boardSha:
     const q = s.ctx.process({ status: 'analys', board_uppdrag_status: ny, rond_uppdrag: [{ roll: 'expert', status: 'completed' }, { roll: 'domare', status: 'completed' }, { roll: 'board', status: 'failed', i_felko: true }, { roll: 'board', status: ny }] });
     assert.notEqual(q.overstyr, true, ny); assert.notEqual(q.lage, 'blockerad', ny);
   }
+
+  // Zeus frågar ut en ny idé: en fråga i taget, ägarens svar följer med, och inget skickas till analysen förrän ägaren trycker.
+  const SAM = { titel: 'Tvättider & <b>bokning</b>', problem: 'Ingen ser lediga tider', malgrupp: 'Boende', mal: 'Se och boka en tid', intaktsmodell: 'Avgift', ingar_inte: ['Påminnelser'], klart_nar: ['En tid går att boka', 'Tiden blir upptagen'], stoppvillkor: 'Efter en månad', antaganden: ['Priset'] };
+  const dsvar = (intervju) => ({ data: { contract_version: 1, answer: 'x', provider: 'openai', model: 'm', cost_sek: 0.01, contexts: [], missing_contexts: [], hoppade: [], trace_id: 't', intervju }, error: null });
+  const fragan = (n) => dsvar({ klar: false, fraga: 'Fråga <i>' + n + '</i>?', varfor: 'Därför', forslag: 'Förslag ' + n, sammanfattning: null });
+  const lager = {};
+  let svara = (b) => b.intervju.avsluta ? dsvar({ klar: true, fraga: null, varfor: null, forslag: null, sammanfattning: SAM }) : fragan(b.intervju.svar.length + 1);
+  const ivSetup = () => setup(bas(), { dialog: (b) => svara(b), lager });
+  const iv = (x) => x.anrop.filter((a) => a[0] === 'invoke').map((a) => a[2]);
+  s = ivSetup(); await s.ctx.vy();
+  assert(s.h().includes('data-int-form="ide"') && s.h().includes('id="ideLadda"'), 'frågesteget först, uppladdningen kvar');
+  s.ctx.intLage().ide = 'kort'; await s.ctx.intForm('ide');
+  assert.equal(iv(s).length, 0, 'för kort idé skickas inte');
+  s.ctx.intLage().ide = 'En sida för tvättider'; await s.ctx.intForm('ide');
+  assert.deepEqual([iv(s)[0].question, iv(s)[0].contexts, iv(s)[0].intervju], ['En sida för tvättider', [], { svar: [], avsluta: false }]);
+  assert(s.h().includes('Fråga &lt;i&gt;1&lt;/i&gt;?') && !s.h().includes('<i>1</i>') && s.h().includes('Fråga 1 av högst 8'), 'frågan visas som text');
+  await s.ctx.intForm('svar');
+  assert.equal(iv(s).length, 1, 'tomt svar skickas inte');
+  s.ctx.intLage().utkast = 'Mitt svar'; await s.ctx.intForm('svar');
+  await s.ctx.int('forslag'); await s.ctx.int('vetinte');
+  assert.deepEqual(iv(s).at(-1).intervju.svar.map((x) => x.svar.slice(0, 9)), ['Mitt svar', 'Förslag 2', 'Vet inte.']);
+  // Ett fel tappar inget, och en omladdning fortsätter där ägaren var.
+  const bra = svara; svara = () => ({ data: null, error: { message: 'nere' } });
+  s.ctx.intLage().utkast = 'Fjärde svaret'; await s.ctx.intForm('svar');
+  assert.deepEqual([s.ctx.intLage().svar.length, s.ctx.intLage().utkast], [3, 'Fjärde svaret']);
+  assert(s.h().includes('Det du skrivit står kvar'));
+  svara = () => dsvar({ klar: true, fraga: null, varfor: null, forslag: null, sammanfattning: null }); await s.ctx.intForm('svar');
+  assert.equal(s.ctx.intLage().steg, 'fraga', 'ett svar utan sammanfattning godtas inte');
+  svara = bra; s = ivSetup(); await s.ctx.vy();
+  assert.deepEqual([s.ctx.intLage().steg, s.ctx.intLage().svar.length, s.ctx.intLage().utkast], ['fraga', 3, 'Fjärde svaret']);
+  await s.ctx.int('tillbaka');
+  assert.deepEqual([s.ctx.intLage().svar.length, s.ctx.intLage().utkast.slice(0, 8)], [2, 'Vet inte']);
+  s.ctx.intLage().utkast = 'Nytt tredje'; await s.ctx.int('avsluta');
+  assert.deepEqual([iv(s).at(-1).intervju.avsluta, iv(s).at(-1).intervju.svar.length], [true, 3], 'påbörjat svar följer med');
+  const txt = s.ctx.intLage().text;
+  for (const del of ['## Mål\nSe och boka en tid', '## Ingår inte\n- Påminnelser', '## Klart när\n1. En tid går att boka\n2. Tiden blir upptagen', '## Antaganden (inte bekräftade av ägaren)\n- Priset', 'Svar: Nytt tredje', 'En sida för tvättider']) assert(txt.includes(del), del);
+  assert.equal(s.rpc('zeus_ide_underlag_skicka').length, 0, 'inget skickas före ägarens tryck');
+  await s.ctx.intForm('skicka');
+  const skickad = s.rpc('zeus_ide_underlag_skicka');
+  assert.equal(skickad.length, 1);
+  assert(skickad[0].p_sokvag.endsWith('/Tvattider_b_bokning_b.md') && skickad[0].p_anteckning.length <= 500 && skickad[0].p_anteckning.includes('Klart när'));
+  assert.deepEqual([s.ctx.intLage().steg, Object.keys(lager).length], ['ide', 0], 'samtalet töms när idén är mottagen');
+  // Nekas uppladdningen står sammanfattningen kvar. Trasigt sparat läge ger ett tomt formulär, inte en trasig sida.
+  lager['zeus-ide-intervju'] = JSON.stringify({ steg: 'klar', ide: 'En idé här', svar: [], nu: null, utkast: '', text: '# En idé med tillräcklig text', titel: '' });
+  s = setup(bas(), { lager, uppFel: { message: 'nej' } }); await s.ctx.vy(); await s.ctx.intForm('skicka');
+  assert(s.ctx.intLage().steg === 'klar' && s.h().includes('Uppladdningen nekades: nej'));
+  s = setup(bas(), { lager, confirmSvar: false }); await s.ctx.vy(); await s.ctx.intForm('skicka');
+  assert(s.ctx.intLage().steg === 'klar' && !s.anrop.some((a) => a[0] === 'upload'), 'avbruten bekräftelse skickar inget');
+  lager['zeus-ide-intervju'] = '{"steg":"fraga","svar":[1]}';
+  s = setup(bas(), { lager }); await s.ctx.vy(); assert.equal(s.ctx.intLage().steg, 'ide');
+
   console.log('test-v3-ideer: ok');
 })().catch((e) => { console.error(e); process.exit(1); });
