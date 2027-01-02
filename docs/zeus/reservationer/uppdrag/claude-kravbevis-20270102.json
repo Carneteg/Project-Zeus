@@ -5,12 +5,12 @@
   "byggare": "claude",
   "granskare": "fristående granskare utan byggarens kontext",
   "reserv": "codex",
-  "status": "pågår",
+  "status": "klar",
   "skrivomrade": "cloud/kravbevis.py (ny), cloud/test_kravbevis.py (ny), cloud/projektpr.py (granska, granska_typat, run_order, registrera_publicering)",
   "klart": "Mergad efter fristående GODKÄNN på exakt head, grön CI och Tobias ja till drift.",
   "beroenden": "Inga.",
   "kraver_tobias": "Ja: cloud/ är i drift vid merge. Merge sker inte utan hans ja.",
   "gren": "claude/project-thread-jlf78m",
   "pr": 1937,
-  "lage": "Pågår."
+  "lage": "Mergad #1937, i drift 2027-01-02 med migration 541 (#1945, kvitto #1947). Omkörning: 14 av 31 krav prövbara, målet 20 nåddes inte."
 }
